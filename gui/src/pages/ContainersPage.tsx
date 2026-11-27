@@ -1,4 +1,4 @@
-import { createSignal, createEffect, onMount, onCleanup, For, Show, createMemo, type JSX } from "solid-js";
+import { createSignal, createEffect, on, onMount, onCleanup, For, Show, createMemo, type JSX } from "solid-js";
 import { openContainerOn } from "../lib/containerTab";
 import DockerUnreachable from "../components/DockerUnreachable";
 import { onIntent } from "../lib/pageIntent";
@@ -98,6 +98,10 @@ export default function ContainersPage(props: ContainersPageProps) {
   // the rest follow `openByDefault`.
   const [toggled, setToggled] = createSignal<Map<string, boolean>>(readToggled());
   createEffect(() => writePref(TOGGLED_KEY, JSON.stringify(Object.fromEntries(toggled()))));
+  // While searching, every stack with a match opens, whatever was saved;
+  // toggles made during a search are kept here, for that search only.
+  const [searchToggled, setSearchToggled] = createSignal<Map<string, boolean>>(new Map());
+  createEffect(on(search, () => setSearchToggled(new Map()), { defer: true }));
   const [menuOpen, setMenuOpen] = createSignal<string | null>(null);
   const [containerMenuOpen, setContainerMenuOpen] = createSignal<string | null>(null);
   closeOnEscape(
@@ -516,11 +520,13 @@ export default function ContainersPage(props: ContainersPageProps) {
   // a search shows only what matches, so that's open.
   const openByDefault = (list: Container[]) =>
     stateFilter() !== "all" || search() !== "" || list.some((c) => c.state === "Running");
-  const isOpen = (name: string, list: Container[]) => toggled().get(name) ?? openByDefault(list);
+  const activeToggles = () => (search() !== "" ? searchToggled() : toggled());
+  const isOpen = (name: string, list: Container[]) => activeToggles().get(name) ?? openByDefault(list);
   const toggleExpand = (name: string, list: Container[]) => {
-    const next = new Map(toggled());
+    const next = new Map(activeToggles());
     next.set(name, !isOpen(name, list));
-    setToggled(next);
+    if (search() !== "") setSearchToggled(next);
+    else setToggled(next);
   };
 
   const doAction = async (action: string, id: string, e: MouseEvent) => {
