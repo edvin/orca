@@ -9,6 +9,8 @@ import type { GatewayRoute, LandingLink, LandingSettings } from "../../lib/types
 import { showToast } from "../Toast";
 import Dropdown from "../Dropdown";
 import HelpLink from "../HelpLink";
+import { msg, t } from "../../lib/i18n";
+import T from "../T";
 
 interface Props {
   routes: GatewayRoute[];
@@ -20,7 +22,7 @@ const muted = { color: "#8b949e", "font-size": "12px" } as const;
 
 /** The engines the page knows by name; anything else is a custom URL. Mirrors WEB_SEARCH_ENGINES in Rust. */
 const ENGINES = [
-  { value: "none", label: "Off: only find services" },
+  { value: "none", label: msg("Off: only find services") },
   { value: "google", label: "Google" },
   { value: "duckduckgo", label: "DuckDuckGo" },
   { value: "bing", label: "Bing" },
@@ -28,8 +30,11 @@ const ENGINES = [
   { value: "kagi", label: "Kagi" },
   { value: "ecosia", label: "Ecosia" },
   { value: "startpage", label: "Startpage" },
-  { value: "custom", label: "Custom URL…" },
+  { value: "custom", label: msg("Custom URL…") },
 ];
+// The generated page's own default title, in English like the page itself.
+const DEFAULT_TITLE = "Orca Gateway";
+const QUERY = "{query}";
 const isEngine = (v: string | null | undefined) => !!v && ENGINES.some((e) => e.value === v && v !== "custom");
 /** Google unless another engine, or "none", was chosen. */
 const DEFAULT_ENGINE = "google";
@@ -66,10 +71,10 @@ function titleOf(r: GatewayRoute): string {
 /** Where a route's presentation is changed, when not here. */
 function managedBy(r: GatewayRoute): string | null {
   const owner = r.owner ?? "";
-  if (owner.startsWith("label:")) return `the orca.route labels on ${owner.slice(6)}`;
-  if (owner.startsWith("project:")) return `the orca.yaml of ${owner.slice(8)}`;
-  if (owner.startsWith("dev:")) return "the worktree project";
-  if (owner.startsWith("stack:")) return `the template or orca.yaml of ${owner.slice(6)}`;
+  if (owner.startsWith("label:")) return t("Change in the orca.route labels on {container}", { container: owner.slice(6) });
+  if (owner.startsWith("project:")) return t("Change in the orca.yaml of {project}", { project: owner.slice(8) });
+  if (owner.startsWith("dev:")) return t("Change in the worktree project");
+  if (owner.startsWith("stack:")) return t("Change in the template or orca.yaml of {stack}", { stack: owner.slice(6) });
   return null;
 }
 
@@ -102,10 +107,10 @@ export default function LandingPageTab(props: Props) {
     try {
       const r = await invoke<{ settings: LandingSettings }>("gateway_set_landing", { settings });
       mutate((l) => (l ? { ...l, settings: r.settings } : l));
-      showToast("Landing page updated", "success");
+      showToast(t("Landing page updated"), "success");
       return true;
     } catch (e) {
-      showToast(`Could not save: ${e}`, "error");
+      showToast(t("Could not save: {error}", { error: String(e) }), "error");
       return false;
     } finally {
       setSaving(false);
@@ -123,7 +128,7 @@ export default function LandingPageTab(props: Props) {
       });
       props.onChanged();
     } catch (e) {
-      showToast(`Could not update: ${e}`, "error");
+      showToast(t("Could not update: {error}", { error: String(e) }), "error");
     }
   };
 
@@ -154,7 +159,7 @@ export default function LandingPageTab(props: Props) {
     }
     if (!validCustom(v)) {
       // Keep what was typed, so it can be fixed rather than retyped.
-      showToast("Use an http(s) URL with {query} where the search terms go", "error");
+      showToast(t("Use an http(s) URL with {query} where the search terms go", { query: QUERY }), "error");
       return;
     }
     setCustomUrl(null);
@@ -162,20 +167,20 @@ export default function LandingPageTab(props: Props) {
     void save({ web_search: v });
   };
   const copy = (text: string) =>
-    navigator.clipboard.writeText(text).then(() => showToast("Copied", "success"), () => {});
+    navigator.clipboard.writeText(text).then(() => showToast(t("Copied"), "success"), () => {});
 
   return (
     <div style={{ display: "flex", "flex-direction": "column", gap: "20px", "max-width": "960px" }}>
       <div style={{ display: "flex", "align-items": "center", gap: "16px", "flex-wrap": "wrap" }}>
         <div style={{ flex: "1", "min-width": "260px" }}>
-          <div style={{ color: "#e6edf3", "font-size": "14px", "font-weight": "600" }}>A page that lists every routed service</div>
+          <div style={{ color: "#e6edf3", "font-size": "14px", "font-weight": "600" }}>{t("A page that lists every routed service")}</div>
           <div style={{ ...muted, "margin-top": "4px", "font-size": "13px", "line-height": "1.5" }}>
-            Each service as a card, with whether it runs, at the gateway's domain.{" "}
+            {t("Each service as a card, with whether it runs, at the gateway's domain.")}{" "}
             <HelpLink path="/docs/gateway/#the-landing-page" />
           </div>
         </div>
         <Show when={landing()?.url}>
-          {(url) => <button class="btn btn-primary" onClick={() => openUrl(url())}>Open {url().replace("https://", "")}</button>}
+          {(url) => <button class="btn btn-primary" onClick={() => openUrl(url())}>{t("Open {address}", { address: url().replace("https://", "") })}</button>}
         </Show>
       </div>
 
@@ -184,10 +189,10 @@ export default function LandingPageTab(props: Props) {
           <div class="card" style={{ padding: "4px 16px" }}>
             <div class="settings-row">
               <div class="settings-row-left">
-                <span class="settings-label">Title</span>
-                <span class="settings-description">Shown at the top and in the browser tab</span>
+                <span class="settings-label">{t("Title")}</span>
+                <span class="settings-description">{t("Shown at the top and in the browser tab")}</span>
               </div>
-              <input id="landing-title" class="form-input" style={{ width: "280px" }} placeholder="Orca Gateway"
+              <input id="landing-title" class="form-input" style={{ width: "280px" }} placeholder={DEFAULT_TITLE}
                 value={title() ?? s().title ?? ""} onInput={(e) => setTitle(e.currentTarget.value)}
                 onBlur={() => { if (title() !== null && title() !== (s().title ?? "")) void save({ title: title() || null }); setTitle(null); }}
                 onKeyDown={(e) => { if (e.key === "Enter") e.currentTarget.blur(); }} disabled={saving()} />
@@ -195,8 +200,8 @@ export default function LandingPageTab(props: Props) {
             <div class="settings-divider" />
             <div class="settings-row">
               <div class="settings-row-left">
-                <span class="settings-label">Subtitle</span>
-                <span class="settings-description">The line under the title; the domain when empty</span>
+                <span class="settings-label">{t("Subtitle")}</span>
+                <span class="settings-description">{t("The line under the title; the domain when empty")}</span>
               </div>
               <input id="landing-subtitle" class="form-input" style={{ width: "280px" }} placeholder="*.localhost"
                 value={subtitle() ?? s().subtitle ?? ""} onInput={(e) => setSubtitle(e.currentTarget.value)}
@@ -204,11 +209,11 @@ export default function LandingPageTab(props: Props) {
                 onKeyDown={(e) => { if (e.key === "Enter") e.currentTarget.blur(); }} disabled={saving()} />
             </div>
             <div class="settings-divider" />
-            <Toggle on={s().show_status} onChange={(on) => void save({ show_status: on })} label="Show status and uptime"
-              hint="Running, starting, unhealthy, sleeping or stopped, and how long it has been up" />
+            <Toggle on={s().show_status} onChange={(on) => void save({ show_status: on })} label={t("Show status and uptime")}
+              hint={t("Running, starting, unhealthy, sleeping or stopped, and how long it has been up")} />
             <div class="settings-divider" />
-            <Toggle on={s().show_targets} onChange={(on) => void save({ show_targets: on })} label="Show container and port"
-              hint="The container and port behind each card, handy when debugging" />
+            <Toggle on={s().show_targets} onChange={(on) => void save({ show_targets: on })} label={t("Show container and port")}
+              hint={t("The container and port behind each card, handy when debugging")} />
           </div>
         )}
       </Show>
@@ -218,12 +223,12 @@ export default function LandingPageTab(props: Props) {
           <div class="card landing-search-card">
             <div class="landing-search-head">
               <div>
-                <div class="landing-search-title">Search box</div>
+                <div class="landing-search-title">{t("Search box")}</div>
                 <div class="landing-search-sub">
-                  Find a service and press Enter to open it; anything else searches the web. <kbd>/</kbd> jumps to it.
+                  <T text="Find a service and press Enter to open it; anything else searches the web. {key} jumps to it." key={<kbd>/</kbd>} />
                 </div>
               </div>
-              <div class="settings-toggle" role="switch" aria-checked={s().search} tabIndex={0} aria-label="Search box"
+              <div class="settings-toggle" role="switch" aria-checked={s().search} tabIndex={0} aria-label={t("Search box")}
                 onClick={() => void save({ search: !s().search })}
                 onKeyDown={(e) => { if (e.key === " " || e.key === "Enter") { e.preventDefault(); void save({ search: !s().search }); } }}>
                 <div class={`toggle-track${s().search ? " toggle-on" : ""}`}><div class="toggle-thumb" /></div>
@@ -233,12 +238,12 @@ export default function LandingPageTab(props: Props) {
               <div class="settings-divider" />
               <div class="settings-row">
                 <div class="settings-row-left">
-                  <span class="settings-label">Search the web</span>
-                  <span class="settings-description">When no service matches, Enter searches here. Shift+Enter always does.</span>
+                  <span class="settings-label">{t("Search the web")}</span>
+                  <span class="settings-description">{t("When no service matches, Enter searches here. Shift+Enter always does.")}</span>
                 </div>
                 <Dropdown
                   value={engineChoice(s())}
-                  options={ENGINES}
+                  options={ENGINES.map((e) => ({ ...e, label: t(e.label) }))}
                   style={{ width: "220px" }}
                   onChange={(v) => {
                     if (v === "custom") { setPickedCustom(true); return; }
@@ -255,7 +260,7 @@ export default function LandingPageTab(props: Props) {
                     onBlur={() => saveCustom(s())}
                     onKeyDown={(e) => { if (e.key === "Enter") e.currentTarget.blur(); }} disabled={saving()} />
                   <span class="landing-search-hint">
-                    <span class="mono">{"{query}"}</span> is replaced by what was typed: your company wiki, Jira, GitHub code search, anything with a search URL.
+                    <T text="{query} is replaced by what was typed: your company wiki, Jira, GitHub code search, anything with a search URL." query={<span class="mono">{QUERY}</span>} />
                   </span>
                 </div>
               </Show>
@@ -265,13 +270,12 @@ export default function LandingPageTab(props: Props) {
                 <div class="landing-start">
                   <div class="landing-start-icon">★</div>
                   <div class="landing-start-text">
-                    <b>Make it your browser's start page</b>
+                    <b>{t("Make it your browser's start page")}</b>
                     <span>
-                      Set <span class="mono">{url()}</span> as your browser's home page (and in Safari, for new tabs too). It opens with
-                      the cursor in the search box, so you can type a service or a search right away.
+                      <T text="Set {address} as your browser's home page (and in Safari, for new tabs too). It opens with the cursor in the search box, so you can type a service or a search right away." address={<span class="mono">{url()}</span>} />
                     </span>
                   </div>
-                  <button class="btn btn-sm" onClick={() => void copy(url())}>Copy address</button>
+                  <button class="btn btn-sm" onClick={() => void copy(url())}>{t("Copy address")}</button>
                 </div>
               )}
             </Show>
@@ -285,39 +289,39 @@ export default function LandingPageTab(props: Props) {
 
       <div>
         <div style={{ display: "flex", "align-items": "baseline", gap: "12px", "margin-bottom": "10px", "flex-wrap": "wrap" }}>
-          <h3 style={{ color: "#e6edf3", "font-size": "14px", "font-weight": "600" }}>On the page</h3>
+          <h3 style={{ color: "#e6edf3", "font-size": "14px", "font-weight": "600" }}>{t("On the page")}</h3>
           <span style={muted}>
-            Routes from labels or orca.yaml are titled there.{" "}
-            <HelpLink path="/docs/gateway/#the-landing-page">How</HelpLink>
+            {t("Routes from labels or orca.yaml are titled there.")}{" "}
+            <HelpLink path="/docs/gateway/#the-landing-page">{t("How")}</HelpLink>
           </span>
         </div>
-        <Show when={groups().length > 0} fallback={<div style={muted}>No routes yet. Add one on the Routes tab and it appears here.</div>}>
+        <Show when={groups().length > 0} fallback={<div style={muted}>{t("No routes yet. Add one on the Routes tab and it appears here.")}</div>}>
           <For each={groups()}>
             {([name, routes]) => (
               <div style={{ "margin-bottom": "16px" }}>
-                <div style={{ "font-size": "11px", "font-weight": "700", color: "#8b949e", "text-transform": "uppercase", "letter-spacing": "0.08em", "margin-bottom": "6px" }}>{name}</div>
+                <div style={{ "font-size": "11px", "font-weight": "700", color: "#8b949e", "text-transform": "uppercase", "letter-spacing": "0.08em", "margin-bottom": "6px" }}>{name === "Services" ? t("Services") : name}</div>
                 <div style={{ display: "flex", "flex-direction": "column", gap: "6px" }}>
                   <For each={routes}>
                     {(r) => {
-                      const source = managedBy(r);
+                      const source = () => managedBy(r);
                       const hidden = () => !!r.presentation?.hidden;
                       return (
                         <div class="card" style={{ display: "flex", "align-items": "center", gap: "12px", padding: "10px 14px", opacity: hidden() ? 0.55 : 1 }}>
                           <div style={{ flex: "1", "min-width": "0" }}>
                             <div style={{ color: "#e6edf3", "font-size": "13px", "font-weight": "600" }}>
                               {titleOf(r)}
-                              <Show when={hidden()}><span style={{ ...muted, "font-weight": "400", "margin-left": "8px" }}>Hidden from the page</span></Show>
+                              <Show when={hidden()}><span style={{ ...muted, "font-weight": "400", "margin-left": "8px" }}>{t("Hidden from the page")}</span></Show>
                             </div>
                             <Show when={r.presentation?.description}><div style={{ color: "#a8b3bf", "font-size": "12px", "margin-top": "2px" }}>{r.presentation!.description}</div></Show>
                             <div class="mono" style={{ color: "#58a6ff", "font-size": "11.5px", "margin-top": "3px", "word-break": "break-all" }}>{r.hostname}{r.path ?? ""}</div>
                           </div>
-                          <Show when={source} fallback={
+                          <Show when={source()} fallback={
                             <>
-                              <button class="btn btn-sm" onClick={() => void setHidden(r, !hidden())}>{hidden() ? "Show" : "Hide"}</button>
-                              <button class="btn btn-sm" onClick={() => props.onEditRoute(r)}>Edit</button>
+                              <button class="btn btn-sm" onClick={() => void setHidden(r, !hidden())}>{hidden() ? t("Show") : t("Hide")}</button>
+                              <button class="btn btn-sm" onClick={() => props.onEditRoute(r)}>{t("Edit")}</button>
                             </>
                           }>
-                            <span style={{ ...muted, "max-width": "240px", "text-align": "right" }}>Change in {source}</span>
+                            <span style={{ ...muted, "max-width": "240px", "text-align": "right" }}>{source()}</span>
                           </Show>
                         </div>
                       );
@@ -338,11 +342,11 @@ function MyLinks(props: { links: LandingLink[]; saving: boolean; onSave: (links:
   const [title, setTitle] = createSignal("");
   const [url, setUrl] = createSignal("");
   const add = async () => {
-    const t = title().trim();
+    const name = title().trim();
     let u = url().trim();
-    if (!t || !u) return;
+    if (!name || !u) return;
     if (!/^https?:\/\//i.test(u)) u = `https://${u}`;
-    if (!(await props.onSave([...props.links, { title: t, url: u }]))) return;
+    if (!(await props.onSave([...props.links, { title: name, url: u }]))) return;
     setTitle("");
     setUrl("");
   };
@@ -355,8 +359,8 @@ function MyLinks(props: { links: LandingLink[]; saving: boolean; onSave: (links:
   };
   return (
     <div class="card" style={{ padding: "14px 16px" }}>
-      <div style={{ color: "#e6edf3", "font-size": "14px", "font-weight": "600" }}>My links</div>
-      <div style={{ ...muted, "margin-top": "2px" }}>Your own cards at the top of the page. Kept on this computer only.</div>
+      <div style={{ color: "#e6edf3", "font-size": "14px", "font-weight": "600" }}>{t("My links")}</div>
+      <div style={{ ...muted, "margin-top": "2px" }}>{t("Your own cards at the top of the page. Kept on this computer only.")}</div>
       <Show when={props.links.length > 0}>
         <div class="my-links">
           <For each={props.links}>
@@ -364,18 +368,18 @@ function MyLinks(props: { links: LandingLink[]; saving: boolean; onSave: (links:
               <div class="my-link">
                 <b>{l.title}</b>
                 <span class="mono" title={l.url}>{l.url.replace(/^https?:\/\//, "")}</span>
-                <button class="icon-btn" title="Move up" disabled={i() === 0 || props.saving} onClick={() => move(i(), -1)}>↑</button>
-                <button class="icon-btn" title="Move down" disabled={i() === props.links.length - 1 || props.saving} onClick={() => move(i(), 1)}>↓</button>
-                <button class="icon-btn" title="Remove" disabled={props.saving} onClick={() => void remove(i())}>×</button>
+                <button class="icon-btn" title={t("Move up")} disabled={i() === 0 || props.saving} onClick={() => move(i(), -1)}>↑</button>
+                <button class="icon-btn" title={t("Move down")} disabled={i() === props.links.length - 1 || props.saving} onClick={() => move(i(), 1)}>↓</button>
+                <button class="icon-btn" title={t("Remove")} disabled={props.saving} onClick={() => void remove(i())}>×</button>
               </div>
             )}
           </For>
         </div>
       </Show>
       <form class="my-link-add" onSubmit={(e) => { e.preventDefault(); void add(); }}>
-        <input class="form-input" placeholder="Name, such as Jira board" value={title()} onInput={(e) => setTitle(e.currentTarget.value)} />
+        <input class="form-input" placeholder={t("Name, such as Jira board")} value={title()} onInput={(e) => setTitle(e.currentTarget.value)} />
         <input class="form-input mono" placeholder="https://…" value={url()} onInput={(e) => setUrl(e.currentTarget.value)} />
-        <button class="btn" type="submit" disabled={props.saving || !title().trim() || !url().trim()}>Add link</button>
+        <button class="btn" type="submit" disabled={props.saving || !title().trim() || !url().trim()}>{t("Add link")}</button>
       </form>
     </div>
   );
