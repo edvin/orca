@@ -3,6 +3,8 @@ import { invoke } from "@tauri-apps/api/core";
 import { showToast } from "./Toast";
 import Spinner from "./Spinner";
 import Dropdown from "./Dropdown";
+import { t } from "../lib/i18n";
+import T from "./T";
 
 interface RunContainerDialogProps {
   onClose: () => void;
@@ -11,6 +13,10 @@ interface RunContainerDialogProps {
 }
 
 type RunStage = "form" | "pulling" | "creating" | "starting" | "done" | "error";
+
+// Example input, shown as typed.
+const ENV_EXAMPLE = "KEY=value\nDATABASE_URL=postgres://...";
+const COMMAND_EXAMPLE = "/bin/sh -c 'echo hello'";
 
 // Simple cache for tag results
 const tagCache = new Map<string, string[]>();
@@ -165,7 +171,7 @@ export default function RunContainerDialog(props: RunContainerDialogProps) {
     try {
       // Stage 1: Check if image exists locally
       setStage("pulling");
-      setStageMessage(`Checking if ${imgRef} is available locally...`);
+      setStageMessage(t("Checking if {image} is available locally...", { image: imgRef }));
 
       let needsPull = false;
       try {
@@ -176,20 +182,20 @@ export default function RunContainerDialog(props: RunContainerDialogProps) {
 
       // Stage 2: Pull if needed
       if (needsPull) {
-        setStageMessage(`Pulling ${imgRef}...`);
+        setStageMessage(t("Pulling {image}...", { image: imgRef }));
         try {
           await invoke("pull_image", { reference: imgRef });
-          setStageMessage(`Pulled ${imgRef} successfully`);
+          setStageMessage(t("Pulled {image} successfully", { image: imgRef }));
         } catch (pullErr) {
           setStage("error");
-          setErrorMessage(`Failed to pull image: ${pullErr}`);
+          setErrorMessage(t("Failed to pull image: {error}", { error: String(pullErr) }));
           return;
         }
       }
 
       // Stage 3: Create container
       setStage("creating");
-      setStageMessage("Creating container...");
+      setStageMessage(t("Creating container..."));
 
       const envLines = env().split("\n").map((l) => l.trim()).filter((l) => l.length > 0);
       const portLines = ports().split(/[,\n]/).map((l) => l.trim()).filter((l) => l.length > 0);
@@ -210,11 +216,11 @@ export default function RunContainerDialog(props: RunContainerDialogProps) {
 
       // Stage 4: Done
       setStage("starting");
-      setStageMessage("Container started!");
+      setStageMessage(t("Container started!"));
 
       const containerId = (result as any)?.id;
       setTimeout(() => {
-        showToast(`Container started from ${imgRef}`, "success");
+        showToast(t("Container started from {image}", { image: imgRef }), "success");
         props.onCreated(containerId);
         props.onClose();
       }, 600);
@@ -242,8 +248,8 @@ export default function RunContainerDialog(props: RunContainerDialogProps) {
           <div class="modal-head-main">
             <span class="modal-icon"><svg viewBox="0 0 24 24"><path d="M12 2l9 5v10l-9 5-9-5V7z" /><path d="M3 7l9 5 9-5M12 12v10" /></svg></span>
             <div>
-              <h2 class="modal-title">Run container</h2>
-              <div class="modal-subtitle">Orca pulls the image if it isn't here yet, then creates and starts the container.</div>
+              <h2 class="modal-title">{t("Run container")}</h2>
+              <div class="modal-subtitle">{t("Orca pulls the image if it isn't here yet, then creates and starts the container.")}</div>
             </div>
           </div>
           <Show when={stage() === "form" || stage() === "error"}>
@@ -265,11 +271,11 @@ export default function RunContainerDialog(props: RunContainerDialogProps) {
                 {stageMessage()}
               </div>
               <div class="run-progress-steps">
-                <span class={`run-step ${stage() === "pulling" ? "active" : (stage() !== "form" ? "done" : "")}`}>Pull</span>
+                <span class={`run-step ${stage() === "pulling" ? "active" : (stage() !== "form" ? "done" : "")}`}>{t("Pull")}</span>
                 <span class="run-step-arrow">{"\u2192"}</span>
-                <span class={`run-step ${stage() === "creating" ? "active" : (stage() === "starting" || stage() === "done" ? "done" : "")}`}>Create</span>
+                <span class={`run-step ${stage() === "creating" ? "active" : (stage() === "starting" || stage() === "done" ? "done" : "")}`}>{t("Create")}</span>
                 <span class="run-step-arrow">{"\u2192"}</span>
-                <span class={`run-step ${stage() === "starting" || stage() === "done" ? "active done" : ""}`}>Start</span>
+                <span class={`run-step ${stage() === "starting" || stage() === "done" ? "active done" : ""}`}>{t("Start")}</span>
               </div>
             </div>
           </div>
@@ -284,15 +290,15 @@ export default function RunContainerDialog(props: RunContainerDialogProps) {
               "border-radius": "8px",
               padding: "16px",
             }}>
-              <div style={{ color: "#f85149", "font-weight": "600", "margin-bottom": "8px" }}>Failed to start container</div>
+              <div style={{ color: "#f85149", "font-weight": "600", "margin-bottom": "8px" }}>{t("Failed to start container")}</div>
               <div class="mono" style={{ color: "#e6edf3", "font-size": "12px", "word-break": "break-all" }}>
                 {errorMessage()}
               </div>
             </div>
           </div>
           <div class="modal-footer">
-            <button class="btn" onClick={() => setStage("form")}>Back</button>
-            <button class="btn" onClick={() => props.onClose()}>Close</button>
+            <button class="btn" onClick={() => setStage("form")}>{t("Back")}</button>
+            <button class="btn" onClick={() => props.onClose()}>{t("Close")}</button>
           </div>
         </Show>
 
@@ -302,7 +308,7 @@ export default function RunContainerDialog(props: RunContainerDialogProps) {
             <div class="modal-body">
               <div class="form-row">
                 <div class="form-group" style={{ flex: 2, position: "relative" }}>
-                  <label class="form-label">Image <span style={{ color: "#f85149" }}>*</span></label>
+                  <label class="form-label">{t("Image")} <span style={{ color: "#f85149" }}>*</span></label>
                   <input
                     class="form-input mono"
                     type="text"
@@ -346,16 +352,16 @@ export default function RunContainerDialog(props: RunContainerDialogProps) {
                       color: "#8b949e",
                       "font-size": "11px",
                     }}>
-                      loading tags...
+                      {t("loading tags...")}
                     </div>
                   </Show>
                 </div>
                 <div class="form-group" style={{ flex: 1 }}>
-                  <label class="form-label">Name</label>
+                  <label class="form-label">{t("Name")}</label>
                   <input
                     class="form-input"
                     type="text"
-                    placeholder="Optional"
+                    placeholder={t("Optional")}
                     value={name()}
                     onInput={(e) => setName(e.currentTarget.value)}
                   />
@@ -364,7 +370,7 @@ export default function RunContainerDialog(props: RunContainerDialogProps) {
 
               <div class="form-row">
                 <div class="form-group" style={{ flex: 2 }}>
-                  <label class="form-label">Port mappings</label>
+                  <label class="form-label">{t("Port mappings")}</label>
                   <input
                     class="form-input mono"
                     type="text"
@@ -372,10 +378,10 @@ export default function RunContainerDialog(props: RunContainerDialogProps) {
                     value={ports()}
                     onInput={(e) => setPorts(e.currentTarget.value)}
                   />
-                  <span class="form-hint">host:container, separated by commas</span>
+                  <span class="form-hint">{t("host:container, separated by commas")}</span>
                 </div>
                 <div class="form-group" style={{ flex: 1 }}>
-                  <label class="form-label">Network</label>
+                  <label class="form-label">{t("Network")}</label>
                   <Dropdown
                     value={network()}
                     options={availableNetworks()}
@@ -386,15 +392,15 @@ export default function RunContainerDialog(props: RunContainerDialogProps) {
               </div>
 
               <div class="form-group">
-                <label class="form-label">Environment variables</label>
+                <label class="form-label">{t("Environment variables")}</label>
                 <textarea
                   class="form-textarea mono"
-                  placeholder={"KEY=value\nDATABASE_URL=postgres://..."}
+                                    placeholder={ENV_EXAMPLE}
                   value={env()}
                   onInput={(e) => setEnv(e.currentTarget.value)}
                   rows={3}
                 />
-                <span class="form-hint">One KEY=value per line</span>
+                <span class="form-hint"><T text="One {pair} per line" pair="KEY=value" /></span>
               </div>
 
               <button
@@ -403,24 +409,24 @@ export default function RunContainerDialog(props: RunContainerDialogProps) {
                 onClick={() => setShowAdvanced(!showAdvanced())}
               >
                 <span class={`advanced-arrow ${showAdvanced() ? "expanded" : ""}`}>&#9654;</span>
-                Advanced options
+                {t("Advanced options")}
               </button>
 
               <Show when={showAdvanced()}>
                 <div class="form-section">
                 <div class="form-group">
-                  <label class="form-label">Command override <span class="form-label-note">replaces the image's command</span></label>
+                  <label class="form-label">{t("Command override")} <span class="form-label-note">{t("replaces the image's command")}</span></label>
                   <input
                     class="form-input mono"
                     type="text"
-                    placeholder="/bin/sh -c 'echo hello'"
+                                        placeholder={COMMAND_EXAMPLE}
                     value={command()}
                     onInput={(e) => setCommand(e.currentTarget.value)}
                   />
                 </div>
 
                 <div class="form-group">
-                  <label class="form-label">Volume mounts</label>
+                  <label class="form-label">{t("Volume mounts")}</label>
                   <textarea
                     class="form-textarea mono"
                     placeholder={"/host/path:/container/path"}
@@ -428,37 +434,37 @@ export default function RunContainerDialog(props: RunContainerDialogProps) {
                     onInput={(e) => setVolumes(e.currentTarget.value)}
                     rows={2}
                   />
-                  <span class="form-hint">host:container, one per line</span>
+                  <span class="form-hint">{t("host:container, one per line")}</span>
                 </div>
 
                 <div class="form-row">
                   <div class="form-group" style={{ flex: 1 }}>
-                    <label class="form-label">Restart policy</label>
+                    <label class="form-label">{t("Restart policy")}</label>
                     <Dropdown
                       value={restartPolicy()}
                       options={[
-                        { value: "no", label: "No" },
-                        { value: "always", label: "Always" },
-                        { value: "unless-stopped", label: "Unless stopped" },
-                        { value: "on-failure", label: "On failure" },
+                        { value: "no", label: t("No") },
+                        { value: "always", label: t("Always") },
+                        { value: "unless-stopped", label: t("Unless stopped") },
+                        { value: "on-failure", label: t("On failure") },
                       ]}
                       onChange={(v) => setRestartPolicy(v)}
                     />
                   </div>
                   <div class="form-group" style={{ flex: 1 }}>
-                    <label class="form-label">CPU limit</label>
+                    <label class="form-label">{t("CPU limit")}</label>
                     <input
                       class="form-input"
                       type="number"
                       step="0.1"
                       min="0"
-                      placeholder="e.g. 0.5"
+                      placeholder={t("e.g. {example}", { example: "0.5" })}
                       value={cpuLimit()}
                       onInput={(e) => setCpuLimit(e.currentTarget.value)}
                     />
                   </div>
                   <div class="form-group" style={{ flex: 1 }}>
-                    <label class="form-label">Memory</label>
+                    <label class="form-label">{t("Memory")}</label>
                     <input
                       class="form-input"
                       type="text"
@@ -473,10 +479,10 @@ export default function RunContainerDialog(props: RunContainerDialogProps) {
             </div>
 
             <div class="modal-footer">
-              <span class="modal-footer-note">Only the image is required.</span>
-              <button type="button" class="btn" onClick={() => props.onClose()}>Cancel</button>
+              <span class="modal-footer-note">{t("Only the image is required.")}</span>
+              <button type="button" class="btn" onClick={() => props.onClose()}>{t("Cancel")}</button>
               <button type="submit" class="btn btn-primary btn-iconed" disabled={!image().trim()}>
-                <svg viewBox="0 0 24 24"><path d="M7 4l13 8-13 8z" /></svg>Run
+                <svg viewBox="0 0 24 24"><path d="M7 4l13 8-13 8z" /></svg>{t("Run")}
               </button>
             </div>
           </form>

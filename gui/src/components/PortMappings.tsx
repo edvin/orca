@@ -1,5 +1,6 @@
 import { For, Show } from "solid-js";
 import type { PortGroup } from "../lib/ports";
+import { t, tn } from "../lib/i18n";
 
 /** The run's or port's number on this computer, if published. */
 function hostText(g: PortGroup): string | undefined {
@@ -45,7 +46,7 @@ export default function PortMappings(props: { groups: PortGroup[]; cards?: boole
                   style={{ "font-size": "12px", "line-height": "1.8", display: "flex", gap: "6px", "align-items": "baseline", "min-width": "0", "white-space": "nowrap" }}
                   title={g.label ? `${g.label}, ${proto}` : proto}
                 >
-                  <Show when={host} fallback={<span style={{ color: "#6e7681" }}>not published</span>}>
+                  <Show when={host} fallback={<span style={{ color: "#6e7681" }}>{t("not published")}</span>}>
                     <Show when={href} fallback={<span style={{ color: "#c9d1d9" }}>:{host}</span>}>
                       <a href={href} target="_blank" rel="noopener noreferrer" onClick={stop} style={{ color: "#58a6ff" }}>:{host}</a>
                     </Show>
@@ -75,7 +76,7 @@ export default function PortMappings(props: { groups: PortGroup[]; cards?: boole
                     <span style={{ color: "#8b949e" }}>{containerText(g)}</span>
                   </div>
                   <div style={{ "font-size": "11px", color: "#6e7681", "margin-top": "3px", overflow: "hidden", "text-overflow": "ellipsis", "white-space": "nowrap" }}>
-                    {[g.label, proto.toUpperCase(), g.to ? `${g.to - g.port + 1} ports` : undefined, host ? undefined : "not published"].filter(Boolean).join(" · ")}
+                    {[g.label, proto.toUpperCase(), g.to ? tn(g.to - g.port + 1, "{count} port", "{count} ports") : undefined, host ? undefined : t("not published")].filter(Boolean).join(" · ")}
                   </div>
                 </div>
                 <Show when={href}>
@@ -86,9 +87,9 @@ export default function PortMappings(props: { groups: PortGroup[]; cards?: boole
                     class="btn btn-sm"
                     style={{ "font-size": "11px", padding: "4px 10px", "flex-shrink": "0" }}
                     onClick={stop}
-                    title={`Open ${href}`}
+                    title={t("Open {url}", { url: href })}
                   >
-                    Open
+                    {t("Open")}
                   </a>
                 </Show>
               </div>

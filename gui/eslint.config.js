@@ -36,8 +36,12 @@ export default [
     ...solid,
   },
   {
-    files: TRANSLATED.length ? TRANSLATED : ["__none__"],
+    // Registered everywhere, so a disable comment for it works in any file.
+    files: ["src/**/*.{ts,tsx}"],
     plugins: { orca: { rules: { "no-untranslated-text": noUntranslatedText } } },
+  },
+  {
+    files: TRANSLATED.length ? TRANSLATED : ["__none__"],
     rules: { "orca/no-untranslated-text": "error" },
   },
 ];

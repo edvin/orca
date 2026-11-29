@@ -2,6 +2,8 @@
 // from, and the way to the Databases page to connect, snapshot or reset.
 
 import { createResource, For, Show } from "solid-js";
+import { t } from "../lib/i18n";
+import T from "./T";
 import { databasesApi, ENGINE_NAME, type ProjectNeeds } from "../lib/databases";
 
 export default function StackDatabases(props: { stackName: string; onNavigate?: (target: string) => void }) {
@@ -24,11 +26,11 @@ export default function StackDatabases(props: { stackName: string; onNavigate?: 
                   <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                     <ellipse cx="12" cy="5" rx="8" ry="3" /><path d="M4 5v14c0 1.7 3.6 3 8 3s8-1.3 8-3V5" /><path d="M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3" />
                   </svg>
-                  <Show when={!r.error} fallback={<span>Database: {r.error}</span>}>
+                  <Show when={!r.error} fallback={<span>{t("Database: {error}", { error: r.error })}</span>}>
                     <span>
                       <b>{ENGINE_NAME[r.engine!]}</b>{" "}
-                      <Show when={r.source?.kind !== "own"} fallback={<span class="db-muted">its own {r.replaces ?? "database"}</span>}>
-                        <span class="mono">{r.database}</span> on {r.from}
+                      <Show when={r.source?.kind !== "own"} fallback={<span class="db-muted">{r.replaces ? t("its own {service}", { service: r.replaces }) : t("its own database")}</span>}>
+                        <T text="{database} on {server}" database={<span class="mono">{r.database}</span>} server={r.from} />
                       </Show>
                     </span>
                   </Show>
@@ -36,7 +38,7 @@ export default function StackDatabases(props: { stackName: string; onNavigate?: 
               )}
             </For>
           </div>
-          <button class="btn btn-sm" onClick={() => props.onNavigate?.("databases")}>Connect, snapshot or reset</button>
+          <button class="btn btn-sm" onClick={() => props.onNavigate?.("databases")}>{t("Connect, snapshot or reset")}</button>
         </div>
       )}
     </Show>
