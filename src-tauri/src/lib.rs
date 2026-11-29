@@ -45,6 +45,7 @@ pub fn run() {
         .manage(daemon_manager)
         .invoke_handler(tauri::generate_handler![
             commands::get_status,
+            commands::set_tray_labels,
             commands::list_containers,
             commands::inspect_container,
             commands::container_stats,

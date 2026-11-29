@@ -5,7 +5,44 @@ use tauri::{
 };
 use tauri_plugin_shell::ShellExt;
 
+use std::collections::HashMap;
+use std::sync::{Mutex, RwLock};
+
 const TRAY_ID: &str = "orca-tray";
+const TOOLTIP: &str = "Orca — Container Desktop";
+
+/// The tray's text in the GUI's language, keyed by the English text. The GUI
+/// sends it (`set_tray_labels`) at startup and on every language switch; until
+/// then, and for anything missing, the menu is in English.
+static LABELS: RwLock<Option<HashMap<String, String>>> = RwLock::new(None);
+
+/// The instances the menu last showed, so a language switch can rebuild it as is.
+static LAST_INSTANCES: Mutex<Vec<(String, Vec<String>)>> = Mutex::new(Vec::new());
+
+fn tr(english: &str) -> String {
+    LABELS
+        .read()
+        .ok()
+        .and_then(|l| {
+            l.as_ref()
+                .and_then(|m| m.get(english).filter(|v| !v.is_empty()).cloned())
+        })
+        .unwrap_or_else(|| english.to_string())
+}
+
+/// Use the GUI's translations of the tray text and rebuild the menu with them.
+pub fn set_labels(app: &AppHandle, labels: HashMap<String, String>) {
+    if let Ok(mut l) = LABELS.write() {
+        *l = Some(labels);
+    }
+    let instances = LAST_INSTANCES.lock().map(|i| i.clone()).unwrap_or_default();
+    if let Some(tray) = app.tray_by_id(TRAY_ID) {
+        if let Ok(menu) = build_menu(app, &instances) {
+            let _ = tray.set_menu(Some(menu));
+        }
+        let _ = tray.set_tooltip(Some(tr(TOOLTIP)));
+    }
+}
 
 /// Build the tray menu: running worktree instances (with their URLs) on top,
 /// then the window controls.
@@ -15,7 +52,7 @@ fn build_menu(app: &AppHandle, instances: &[(String, Vec<String>)]) -> tauri::Re
         items.push(Box::new(MenuItem::with_id(
             app,
             "instances-title",
-            "Running instances",
+            tr("Running instances"),
             false,
             None::<&str>,
         )?));
@@ -32,7 +69,15 @@ fn build_menu(app: &AppHandle, instances: &[(String, Vec<String>)]) -> tauri::Re
             }
             let entries: Vec<MenuItem<tauri::Wry>> = urls
                 .iter()
-                .map(|u| MenuItem::with_id(app, format!("open:{u}"), format!("Open {u}"), true, None::<&str>))
+                .map(|u| {
+                    MenuItem::with_id(
+                        app,
+                        format!("open:{u}"),
+                        tr("Open {url}").replace("{url}", u),
+                        true,
+                        None::<&str>,
+                    )
+                })
                 .collect::<tauri::Result<_>>()?;
             let refs: Vec<&dyn IsMenuItem<tauri::Wry>> =
                 entries.iter().map(|e| e as &dyn IsMenuItem<tauri::Wry>).collect();
@@ -43,14 +88,14 @@ fn build_menu(app: &AppHandle, instances: &[(String, Vec<String>)]) -> tauri::Re
     items.push(Box::new(MenuItem::with_id(
         app,
         "show",
-        "Show Orca",
+        tr("Show Orca"),
         true,
         None::<&str>,
     )?));
     items.push(Box::new(MenuItem::with_id(
         app,
         "hide",
-        "Hide Window",
+        tr("Hide Window"),
         true,
         None::<&str>,
     )?));
@@ -58,7 +103,7 @@ fn build_menu(app: &AppHandle, instances: &[(String, Vec<String>)]) -> tauri::Re
     items.push(Box::new(MenuItem::with_id(
         app,
         "quit",
-        "Quit Orca",
+        tr("Quit Orca"),
         true,
         None::<&str>,
     )?));
@@ -73,6 +118,9 @@ fn spawn_refresh(app: AppHandle) {
         loop {
             let now = crate::commands::running_instances_for_tray().await;
             if last.as_ref() != Some(&now) {
+                if let Ok(mut l) = LAST_INSTANCES.lock() {
+                    l.clone_from(&now);
+                }
                 if let (Some(tray), Ok(menu)) = (app.tray_by_id(TRAY_ID), build_menu(&app, &now)) {
                     let _ = tray.set_menu(Some(menu));
                 }
@@ -87,7 +135,7 @@ pub fn setup_tray(app: &AppHandle) -> tauri::Result<()> {
     let menu = build_menu(app, &[])?;
 
     let _tray = TrayIconBuilder::with_id(TRAY_ID)
-        .tooltip("Orca — Container Desktop")
+        .tooltip(tr(TOOLTIP))
         .icon(tauri::image::Image::from_bytes(include_bytes!("../icons/tray-32x32.png")).expect("tray icon"))
         .icon_as_template(cfg!(target_os = "macos"))
         .menu(&menu)

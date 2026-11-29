@@ -5316,3 +5316,9 @@ pub(crate) async fn running_instances_for_tray() -> Vec<(String, Vec<String>)> {
     }
     out
 }
+
+/// The tray menu's text in the GUI's language, keyed by its English text.
+#[tauri::command]
+pub fn set_tray_labels(app: tauri::AppHandle, labels: std::collections::HashMap<String, String>) {
+    crate::tray::set_labels(&app, labels);
+}

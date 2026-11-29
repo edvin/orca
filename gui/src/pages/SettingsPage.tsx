@@ -11,6 +11,7 @@ import Dropdown from "../components/Dropdown";
 import HelpLink from "../components/HelpLink";
 import EngineSettings from "../components/EngineSettings";
 import WslIntegration from "../components/WslIntegration";
+import { t, msg, LANGUAGES, languageChoice, setLanguage, systemLanguage } from "../lib/i18n";
 
 type SettingsTab = "general" | "ai" | "registries" | "remote-hosts" | "auto-deploy" | "schedules" | "maintenance" | "certificates" | "privacy" | "about";
 
@@ -134,6 +135,19 @@ function CertificateAuthoritySection() {
     </div>
   );
 }
+
+/** The language picker's choices: Automatic, then every language in its own name. */
+function languageOptions() {
+  const sys = LANGUAGES.find((l) => l.code === systemLanguage());
+  return [
+    { value: "auto", label: t("Automatic ({language})", { language: sys?.name ?? "English" }) },
+    ...LANGUAGES.map((l) => ({
+      value: l.code,
+      label: l.reviewed ? l.name : `${l.name} · ${t(MACHINE_TRANSLATED)}`,
+    })),
+  ];
+}
+const MACHINE_TRANSLATED = msg("machine-translated");
 
 export default function SettingsPage(props: SettingsPageProps = {}) {
   const [tab, setTab] = createSignal<SettingsTab>(
@@ -798,6 +812,23 @@ export default function SettingsPage(props: SettingsPageProps = {}) {
                   <div style={{ padding: "6px 0 10px", color: "#8b949e", "font-size": "12px" }}>
                     Connect to daemon to change settings
                   </div>
+                </Show>
+                <Show when={LANGUAGES.length > 1}>
+                <div class="settings-row">
+                  <div class="settings-row-left">
+                    <span class="settings-label">{t("Language")}</span>
+                    <span class="settings-description">
+                      {t("Automatic follows your system's language when Orca has a reviewed translation for it.")}
+                    </span>
+                  </div>
+                  <Dropdown
+                    value={languageChoice()}
+                    options={languageOptions()}
+                    onChange={(v) => void setLanguage(v)}
+                    style={{ width: "220px" }}
+                  />
+                </div>
+                <div class="settings-divider" />
                 </Show>
                 <div class="settings-row" style={{ opacity: daemonConnected() ? 1 : 0.5 }}>
                   <div class="settings-row-left">

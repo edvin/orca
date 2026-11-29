@@ -86,5 +86,6 @@ jobs:
         run: |
           npm ci
           npm run lint
+          npm run i18n:check
           npx tsc --noEmit
           npx vite build
