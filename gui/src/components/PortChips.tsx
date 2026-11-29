@@ -12,9 +12,9 @@ function describe(g: PortGroup): string {
   const count = g.to ? g.to - g.port + 1 : 0;
   const what = g.to
     ? g.label
-      ? tn(count, "{count} port ({label})", "{count} ports ({label})", { label: g.label })
+      ? tn(count, "{count} port ({label})", "{count} ports ({label})", { label: t(g.label) })
       : tn(count, "{count} port", "{count} ports")
-    : g.label ?? t("Port {port}", { port: g.port });
+    : (g.label && t(g.label)) || t("Port {port}", { port: g.port });
   const kind =
     g.noAnswer ? t("Didn't answer when checked")
     : g.kind === "web" ? t("A web page: the gateway can serve it")
@@ -68,7 +68,7 @@ export default function PortChips(props: { groups: PortGroup[]; max?: number }) 
             </Show>
             <Show when={g.label}>
               <span style={{ color: g.kind === "web" ? "#e6edf3" : "#8b949e", "max-width": "160px", overflow: "hidden", "text-overflow": "ellipsis" }}>
-                {g.label}
+                {t(g.label!)}
               </span>
             </Show>
           </span>
@@ -76,7 +76,7 @@ export default function PortChips(props: { groups: PortGroup[]; max?: number }) 
       </For>
       <Show when={rest().length > 0}>
         <span
-          title={rest().map((g) => `${portText(g)}${g.label ? ` ${g.label}` : ""}`).join(", ")}
+          title={rest().map((g) => `${portText(g)}${g.label ? ` ${t(g.label)}` : ""}`).join(", ")}
           style={{ color: "#8b949e", "font-size": "11px", padding: "1px 6px", border: "1px solid #30363d", "border-radius": "4px", "white-space": "nowrap" }}
         >
           {tn(rest().length, "+{count} more", "+{count} more")}

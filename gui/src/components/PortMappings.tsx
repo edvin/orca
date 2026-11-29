@@ -44,7 +44,7 @@ export default function PortMappings(props: { groups: PortGroup[]; cards?: boole
                 <div
                   class="mono"
                   style={{ "font-size": "12px", "line-height": "1.8", display: "flex", gap: "6px", "align-items": "baseline", "min-width": "0", "white-space": "nowrap" }}
-                  title={g.label ? `${g.label}, ${proto}` : proto}
+                  title={g.label ? `${t(g.label)}, ${proto}` : proto}
                 >
                   <Show when={host} fallback={<span style={{ color: "#6e7681" }}>{t("not published")}</span>}>
                     <Show when={href} fallback={<span style={{ color: "#c9d1d9" }}>:{host}</span>}>
@@ -54,7 +54,7 @@ export default function PortMappings(props: { groups: PortGroup[]; cards?: boole
                   <span style={{ color: "#484f58" }}>{"→"}</span>
                   <span style={{ color: "#8b949e" }}>{containerText(g)}/{g.protocol}</span>
                   <Show when={g.label}>
-                    <span style={{ color: "#6e7681", "font-family": "inherit", overflow: "hidden", "text-overflow": "ellipsis" }}>{g.label}</span>
+                    <span style={{ color: "#6e7681", "font-family": "inherit", overflow: "hidden", "text-overflow": "ellipsis" }}>{t(g.label!)}</span>
                   </Show>
                 </div>
               }
@@ -76,7 +76,7 @@ export default function PortMappings(props: { groups: PortGroup[]; cards?: boole
                     <span style={{ color: "#8b949e" }}>{containerText(g)}</span>
                   </div>
                   <div style={{ "font-size": "11px", color: "#6e7681", "margin-top": "3px", overflow: "hidden", "text-overflow": "ellipsis", "white-space": "nowrap" }}>
-                    {[g.label, proto.toUpperCase(), g.to ? tn(g.to - g.port + 1, "{count} port", "{count} ports") : undefined, host ? undefined : t("not published")].filter(Boolean).join(" · ")}
+                    {[g.label && t(g.label), proto.toUpperCase(), g.to ? tn(g.to - g.port + 1, "{count} port", "{count} ports") : undefined, host ? undefined : t("not published")].filter(Boolean).join(" · ")}
                   </div>
                 </div>
                 <Show when={href}>

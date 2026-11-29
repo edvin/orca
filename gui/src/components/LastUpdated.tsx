@@ -1,5 +1,6 @@
 import { createSignal, onCleanup, onMount } from "solid-js";
 import { appVisible } from "../lib/visibility";
+import { t } from "../lib/i18n";
 
 interface LastUpdatedProps {
   timestamp: Date | null;
@@ -7,12 +8,12 @@ interface LastUpdatedProps {
 
 function formatElapsed(ms: number): string {
   const seconds = Math.floor(ms / 1000);
-  if (seconds < 5) return "Updated just now";
-  if (seconds < 60) return `Updated ${seconds}s ago`;
+  if (seconds < 5) return t("Updated just now");
+  if (seconds < 60) return t("Updated {seconds}s ago", { seconds });
   const minutes = Math.floor(seconds / 60);
-  if (minutes < 60) return `Updated ${minutes}m ago`;
+  if (minutes < 60) return t("Updated {minutes}m ago", { minutes });
   const hours = Math.floor(minutes / 60);
-  return `Updated ${hours}h ago`;
+  return t("Updated {hours}h ago", { hours });
 }
 
 export default function LastUpdated(props: LastUpdatedProps) {

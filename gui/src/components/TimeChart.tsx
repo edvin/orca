@@ -1,4 +1,5 @@
 import { createMemo, createSignal, For, Show } from "solid-js";
+import { t } from "../lib/i18n";
 
 export interface TimeChartProps {
   data: Array<{ time: number; value: number }>;
@@ -117,15 +118,15 @@ export default function TimeChart(props: TimeChartProps) {
     if (data.length === 0) return "";
     // Only the newest reading is "now": a short history (a few seconds)
     // would otherwise label every tick "now".
-    if (index === data.length - 1) return "now";
+    if (index === data.length - 1) return t("now");
     return agoLabel(data[data.length - 1].time - data[index].time);
   };
 
   const agoLabel = (ms: number) => {
     const diffSec = Math.max(1, Math.round(ms / 1000));
-    if (diffSec < 60) return `${diffSec}s ago`;
+    if (diffSec < 60) return t("{seconds}s ago", { seconds: diffSec });
     const diffMin = Math.round(diffSec / 60);
-    return `${diffMin}m ago`;
+    return t("{minutes}m ago", { minutes: diffMin });
   };
 
   const xAxisLabels = () => {
@@ -142,7 +143,7 @@ export default function TimeChart(props: TimeChartProps) {
     for (let i = 0; i < count; i++) {
       const f = i / (count - 1);
       const x = pad.left + f * cw;
-      const text = i === count - 1 ? "now" : agoLabel((1 - f) * span);
+      const text = i === count - 1 ? t("now") : agoLabel((1 - f) * span);
       if (labels.length > 0 && labels[labels.length - 1].text === text) {
         // Keep the later tick so "now" always stays on the right edge.
         labels[labels.length - 1] = { x, text };

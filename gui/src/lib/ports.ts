@@ -1,3 +1,4 @@
+import { msg } from "./i18n";
 // What a container's ports are for, from the image and the port number:
 // what Orca knows without asking the container. `probe_container_ports`
 // asks the ports themselves, on request only.
@@ -55,7 +56,7 @@ const PORTS: Record<number, Known> = {
   3306: ["MySQL", false],
   3478: ["STUN/TURN", false],
   4222: ["NATS", false],
-  5349: ["TURN over TLS", false],
+  5349: [msg("TURN over TLS"), false],
   5432: ["PostgreSQL", false],
   5672: ["AMQP", false],
   6379: ["Redis", false],
@@ -67,10 +68,10 @@ const PORTS: Record<number, Known> = {
   9042: ["Cassandra", false],
   9092: ["Kafka", false],
   9093: ["Kafka", false],
-  9229: ["Node debugger", false],
-  9300: ["Elasticsearch cluster", false],
+  9229: [msg("Node debugger"), false],
+  9300: [msg("Elasticsearch cluster"), false],
   11211: ["Memcached", false],
-  15672: ["RabbitMQ admin", true],
+  15672: [msg("RabbitMQ admin"), true],
   26257: ["CockroachDB", false],
   27017: ["MongoDB", false],
   27018: ["MongoDB", false],
@@ -79,25 +80,25 @@ const PORTS: Record<number, Known> = {
 
 // By image, first match wins; these also name a container's web ports.
 const IMAGES: [RegExp, Record<number, Known>][] = [
-  [/clickhouse/, { 8123: ["ClickHouse HTTP", true], 9000: ["ClickHouse native", false], 9009: ["ClickHouse replication", false] }],
-  [/minio/, { 9000: ["S3 API", true], 9001: ["MinIO console", true] }],
+  [/clickhouse/, { 8123: ["ClickHouse HTTP", true], 9000: [msg("ClickHouse native"), false], 9009: [msg("ClickHouse replication"), false] }],
+  [/minio/, { 9000: ["S3 API", true], 9001: [msg("MinIO console"), true] }],
   [/mailpit/, { 8025: ["Mailpit", true], 1025: ["SMTP", false], 1110: ["POP3", false] }],
   [/mailhog/, { 8025: ["MailHog", true], 1025: ["SMTP", false] }],
-  [/rabbitmq/, { 15672: ["RabbitMQ admin", true], 15692: ["Metrics", true] }],
+  [/rabbitmq/, { 15672: [msg("RabbitMQ admin"), true], 15692: [msg("Metrics"), true] }],
   [/grafana/, { 3000: ["Grafana", true] }],
   [/prometheus/, { 9090: ["Prometheus", true] }],
   [/loki/, { 3100: ["Loki", true] }],
   [/jaeger/, { 16686: ["Jaeger", true], 4317: ["OTLP gRPC", false], 4318: ["OTLP HTTP", true] }],
   [/temporalio\/ui/, { 8080: ["Temporal UI", true] }],
   [/temporal/, { 7233: ["Temporal", false] }],
-  [/elasticsearch|opensearch/, { 9200: ["Search API", true], 9300: ["Cluster", false] }],
+  [/elasticsearch|opensearch/, { 9200: [msg("Search API"), true], 9300: [msg("Cluster"), false] }],
   [/kibana/, { 5601: ["Kibana", true] }],
-  [/keycloak/, { 8080: ["Keycloak", true], 9000: ["Management", true] }],
+  [/keycloak/, { 8080: ["Keycloak", true], 9000: [msg("Management"), true] }],
   [/adminer/, { 8080: ["Adminer", true] }],
   [/phpmyadmin/, { 80: ["phpMyAdmin", true] }],
   [/^php|fpm/, { 9000: ["PHP-FPM", false] }],
-  [/soketi/, { 6001: ["WebSockets", true], 9601: ["Metrics", true] }],
-  [/coturn/, { 3478: ["STUN/TURN", false], 5349: ["TURN over TLS", false] }],
+  [/soketi/, { 6001: ["WebSockets", true], 9601: [msg("Metrics"), true] }],
+  [/coturn/, { 3478: ["STUN/TURN", false], 5349: [msg("TURN over TLS"), false] }],
   [/gitea|forgejo/, { 3000: ["Gitea", true], 22: ["Git over SSH", false] }],
   [/gitlab/, { 80: ["GitLab", true], 22: ["Git over SSH", false] }],
 ];
@@ -171,7 +172,7 @@ export function portGroups(image: string, ports: PortMapping[], probes?: PortPro
     ) j++;
     if (j - i >= 2) {
       const relay = /coturn|turn/.test(imageName(image)) && sorted[i].port >= 49152;
-      out.push({ ...sorted[i], to: sorted[j].port, label: relay ? "relay ports" : undefined, kind: relay ? "other" : sorted[i].kind });
+      out.push({ ...sorted[i], to: sorted[j].port, label: relay ? msg("relay ports") : undefined, kind: relay ? "other" : sorted[i].kind });
       i = j + 1;
     } else {
       out.push(sorted[i++]);
