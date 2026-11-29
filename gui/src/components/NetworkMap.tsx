@@ -1,4 +1,5 @@
-import { createEffect, createSignal, For, on, onCleanup, onMount, Show } from "solid-js";
+import { createEffect, createSignal, For, on, onCleanup, onMount, Show, type JSX } from "solid-js";
+import { msg, t, tn } from "../lib/i18n";
 
 export interface TopologyNetwork {
   id: string;
@@ -20,10 +21,11 @@ export function chipLabel(net: { name: string }, name: string): string {
   return stack && name.startsWith(`${stack}-`) && name.length > stack.length + 1 ? name.slice(stack.length + 1) : name;
 }
 
+/** The network's kind, in English (translate it with t() where it's shown). */
 export function tag(net: { name: string }): string | null {
-  if (net.name === "orca-gateway") return "Gateway";
-  if (net.name === "bridge") return "Docker default";
-  if (net.name.endsWith("_default")) return "Compose";
+  if (net.name === "orca-gateway") return msg("Gateway");
+  if (net.name === "bridge") return msg("Docker default");
+  if (net.name.endsWith("_default")) return msg("Compose");
   return null;
 }
 
@@ -37,6 +39,13 @@ export function usedNetworks<T extends TopologyNetwork>(networks: T[]): T[] {
 /** Each network in use's colour, by name; the same on the map and in the list. */
 export function networkColors(networks: TopologyNetwork[]): Map<string, string> {
   return new Map(usedNetworks(networks).map((n, i) => [n.name, NETWORK_COLORS[i % NETWORK_COLORS.length]]));
+}
+
+/** A translated text with its number in bold, wherever the language puts it. */
+function boldCount(text: string, count: number): JSX.Element {
+  const n = String(count);
+  const i = text.indexOf(n);
+  return i < 0 ? text : <>{text.slice(0, i)}<strong>{n}</strong>{text.slice(i + n.length)}</>;
 }
 
 /**
@@ -135,14 +144,14 @@ export default function NetworkMap(props: { networks: TopologyNetwork[]; onOpenC
   return (
     <div class="netmap" ref={wrap} classList={{ "netmap-focused": focus() !== null }} onMouseLeave={() => setFocus(null)}>
       <div class="netmap-bar">
-        <span><strong>{used().length}</strong> networks in use</span>
+        <span>{boldCount(tn(used().length, "{count} network in use", "{count} networks in use"), used().length)}</span>
         <span class="netmap-bar-sep" />
-        <span><strong>{containerCount()}</strong> containers</span>
+        <span>{boldCount(tn(containerCount(), "{count} container", "{count} containers"), containerCount())}</span>
         <Show when={bridging() > 0}>
           <span class="netmap-bar-sep" />
-          <span class="netmap-bar-bridge"><strong>{bridging()}</strong> on more than one network</span>
+          <span class="netmap-bar-bridge">{boldCount(tn(bridging(), "{count} on more than one network", "{count} on more than one network"), bridging())}</span>
         </Show>
-        <span class="netmap-hint">Hover a container or a network to see what it connects</span>
+        <span class="netmap-hint">{t("Hover a container or a network to see what it connects")}</span>
       </div>
 
       <div class="netmap-grid">
@@ -160,15 +169,15 @@ export default function NetworkMap(props: { networks: TopologyNetwork[]; onOpenC
                 <div class="netmap-title">
                   <div class="netmap-name">
                     {net.name}
-                    <Show when={tag(net)}><span class="netmap-tag">{tag(net)}</span></Show>
+                    <Show when={tag(net)}><span class="netmap-tag">{t(tag(net)!)}</span></Show>
                   </div>
                   <div class="netmap-meta">
                     {net.driver || "none"}
                     <Show when={net.subnet}><span> · {net.subnet}</span></Show>
-                    <Show when={net.gateway}><span> · gateway {net.gateway}</span></Show>
+                    <Show when={net.gateway}><span> · {t("gateway {address}", { address: net.gateway })}</span></Show>
                   </div>
                 </div>
-                <span class="netmap-count" title={`${net.containers.length} containers`}>{net.containers.length}</span>
+                <span class="netmap-count" title={tn(net.containers.length, "{count} container", "{count} containers")}>{net.containers.length}</span>
               </header>
               <div class="netmap-chips">
                 <For each={[...net.containers].sort((a, b) => a.name.localeCompare(b.name))}>
@@ -181,7 +190,7 @@ export default function NetworkMap(props: { networks: TopologyNetwork[]; onOpenC
                         classList={{ "netmap-chip-lit": chipLit(net, c.id), "netmap-chip-shared": others().length > 0 }}
                         data-cid={c.id}
                         data-net={net.id}
-                        title={`${c.name}${c.ip ? `\n${c.ip}` : ""}${others().length ? `\nAlso on ${others().map((n) => n.name).join(", ")}` : ""}`}
+                        title={`${c.name}${c.ip ? `\n${c.ip}` : ""}${others().length ? `\n${t("Also on {networks}", { networks: others().map((n) => n.name).join(", ") })}` : ""}`}
                         onMouseEnter={(e) => { e.stopPropagation(); setFocus({ kind: "ctr", id: c.id }); }}
                         onMouseLeave={() => setFocus({ kind: "net", id: net.id })}
                         onClick={() => props.onOpenContainer?.(c.id)}
@@ -205,7 +214,7 @@ export default function NetworkMap(props: { networks: TopologyNetwork[]; onOpenC
 
       <Show when={empty().length > 0}>
         <div class="netmap-empty">
-          <span>No containers on</span>
+          <span>{t("No containers on")}</span>
           <For each={empty()}>{(n) => <span class="netmap-empty-name" title={`${n.driver || "none"}${n.subnet ? ` · ${n.subnet}` : ""}`}>{n.name}</span>}</For>
         </div>
       </Show>
