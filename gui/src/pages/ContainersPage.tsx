@@ -550,7 +550,14 @@ export default function ContainersPage(props: ContainersPageProps) {
       await refresh();
     } catch (err) {
       logError(`Failed to ${action.replace("_container", "")} container: ${err}`, `Container ${id}`);
-      showToast(t("{action} failed: {error}", { action, error: String(err) }), "error");
+      const error = String(err);
+      showToast(
+        action === "start_container" ? t("Start failed: {error}", { error })
+        : action === "stop_container" ? t("Stop failed: {error}", { error })
+        : action === "remove_container" ? t("Remove failed: {error}", { error })
+        : t("{action} failed: {error}", { action, error }),
+        "error",
+      );
     }
     setLoading(false);
     setActionInProgress(null);

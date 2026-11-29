@@ -6,7 +6,7 @@ import type { Container, ContainerStats } from "../lib/types";
 import { useRefresh } from "../lib/useRefresh";
 import { usePoller } from "../lib/poller";
 import { containersStore } from "../lib/dockerStore";
-import { formatBytes, splitImage } from "../lib/format";
+import { containerStateLabel, formatBytes, splitImage } from "../lib/format";
 import { showToast } from "../components/Toast";
 import { confirmDanger } from "../components/ConfirmDialog";
 import LogViewer from "../components/LogViewer";
@@ -545,7 +545,7 @@ export default function ContainerDetailPage(props: ContainerDetailPageProps) {
                     {c().name}
                     <span class={`state-badge detail-state ${stateClass(c().state)}`}>
                       <Show when={c().state === "Running"}><span class="detail-state-dot" /></Show>
-                      {c().state}{c().state === "Running" && c().health_status === "healthy" ? ` · ${t("Healthy")}` : c().state === "Running" && c().health_status === "unhealthy" ? ` · ${t("Unhealthy")}` : ""}
+                      {containerStateLabel(c().state)}{c().state === "Running" && c().health_status === "healthy" ? ` · ${t("Healthy")}` : c().state === "Running" && c().health_status === "unhealthy" ? ` · ${t("Unhealthy")}` : ""}
                     </span>
                     <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#8b949e" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style={{ "margin-left": "6px", "vertical-align": "middle", opacity: "0.6" }}><path d="M17 3a2.83 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/></svg>
                   </div>

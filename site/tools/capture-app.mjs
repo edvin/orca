@@ -4,13 +4,22 @@
 // Needs the GUI dev server: cd gui && npx vite --port 5199
 //   node tools/capture-app.mjs            all shots -> raw-screens/
 //   node tools/capture-app.mjs gateway    just one
+//   ORCA_LANGUAGE=zh-CN node tools/capture-app.mjs   in a language -> raw-screens-zh-CN/
 
 import { chromium } from "playwright";
 import path from "node:path";
+import fs from "node:fs";
 import { fileURLToPath } from "node:url";
 
 const ROOT = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
-const OUT = path.join(ROOT, "raw-screens");
+const LANGUAGE = process.env.ORCA_LANGUAGE;
+const OUT = path.join(ROOT, LANGUAGE ? `raw-screens-${LANGUAGE}` : "raw-screens");
+// Sidebar labels in the chosen language, so nav() finds them.
+const DICT = LANGUAGE
+  ? JSON.parse(fs.readFileSync(path.join(ROOT, "..", "gui", "src", "lib", "locales", `${LANGUAGE}.json`), "utf8"))
+  : {};
+fs.mkdirSync(OUT, { recursive: true });
+const tr = (text) => (typeof DICT[text] === "string" && DICT[text]) || text;
 const BASE = process.env.APP_URL ?? "http://localhost:5199";
 const exe = process.env.HOME + "/Library/Caches/ms-playwright/chromium-1243/chrome-mac-arm64/Google Chrome for Testing.app/Contents/MacOS/Google Chrome for Testing";
 
@@ -640,7 +649,7 @@ const SHOTS = {
 const content = { x: 220, y: 46, width: 1220, height: 838 };
 
 async function nav(page, label) {
-  await page.locator(".nav-label", { hasText: label }).first().click();
+  await page.locator(".nav-label", { hasText: tr(label) }).first().click();
   await page.waitForTimeout(2200);
 }
 async function openStack(page) {
@@ -657,12 +666,21 @@ for (const [name, fn] of Object.entries(SHOTS)) {
   if (only.length && !only.includes(name)) continue;
   const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 2, colorScheme: "dark" });
   await ctx.addInitScript(installMock, TEMPLATES);
+  if (LANGUAGE) await ctx.addInitScript((l) => localStorage.setItem("orca.language", l), LANGUAGE);
   const page = await ctx.newPage();
   page.on("pageerror", (e) => console.log("  pageerror", name, e.message, (e.stack || "").split("\n").slice(1, 3).join(" | ")));
   await page.goto(BASE);
   await page.addStyleTag({ content: "body { background: #0a0e14 !important; } *::-webkit-scrollbar { display: none; }" });
   await page.waitForTimeout(2500);
-  const opts = await fn(page);
+  let opts;
+  try {
+    opts = await fn(page);
+  } catch (e) {
+    // In another language a shot that clicks English text can miss; keep what's on screen.
+    if (!LANGUAGE) throw e;
+    console.log("  partial", name, e.message.split("\n")[0]);
+    opts = {};
+  }
   const file = path.join(OUT, `${name}.png`);
   await page.screenshot({ path: file, ...(opts.clip ? { clip: opts.clip } : {}) });
   console.log("captured", name);

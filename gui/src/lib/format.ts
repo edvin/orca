@@ -1,4 +1,4 @@
-import { intlLocale, t, tn } from "./i18n";
+import { intlLocale, msg, t, tn } from "./i18n";
 
 export function formatBytes(bytes: number): string {
   if (bytes === 0) return "0 B";
@@ -84,4 +84,21 @@ export function splitImage(ref: string): { name: string; from: string | null; di
   // Docker Hub's official images: "docker.io/library/postgres" is just postgres.
   if (from === "library" || from === "docker.io/library" || from === "docker.io") from = null;
   return { name: name || ref, from, digest: digest ? digest.replace(/^sha256:/, "").slice(0, 12) : null };
+}
+
+/** Docker's container states, as shown: Docker reports them in English. */
+const CONTAINER_STATES: Record<string, string> = {
+  Running: msg("Running"),
+  Exited: msg("Exited"),
+  Created: msg("Created"),
+  Paused: msg("Paused"),
+  Restarting: msg("Restarting"),
+  Removing: msg("Removing"),
+  Dead: msg("Dead"),
+};
+
+/** A container's state in the current language; an unknown state as Docker gave it. */
+export function containerStateLabel(state: string): string {
+  const key = CONTAINER_STATES[state];
+  return key ? t(key) : state;
 }
