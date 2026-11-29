@@ -142,7 +142,7 @@ key, and a language is one file, `gui/src/lib/locales/<code>.json`.
 - Don't translate what must stay as is: commands, paths, YAML keys, image names,
   container and product names (Orca, Docker, Kubernetes).
 - Numbers and dates: `toLocaleString(intlLocale())`.
-- Messages for the Activity log (`logError`, `logActivity`) stay English: they're
+- Messages for the Activity log (`logError`, `logWarning`, `logInfo`) stay English: they're
   stored, and copied into bug reports.
 - The tray menu's text is sent from the GUI (`gui/src/lib/trayLabels.ts`); new
   tray text is added there with `msg()`.
