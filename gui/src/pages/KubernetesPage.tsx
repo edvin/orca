@@ -9,6 +9,8 @@ import { keepUnchanged } from "../lib/keepUnchanged";
 import { appVisible } from "../lib/visibility";
 import { confirmDanger } from "../components/ConfirmDialog";
 import { logError, logInfo } from "../lib/activityStore";
+import { t, tn, msg, intlLocale } from "../lib/i18n";
+import T from "../components/T";
 import Spinner from "../components/Spinner";
 import YamlEditor from "../components/YamlEditor";
 import Dropdown from "../components/Dropdown";
@@ -441,10 +443,10 @@ export default function KubernetesPage() {
     setK8sRuntime(value);
     try {
       await invoke("k8s_set_runtime", { runtime: value });
-      showToast(`Kubernetes runtime set to ${value}`, "success");
+      showToast(t("Kubernetes runtime set to {runtime}", { runtime: value }), "success");
     } catch (e) {
       setK8sRuntime(prev);
-      showToast(`Failed to set runtime: ${e}`, "error");
+      showToast(t("Failed to set runtime: {error}", { error: String(e) }), "error");
     }
   };
 
@@ -469,7 +471,7 @@ export default function KubernetesPage() {
       setupWs = ws;
 
       ws.onopen = () => {
-        setSetupLog("Starting Kubernetes setup...\n");
+        setSetupLog(t("Starting Kubernetes setup...") + "\n");
       };
 
       ws.onmessage = (event) => {
@@ -502,7 +504,7 @@ export default function KubernetesPage() {
         if (setupWs === ws) setupWs = null;
         (async () => {
           try {
-            setSetupLog("Live streaming not available, using batch mode...\n\n");
+            setSetupLog(t("Live streaming not available, using batch mode...") + "\n\n");
             const result = (await invoke("k8s_enable")) as any;
             const output = typeof result === "string" ? result : (result?.output || JSON.stringify(result, null, 2));
             if (output && output !== "{}" && output !== "null") {
@@ -511,14 +513,14 @@ export default function KubernetesPage() {
               const isInstructions = output.includes("To set up") || output.includes("Lima VM first");
               setSetupSuccess(isReady ? true : isInstructions ? null : true);
             } else {
-              setSetupLog("No output from daemon. Check the Activity tab and daemon log for details.\n");
+              setSetupLog(t("No output from daemon. Check the Activity tab and daemon log for details.") + "\n");
               logError("Failed to enable Kubernetes: no output received from daemon");
               setSetupSuccess(false);
             }
             await refreshStatus();
           } catch (e) {
             logError(`Failed to enable Kubernetes: ${e}`);
-            setSetupLog((prev) => prev + `\nError: ${e}\n`);
+            setSetupLog((prev) => prev + "\n" + t("Error: {error}", { error: String(e) }) + "\n");
             setSetupSuccess(false);
           } finally {
             setSetupRunning(false);
@@ -535,13 +537,13 @@ export default function KubernetesPage() {
           setEnabling(false);
           if (setupSuccess() === null) {
             setSetupSuccess(false);
-            setSetupLog((prev) => prev + "\nConnection lost.\n");
+            setSetupLog((prev) => prev + "\n" + t("Connection lost.") + "\n");
           }
         }
       };
     } catch (e) {
       logError(`Failed to enable Kubernetes: ${e}`);
-      setSetupLog(`Error: ${e}\n`);
+      setSetupLog(t("Error: {error}", { error: String(e) }) + "\n");
       setSetupSuccess(false);
       setSetupRunning(false);
       setEnabling(false);
@@ -564,17 +566,17 @@ export default function KubernetesPage() {
     const local = localPort || port;
     try {
       await invoke("k8s_port_forward", { namespace, service, port, localPort: local });
-      showToast(`Port forwarded — accessible at localhost:${local}`, "success");
+      showToast(t("Port forwarded — accessible at {address}", { address: `localhost:${local}` }), "success");
       await refreshPortForwards();
     } catch (e) {
-      showToast(`Port forward failed: ${e}`, "error");
+      showToast(t("Port forward failed: {error}", { error: String(e) }), "error");
     }
   };
 
   const stopPortForward = async (namespace: string, service: string, port: number) => {
     try {
       await invoke("k8s_stop_port_forward", { namespace, service, port });
-      showToast(`Port forward stopped`, "info");
+      showToast(t("Port forward stopped"), "info");
       await refreshPortForwards();
     } catch {}
   };
@@ -584,19 +586,19 @@ export default function KubernetesPage() {
 
   const handleStop = async () => {
     if (!await confirmDanger({
-      title: "Stop Kubernetes?",
-      message: "Workloads stop until you start it again. Nothing is deleted.",
-      confirmLabel: "Stop Kubernetes",
+      title: t("Stop Kubernetes?"),
+      message: t("Workloads stop until you start it again. Nothing is deleted."),
+      confirmLabel: t("Stop Kubernetes"),
     })) return;
     setStopping(true);
-    showToast("Stopping Kubernetes cluster...", "info");
+    showToast(t("Stopping Kubernetes cluster..."), "info");
     try {
       await invoke("k8s_disable");
-      showToast("Kubernetes cluster stopped", "success");
+      showToast(t("Kubernetes cluster stopped"), "success");
       await refreshStatus();
     } catch (e) {
       logError(`Failed to stop Kubernetes: ${e}`);
-      showToast(`Failed to stop: ${e}`, "error");
+      showToast(t("Failed to stop: {error}", { error: String(e) }), "error");
     }
     setStopping(false);
   };
@@ -605,53 +607,53 @@ export default function KubernetesPage() {
     try {
       setEnabling(true);
       await invoke("k8s_start");
-      showToast("Kubernetes cluster started", "success");
+      showToast(t("Kubernetes cluster started"), "success");
       await refreshStatus();
     } catch (e) {
       logError(`Failed to start Kubernetes: ${e}`);
-      showToast(`Failed to start: ${e}`, "error");
+      showToast(t("Failed to start: {error}", { error: String(e) }), "error");
     } finally {
       setEnabling(false);
     }
   };
 
   const handleReset = async () => {
-    if (!await confirmDanger("Reset Kubernetes", "This will uninstall k3s and delete ALL workloads, data, and configuration. A fresh k3s will be reinstalled.")) return;
+    if (!await confirmDanger(t("Reset Kubernetes"), t("This will uninstall k3s and delete ALL workloads, data, and configuration. A fresh k3s will be reinstalled."))) return;
     try {
       await invoke("k8s_reset");
-      showToast("Kubernetes cluster reset", "success");
+      showToast(t("Kubernetes cluster reset"), "success");
       await refreshStatus();
     } catch (e) {
       logError(`Failed to reset Kubernetes cluster: ${e}`);
-      showToast(`Failed to reset: ${e}`, "error");
+      showToast(t("Failed to reset: {error}", { error: String(e) }), "error");
     }
   };
 
   const handleRestartPod = async (namespace: string, name: string) => {
     if (!await confirmDanger({
-      title: "Restart pod?",
-      message: `Pod '${name}' is deleted and its controller starts a new one. A pod not managed by a deployment, StatefulSet or job is not recreated.`,
-      confirmLabel: "Restart pod",
+      title: t("Restart pod?"),
+      message: t("Pod '{name}' is deleted and its controller starts a new one. A pod not managed by a deployment, StatefulSet or job is not recreated.", { name }),
+      confirmLabel: t("Restart pod"),
     })) return;
     try {
       await invoke("k8s_delete_pod", { namespace, name });
-      showToast(`Pod ${name} restarting`, "success");
+      showToast(t("Pod {name} restarting", { name }), "success");
       await refreshWorkloads();
     } catch (e) {
       logError(`Failed to restart pod: ${e}`, `Pod "${name}" in namespace "${namespace}"`);
-      showToast(`Failed to restart pod: ${e}`, "error");
+      showToast(t("Failed to restart pod: {error}", { error: String(e) }), "error");
     }
   };
 
   const handleDeletePod = async (namespace: string, name: string) => {
-    if (!await confirmDanger("Delete pod", `Delete pod '${name}'?`)) return;
+    if (!await confirmDanger(t("Delete pod"), t("Delete pod '{name}'?", { name }))) return;
     try {
       await invoke("k8s_delete_pod", { namespace, name });
-      showToast(`Pod ${name} deleted`, "success");
+      showToast(t("Pod {name} deleted", { name }), "success");
       await refreshWorkloads();
     } catch (e) {
       logError(`Failed to delete pod: ${e}`, `Pod "${name}" in namespace "${namespace}"`);
-      showToast(`Failed to delete pod: ${e}`, "error");
+      showToast(t("Failed to delete pod: {error}", { error: String(e) }), "error");
     }
   };
 
@@ -666,36 +668,36 @@ export default function KubernetesPage() {
     try {
       const command = tab() === "statefulsets" ? "k8s_scale_statefulset" : "k8s_scale_deployment";
       await invoke(command, { namespace: target.namespace, name: target.name, replicas: scaleValue() });
-      showToast(`Scaled ${target.name} to ${scaleValue()} replicas`, "success");
+      showToast(tn(scaleValue(), "Scaled {name} to {count} replica", "Scaled {name} to {count} replicas", { name: target.name }), "success");
       setScaleTarget(null);
       await refreshWorkloads();
     } catch (e) {
       const kind = tab() === "statefulsets" ? "StatefulSet" : "Deployment";
       logError(`Failed to scale ${kind}: ${e}`, `${kind} "${target.name}" in "${target.namespace}"`);
-      showToast(`Failed to scale: ${e}`, "error");
+      showToast(t("Failed to scale: {error}", { error: String(e) }), "error");
     }
   };
 
   const handleRestart = async (namespace: string, name: string) => {
     try {
       await invoke("k8s_restart_deployment", { namespace, name });
-      showToast(`Deployment ${name} restarting`, "success");
+      showToast(t("Deployment {name} restarting", { name }), "success");
       await refreshWorkloads();
     } catch (e) {
       logError(`Failed to restart deployment: ${e}`, `Deployment "${name}" in "${namespace}"`);
-      showToast(`Failed to restart: ${e}`, "error");
+      showToast(t("Failed to restart: {error}", { error: String(e) }), "error");
     }
   };
 
   const handleDeletePvc = async (namespace: string, name: string) => {
-    if (!await confirmDanger("Delete PVC", `Delete PVC '${name}'? Associated data may be lost.`)) return;
+    if (!await confirmDanger(t("Delete PVC"), t("Delete PVC '{name}'? Associated data may be lost.", { name }))) return;
     try {
       await invoke("k8s_delete_pvc", { namespace, name });
-      showToast(`PVC ${name} deleted`, "success");
+      showToast(t("PVC {name} deleted", { name }), "success");
       await refreshWorkloads();
     } catch (e) {
       logError(`Failed to delete PVC: ${e}`, `PVC "${name}" in namespace "${namespace}"`);
-      showToast(`Failed to delete PVC: ${e}`, "error");
+      showToast(t("Failed to delete PVC: {error}", { error: String(e) }), "error");
     }
   };
 
@@ -723,54 +725,54 @@ export default function KubernetesPage() {
 
   const handleSaveSecret = async () => {
     const name = secretDialogName().trim();
-    if (!name) { showToast("Secret name is required", "error"); return; }
+    if (!name) { showToast(t("Secret name is required"), "error"); return; }
     const entries = secretDialogEntries().filter(e => e.key.trim());
-    if (entries.length === 0) { showToast("At least one key-value entry is required", "error"); return; }
+    if (entries.length === 0) { showToast(t("At least one key-value entry is required"), "error"); return; }
     const data: Record<string, string> = {};
     for (const e of entries) data[e.key.trim()] = e.value;
     setSecretDialogSaving(true);
     try {
       if (secretDialogMode() === "create") {
         await invoke("k8s_create_secret", { namespace: selectedNs(), name, data, secretType: secretDialogType() });
-        showToast(`Secret '${name}' created`, "success");
+        showToast(t("Secret '{name}' created", { name }), "success");
       } else {
         await invoke("k8s_update_secret", { namespace: selectedNs(), name, data });
-        showToast(`Secret '${name}' updated`, "success");
+        showToast(t("Secret '{name}' updated", { name }), "success");
       }
       setSecretDialogOpen(false);
       await refreshWorkloads();
     } catch (e) {
-      showToast(`Failed to save secret: ${e}`, "error");
+      showToast(t("Failed to save secret: {error}", { error: String(e) }), "error");
     } finally {
       setSecretDialogSaving(false);
     }
   };
 
   const handleDeleteSecret = async (namespace: string, name: string) => {
-    if (!await confirmDanger("Delete secret", `Delete secret '${name}'? This cannot be undone.`)) return;
+    if (!await confirmDanger(t("Delete secret"), t("Delete secret '{name}'? This cannot be undone.", { name }))) return;
     try {
       await invoke("k8s_delete_secret", { namespace, name });
-      showToast(`Secret '${name}' deleted`, "success");
+      showToast(t("Secret '{name}' deleted", { name }), "success");
       await refreshWorkloads();
     } catch (e) {
       logError(`Failed to delete secret: ${e}`, `Secret "${name}" in namespace "${namespace}"`);
-      showToast(`Failed to delete secret: ${e}`, "error");
+      showToast(t("Failed to delete secret: {error}", { error: String(e) }), "error");
     }
   };
 
   // --- PVC Create handler ---
   const handleCreatePvc = async () => {
     const name = pvcName().trim();
-    if (!name) { showToast("PVC name is required", "error"); return; }
+    if (!name) { showToast(t("PVC name is required"), "error"); return; }
     const storageClass = pvcStorageClass().trim();
-    if (!storageClass) { showToast("Storage class is required", "error"); return; }
+    if (!storageClass) { showToast(t("Storage class is required"), "error"); return; }
     const size = `${pvcSizeValue()}${pvcSizeUnit()}`;
     const accessModes = Array.from(pvcAccessModes());
-    if (accessModes.length === 0) { showToast("Select at least one access mode", "error"); return; }
+    if (accessModes.length === 0) { showToast(t("Select at least one access mode"), "error"); return; }
     setPvcCreating(true);
     try {
       await invoke("k8s_create_pvc", { namespace: selectedNs(), name, storageClass, size, accessModes });
-      showToast(`PVC '${name}' created`, "success");
+      showToast(t("PVC '{name}' created", { name }), "success");
       setPvcDialogOpen(false);
       setPvcName("");
       setPvcStorageClass("");
@@ -779,7 +781,7 @@ export default function KubernetesPage() {
       setPvcAccessModes(new Set(["ReadWriteOnce"]));
       await refreshWorkloads();
     } catch (e) {
-      showToast(`Failed to create PVC: ${e}`, "error");
+      showToast(t("Failed to create PVC: {error}", { error: String(e) }), "error");
     } finally {
       setPvcCreating(false);
     }
@@ -800,7 +802,7 @@ export default function KubernetesPage() {
       setLogLines(lines);
     } catch (e) {
       logError(`Failed to fetch pod logs: ${e}`, `Pod "${name}" in namespace "${namespace}"`);
-      showToast(`Failed to get logs: ${e}`, "error");
+      showToast(t("Failed to get logs: {error}", { error: String(e) }), "error");
       setLogPod(null);
     }
   };
@@ -813,7 +815,7 @@ export default function KubernetesPage() {
       const history = (await invoke("k8s_rollout_history", { namespace, name })) as RolloutRevision[];
       setRollbackHistory(history);
     } catch (e) {
-      showToast(`Failed to get rollout history: ${e}`, "error");
+      showToast(t("Failed to get rollout history: {error}", { error: String(e) }), "error");
       setRollbackDep(null);
     } finally {
       setRollbackLoading(false);
@@ -823,26 +825,26 @@ export default function KubernetesPage() {
   const handleRollback = async (revision: number) => {
     const dep = rollbackDep();
     if (!dep) return;
-    if (!await confirmDanger("Roll back deployment", `Roll back '${dep.name}' to revision ${revision}?`)) return;
+    if (!await confirmDanger(t("Roll back deployment"), t("Roll back '{name}' to revision {revision}?", { name: dep.name, revision }))) return;
     try {
       await invoke("k8s_rollout_undo", { namespace: dep.namespace, name: dep.name, revision });
-      showToast(`Rolling back ${dep.name} to revision ${revision}`, "success");
+      showToast(t("Rolling back {name} to revision {revision}", { name: dep.name, revision }), "success");
       setRollbackDep(null);
       await refreshWorkloads();
     } catch (e) {
-      showToast(`Rollback failed: ${e}`, "error");
+      showToast(t("Rollback failed: {error}", { error: String(e) }), "error");
     }
   };
 
   // Feature 4: Helm uninstall handler
   const handleHelmUninstall = async (name: string, namespace: string) => {
-    if (!await confirmDanger("Uninstall Helm release", `Uninstall '${name}' from namespace '${namespace}'?`)) return;
+    if (!await confirmDanger(t("Uninstall Helm release"), t("Uninstall '{name}' from namespace '{namespace}'?", { name, namespace }))) return;
     try {
       await invoke("k8s_helm_uninstall", { name, namespace });
-      showToast(`Helm release '${name}' uninstalled`, "success");
+      showToast(t("Helm release '{name}' uninstalled", { name }), "success");
       await refreshWorkloads();
     } catch (e) {
-      showToast(`Helm uninstall failed: ${e}`, "error");
+      showToast(t("Helm uninstall failed: {error}", { error: String(e) }), "error");
     }
   };
 
@@ -850,7 +852,7 @@ export default function KubernetesPage() {
     const relName = helmReleaseName().trim();
     const chart = helmChartName().trim();
     if (!relName || !chart) {
-      showToast("Release name and chart are required", "error");
+      showToast(t("Release name and chart are required"), "error");
       return;
     }
     setHelmInstalling(true);
@@ -864,14 +866,14 @@ export default function KubernetesPage() {
         namespace: helmInstallNs(),
         setValues: setVals.length > 0 ? setVals : null,
       });
-      showToast(`Helm release '${relName}' installed`, "success");
+      showToast(t("Helm release '{name}' installed", { name: relName }), "success");
       setHelmInstallOpen(false);
       setHelmReleaseName("");
       setHelmChartName("");
       setHelmSetValues([]);
       await refreshWorkloads();
     } catch (e) {
-      showToast(`Helm install failed: ${e}`, "error");
+      showToast(t("Helm install failed: {error}", { error: String(e) }), "error");
     } finally {
       setHelmInstalling(false);
     }
@@ -913,7 +915,7 @@ export default function KubernetesPage() {
     const pathType = ingressPathType();
 
     if (!name || !hostname || !svcName || !svcPort) {
-      showToast("Name, hostname, service, and port are required", "error");
+      showToast(t("Name, hostname, service, and port are required"), "error");
       return;
     }
 
@@ -924,34 +926,34 @@ export default function KubernetesPage() {
     const dns1123 = /^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$/;
     const dns1123Label = /^[a-z0-9]([-a-z0-9]*[a-z0-9])?$/;
     if (!dns1123Label.test(name)) {
-      showToast("Ingress name must be a DNS-1123 label (lowercase letters, digits, hyphens)", "error");
+      showToast(t("Ingress name must be a DNS-1123 label (lowercase letters, digits, hyphens)"), "error");
       return;
     }
     if (!dns1123.test(hostname)) {
-      showToast("Hostname must be a DNS-1123 subdomain", "error");
+      showToast(t("Hostname must be a DNS-1123 subdomain"), "error");
       return;
     }
     if (!dns1123Label.test(svcName)) {
-      showToast("Service name must be a DNS-1123 label", "error");
+      showToast(t("Service name must be a DNS-1123 label"), "error");
       return;
     }
     const ns = selectedNs();
     if (!dns1123Label.test(ns)) {
-      showToast(`Invalid namespace: ${ns}`, "error");
+      showToast(t("Invalid namespace: {namespace}", { namespace: ns }), "error");
       return;
     }
     if (!Number.isInteger(svcPort) || svcPort < 1 || svcPort > 65535) {
-      showToast("Service port must be 1-65535", "error");
+      showToast(t("Service port must be 1-65535"), "error");
       return;
     }
     if (pathType !== "Prefix" && pathType !== "Exact" && pathType !== "ImplementationSpecific") {
-      showToast(`Invalid pathType: ${pathType}`, "error");
+      showToast(t("Invalid pathType: {pathType}", { pathType }), "error");
       return;
     }
     // URL paths: allow a reasonable set of characters. Reject anything
     // containing whitespace (which could break YAML) or control bytes.
     if (!/^\/[A-Za-z0-9\-._~!$&'()*+,;=:@%/]*$/.test(path)) {
-      showToast("Path must start with / and contain only URL-safe characters", "error");
+      showToast(t("Path must start with / and contain only URL-safe characters"), "error");
       return;
     }
 
@@ -984,11 +986,11 @@ spec:
     setIngressCreating(true);
     try {
       await invoke("k8s_apply_yaml", { yaml });
-      showToast(`Ingress '${name}' created`, "success");
+      showToast(t("Ingress '{name}' created", { name }), "success");
       setCreateIngressOpen(false);
       await refreshWorkloads();
     } catch (e) {
-      showToast(`Failed to create ingress: ${e}`, "error");
+      showToast(t("Failed to create ingress: {error}", { error: String(e) }), "error");
     } finally {
       setIngressCreating(false);
     }
@@ -1005,7 +1007,7 @@ spec:
     // Windows / no direct URL: port-forward traefik service port 9000, then open
     const tSvc = traefikService();
     if (!tSvc) {
-      showToast("Traefik service not found in kube-system", "error");
+      showToast(t("Traefik service not found in kube-system"), "error");
       return;
     }
     // Check if already forwarded
@@ -1021,7 +1023,7 @@ spec:
       await new Promise(r => setTimeout(r, 1500));
       await shellOpen("http://localhost:9000/dashboard/");
     } catch (e) {
-      showToast(`Failed to forward Traefik dashboard: ${e}`, "error");
+      showToast(t("Failed to forward Traefik dashboard: {error}", { error: String(e) }), "error");
     } finally {
       setTraefikForwarding(false);
     }
@@ -1031,23 +1033,23 @@ spec:
     try {
       const yaml = await invoke("k8s_get_yaml", { kind, name, namespace }) as string;
       if (!yaml || yaml.trim().length === 0) {
-        showToast(`No YAML returned for ${kind}/${name}`, "error");
+        showToast(t("No YAML returned for {resource}", { resource: `${kind}/${name}` }), "error");
         return;
       }
       setYamlResource({ kind, name, namespace, yaml });
     } catch (e) {
-      showToast(`Failed to get YAML for ${kind}/${name}: ${e}`, "error");
+      showToast(t("Failed to get YAML for {resource}: {error}", { resource: `${kind}/${name}`, error: String(e) }), "error");
     }
   };
 
   const applyYaml = async (yaml: string) => {
     try {
       await invoke("k8s_apply_yaml", { yaml });
-      showToast("YAML applied successfully", "success");
+      showToast(t("YAML applied successfully"), "success");
       setYamlResource(null);
       refreshWorkloads();
     } catch (e) {
-      showToast(`Failed to apply: ${e}`, "error");
+      showToast(t("Failed to apply: {error}", { error: String(e) }), "error");
       throw e;
     }
   };
@@ -1055,11 +1057,11 @@ spec:
   const handleDeployYaml = async (yaml: string) => {
     try {
       await invoke("k8s_apply_yaml", { yaml });
-      showToast("YAML deployed successfully", "success");
+      showToast(t("YAML deployed successfully"), "success");
       setDeployYamlOpen(false);
       refreshWorkloads();
     } catch (e) {
-      showToast(`Failed to deploy: ${e}`, "error");
+      showToast(t("Failed to deploy: {error}", { error: String(e) }), "error");
       throw e;
     }
   };
@@ -1069,28 +1071,28 @@ spec:
     if (!name) return;
     try {
       await invoke("k8s_create_namespace", { name });
-      showToast(`Namespace '${name}' created`, "success");
+      showToast(t("Namespace '{name}' created", { name }), "success");
       setCreateNsOpen(false);
       setNewNsName("");
       await refreshStatus();
       setSelectedNs(name);
     } catch (e) {
       logError(`Failed to create namespace: ${e}`);
-      showToast(`Failed to create namespace: ${e}`, "error");
+      showToast(t("Failed to create namespace: {error}", { error: String(e) }), "error");
     }
   };
 
   const handleDeleteNamespace = async () => {
     const ns = selectedNs();
-    if (!await confirmDanger("Delete namespace", `Delete namespace '${ns}'? This will destroy ALL resources within it.`)) return;
+    if (!await confirmDanger(t("Delete namespace"), t("Delete namespace '{name}'? This will destroy ALL resources within it.", { name: ns }))) return;
     try {
       await invoke("k8s_delete_namespace", { name: ns });
-      showToast(`Namespace '${ns}' deleted`, "success");
+      showToast(t("Namespace '{name}' deleted", { name: ns }), "success");
       setSelectedNs("default");
       await refreshStatus();
     } catch (e) {
       logError(`Failed to delete namespace: ${e}`);
-      showToast(`Failed to delete namespace: ${e}`, "error");
+      showToast(t("Failed to delete namespace: {error}", { error: String(e) }), "error");
     }
   };
 
@@ -1101,7 +1103,7 @@ spec:
     <div class="dropdown-wrapper">
       <button
         class="action-icon k8s-row-menu-toggle"
-        title="More actions"
+        title={t("More actions")}
         onClick={(e) => {
           e.stopPropagation();
           setK8sMenuOpen(false);
@@ -1145,42 +1147,43 @@ spec:
   };
 
   const tabs: { id: Tab; label: string; icon: string }[] = [
-    { id: "pods", label: "Pods", icon: "\u2B22" },
-    { id: "deployments", label: "Deployments", icon: "\u25A6" },
-    { id: "daemonsets", label: "DaemonSets", icon: "\u25C9" },
-    { id: "statefulsets", label: "StatefulSets", icon: "\u25A3" },
-    { id: "replicasets", label: "ReplicaSets", icon: "\u25A7" },
-    { id: "services", label: "Services", icon: "\u29BF" },
-    { id: "ingresses", label: "Ingresses", icon: "\u21C4" },
-    { id: "storage", label: "Storage", icon: "\u25A8" },
-    { id: "events", label: "Events", icon: "\u26A0" },
-    { id: "config", label: "Config", icon: "\u2699" },
+    { id: "pods", label: msg("Pods"), icon: "\u2B22" },
+    { id: "deployments", label: msg("Deployments"), icon: "\u25A6" },
+    { id: "daemonsets", label: msg("DaemonSets"), icon: "\u25C9" },
+    { id: "statefulsets", label: msg("StatefulSets"), icon: "\u25A3" },
+    { id: "replicasets", label: msg("ReplicaSets"), icon: "\u25A7" },
+    { id: "services", label: msg("Services"), icon: "\u29BF" },
+    { id: "ingresses", label: msg("Ingresses"), icon: "\u21C4" },
+    { id: "storage", label: msg("Storage"), icon: "\u25A8" },
+    { id: "events", label: msg("Events"), icon: "\u26A0" },
+    { id: "config", label: msg("Config"), icon: "\u2699" },
     { id: "helm", label: "Helm", icon: "\u2388" },
-    { id: "jobs", label: "Jobs", icon: "\u23F0" },
+    { id: "jobs", label: msg("Jobs"), icon: "\u23F0" },
     { id: "crds", label: "CRDs", icon: "\u2756" },
-    { id: "topology", label: "Topology", icon: "\u25CE" },
+    { id: "topology", label: msg("Topology"), icon: "\u25CE" },
   ];
 
   const emptyMessages: Record<Tab, { title: string; desc: string }> = {
-    pods: { title: "No pods in this namespace", desc: "Pods will appear here when you deploy workloads to this namespace." },
-    deployments: { title: "No deployments in this namespace", desc: "Create a deployment to manage replicated pods." },
-    daemonsets: { title: "No DaemonSets in this namespace", desc: "DaemonSets ensure a pod runs on every (or selected) node." },
-    statefulsets: { title: "No StatefulSets in this namespace", desc: "StatefulSets manage stateful applications with stable network identities." },
-    replicasets: { title: "No ReplicaSets in this namespace", desc: "ReplicaSets maintain a stable set of replica pods. Usually managed by Deployments." },
-    services: { title: "No services in this namespace", desc: "Services provide stable networking endpoints for your pods." },
-    ingresses: { title: "No ingresses in this namespace", desc: "Ingresses route external HTTP traffic to your services via Traefik." },
-    storage: { title: "No storage resources", desc: "Persistent Volume Claims will appear when workloads request storage." },
-    events: { title: "No events in this namespace", desc: "Events will appear when Kubernetes resources change state." },
-    config: { title: "No ConfigMaps or Secrets", desc: "ConfigMaps and Secrets store configuration data for your workloads." },
-    helm: { title: "No Helm releases", desc: "Install Helm charts using the helm CLI to manage releases here." },
-    jobs: { title: "No Jobs or CronJobs", desc: "Jobs and CronJobs will appear here when you create batch workloads." },
-    crds: { title: "No custom resource definitions", desc: "CRDs extend the Kubernetes API with custom resource types." },
-    topology: { title: "No resources to visualize", desc: "Deploy workloads to see a visual topology of your namespace." },
+    pods: { title: msg("No pods in this namespace"), desc: msg("Pods will appear here when you deploy workloads to this namespace.") },
+    deployments: { title: msg("No deployments in this namespace"), desc: msg("Create a deployment to manage replicated pods.") },
+    daemonsets: { title: msg("No DaemonSets in this namespace"), desc: msg("DaemonSets ensure a pod runs on every (or selected) node.") },
+    statefulsets: { title: msg("No StatefulSets in this namespace"), desc: msg("StatefulSets manage stateful applications with stable network identities.") },
+    replicasets: { title: msg("No ReplicaSets in this namespace"), desc: msg("ReplicaSets maintain a stable set of replica pods. Usually managed by Deployments.") },
+    services: { title: msg("No services in this namespace"), desc: msg("Services provide stable networking endpoints for your pods.") },
+    ingresses: { title: msg("No ingresses in this namespace"), desc: msg("Ingresses route external HTTP traffic to your services via Traefik.") },
+    storage: { title: msg("No storage resources"), desc: msg("Persistent Volume Claims will appear when workloads request storage.") },
+    events: { title: msg("No events in this namespace"), desc: msg("Events will appear when Kubernetes resources change state.") },
+    config: { title: msg("No ConfigMaps or Secrets"), desc: msg("ConfigMaps and Secrets store configuration data for your workloads.") },
+    helm: { title: msg("No Helm releases"), desc: msg("Install Helm charts using the helm CLI to manage releases here.") },
+    jobs: { title: msg("No Jobs or CronJobs"), desc: msg("Jobs and CronJobs will appear here when you create batch workloads.") },
+    crds: { title: msg("No custom resource definitions"), desc: msg("CRDs extend the Kubernetes API with custom resource types.") },
+    topology: { title: msg("No resources to visualize"), desc: msg("Deploy workloads to see a visual topology of your namespace.") },
   };
 
   return (
     <div>
       <div class="page-header">
+        {/* eslint-disable-next-line orca/no-untranslated-text */}
         <h1 class="page-title">Kubernetes</h1>
       </div>
 
@@ -1191,32 +1194,33 @@ spec:
             <div class="hero-spinner">
               <Spinner />
               <div class="hero-title" style={{ "font-size": "20px" }}>
-                {status()?.installed ? "Starting cluster..." : "Setting up cluster..."}
+                {status()?.installed ? t("Starting cluster...") : t("Setting up cluster...")}
               </div>
               <div class="hero-subtitle" style={{ "margin-bottom": "0" }}>
                 {status()?.installed
-                  ? "Starting k3s. This may take a moment."
-                  : "Installing k3s and configuring Traefik ingress. This may take a minute."}
+                  ? t("Starting k3s. This may take a moment.")
+                  : t("Installing k3s and configuring Traefik ingress. This may take a minute.")}
               </div>
             </div>
           </Show>
           <Show when={!enabling()}>
             <div style={{ position: "relative" }}>
               <div style={{ "font-size": "48px", "margin-bottom": "16px", opacity: "0.6" }}>{"\u2638"}</div>
+              {/* eslint-disable-next-line orca/no-untranslated-text */}
               <div class="hero-title">Kubernetes</div>
               <Show when={status()?.installed} fallback={
                 <>
                   <div class="hero-subtitle">
-                    A local single-node k3s cluster with Traefik ingress.{" "}
+                    {t("A local single-node k3s cluster with Traefik ingress.")}{" "}
                     <HelpLink path="/docs/kubernetes/#enable-the-cluster" />
                   </div>
                   <div class="k8s-runtime-picker">
-                    <span>Container runtime:</span>
+                    <span>{t("Container runtime:")}</span>
                     <Dropdown
                       value={k8sRuntime()}
                       options={[
-                        { value: "docker", label: "Docker — matches Docker Desktop (no image push/import)" },
-                        { value: "containerd", label: "containerd — upstream Kubernetes default" },
+                        { value: "docker", label: t("Docker — matches Docker Desktop (no image push/import)") },
+                        { value: "containerd", label: t("containerd — upstream Kubernetes default") },
                       ]}
                       onChange={handleRuntimeChange}
                     />
@@ -1225,19 +1229,19 @@ spec:
                     class="btn btn-primary btn-hero"
                     onClick={handleEnable}
                   >
-                    Enable Kubernetes
+                    {t("Enable Kubernetes")}
                   </button>
                 </>
               }>
                 <div class="hero-subtitle">
-                  The Kubernetes cluster is installed but not running.
+                  {t("The Kubernetes cluster is installed but not running.")}
                 </div>
                 <div style={{ display: "flex", gap: "10px", "justify-content": "center", "margin-top": "8px" }}>
                   <button
                     class="btn btn-primary btn-hero"
                     onClick={handleStart}
                   >
-                    Start Kubernetes
+                    {t("Start Kubernetes")}
                   </button>
                   <button
                     class="btn btn-hero"
@@ -1250,7 +1254,7 @@ spec:
                     }}
                     onClick={handleReset}
                   >
-                    Reset Kubernetes
+                    {t("Reset Kubernetes")}
                   </button>
                 </div>
               </Show>
@@ -1295,7 +1299,7 @@ spec:
               "box-shadow": stopping() ? "0 0 6px #d2992244" : "0 0 6px #3fb95044",
             }} />
             <span style={{ "font-weight": "600", "font-size": "13px" }}>
-              {stopping() ? "Stopping..." : (status()?.version || "Kubernetes")}
+              {stopping() ? t("Stopping...") : (status()?.version || "Kubernetes")}
             </span>
           </div>
           <span class="status-bar-separator" />
@@ -1304,16 +1308,16 @@ spec:
           </span>
           <span class="status-bar-separator" />
           <span style={{ "font-size": "12px", color: "#3fb950" }}>
-            {status()?.pods_running}/{status()?.pods_total} pods
+            {tn(status()?.pods_total ?? 0, "{running}/{count} pod", "{running}/{count} pods", { running: status()?.pods_running })}
           </span>
           <Show when={traefikIntegrationMode() && traefikService()}>
             <span class="status-bar-separator" />
-            <span style={{ "font-size": "11px", color: "#8b949e" }} title="Configured in Gateway page">
+            <span style={{ "font-size": "11px", color: "#8b949e" }} title={t("Configured in Gateway page")}>
               {traefikIntegrationMode() === "separate_ports"
-                ? "Traefik: Separate ports"
+                ? t("Traefik: Separate ports")
                 : traefikIntegrationMode() === "gateway_proxies_traefik"
-                ? "Traefik: Proxied via Gateway"
-                : "Traefik: Default"}
+                ? t("Traefik: Proxied via Gateway")
+                : t("Traefik: Default")}
             </span>
           </Show>
           <div style={{ "margin-left": "auto", display: "flex", gap: "6px" }}>
@@ -1324,14 +1328,14 @@ spec:
                 onClick={openTraefikDashboard}
                 disabled={traefikForwarding()}
               >
-                {traefikForwarding() ? "Connecting..." : "Traefik dashboard"}
+                {traefikForwarding() ? t("Connecting...") : t("Traefik dashboard")}
               </button>
             </Show>
             <div class="dropdown-wrapper">
               <button
                 class="action-icon"
                 onClick={() => setK8sMenuOpen(!k8sMenuOpen())}
-                title="More actions"
+                title={t("More actions")}
                 style={{ color: "#8b949e" }}
               >
                 <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16" fill="currentColor"><circle cx="3" cy="8" r="1.5"/><circle cx="8" cy="8" r="1.5"/><circle cx="13" cy="8" r="1.5"/></svg>
@@ -1339,19 +1343,19 @@ spec:
               <Show when={k8sMenuOpen()}>
                 <div class="dropdown-menu" style={{ "min-width": "200px" }} onClick={() => setK8sMenuOpen(false)}>
                   <button class="dropdown-item" onClick={() => { refreshStatus(); refreshWorkloads(); }}>
-                    {"\u21BB"} Refresh
+                    {"\u21BB"} {t("Refresh")}
                   </button>
                   <Show when={traefikService()}>
                     <button class="dropdown-item" onClick={() => setTraefikInfoOpen(true)}>
-                      {"\u29BF"} Traefik info
+                      {"\u29BF"} {t("Traefik info")}
                     </button>
                   </Show>
                   <div class="dropdown-divider" />
                   <button class="dropdown-item dropdown-item-danger" onClick={handleReset}>
-                    {"\u26A0"} Reset Kubernetes
+                    {"\u26A0"} {t("Reset Kubernetes")}
                   </button>
                   <button class="dropdown-item dropdown-item-danger" onClick={handleStop} disabled={stopping()}>
-                    {stopping() ? "Stopping..." : "\u25A0 Stop Kubernetes"}
+                    {stopping() ? t("Stopping...") : "\u25A0 " + t("Stop Kubernetes")}
                   </button>
                 </div>
               </Show>
@@ -1365,7 +1369,7 @@ spec:
         <div class="hero-card">
           <div class="hero-spinner">
             <Spinner />
-            <div style={{ color: "#8b949e", "font-size": "14px" }}>Loading cluster status...</div>
+            <div style={{ color: "#8b949e", "font-size": "14px" }}>{t("Loading cluster status...")}</div>
           </div>
         </div>
       </Show>
@@ -1380,7 +1384,7 @@ spec:
           "margin-bottom": "0",
         }}>
           <div class="k8s-ns-picker">
-            <label>Namespace:</label>
+            <label>{t("Namespace:")}</label>
             <Dropdown
               value={selectedNs()}
               options={namespaces().map((ns) => ({ value: ns.name, label: ns.name }))}
@@ -1389,7 +1393,7 @@ spec:
             />
             <button
               class="action-icon k8s-ns-create"
-              title="Create namespace"
+              title={t("Create namespace")}
               onClick={() => { setNewNsName(""); setCreateNsOpen(true); }}
             >
               <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
@@ -1397,7 +1401,7 @@ spec:
             <Show when={!systemNamespaces.has(selectedNs())}>
               <button
                 class="action-icon k8s-quiet-delete"
-                title="Delete namespace"
+                title={t("Delete namespace")}
                 onClick={handleDeleteNamespace}
               >
                 <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
@@ -1407,11 +1411,11 @@ spec:
           <div style={{ "margin-left": "auto" }}>
             <button
               class="btn btn-sm btn-primary"
-              title="Deploy from YAML"
+              title={t("Deploy from YAML")}
               onClick={() => setDeployYamlOpen(true)}
               style={{ "font-size": "12px", padding: "4px 12px" }}
             >
-              + Deploy
+              + {t("Deploy")}
             </button>
           </div>
         </div>
@@ -1419,12 +1423,12 @@ spec:
         {/* Tab bar */}
         <div class="tab-bar" style={{ "margin-top": "16px" }}>
           <For each={tabs}>
-            {(t) => (
+            {(tb) => (
               <button
-                class={`tab-item ${tab() === t.id ? "active" : ""}`}
-                onClick={() => setTab(t.id)}
+                class={`tab-item ${tab() === tb.id ? "active" : ""}`}
+                onClick={() => setTab(tb.id)}
               >
-                {t.label}
+                {t(tb.label)}
               </button>
             )}
           </For>
@@ -1443,23 +1447,23 @@ spec:
             when={pods().length > 0}
             fallback={
               <div class="empty-state-tab">
-                <div class="empty-state-tab-title">{emptyMessages.pods.title}</div>
-                <div class="empty-state-tab-desc">{emptyMessages.pods.desc}</div>
+                <div class="empty-state-tab-title">{t(emptyMessages.pods.title)}</div>
+                <div class="empty-state-tab-desc">{t(emptyMessages.pods.desc)}</div>
               </div>
             }
           >
             <table class="table">
               <thead>
                 <tr>
-                  <th>Name</th>
-                  <th>Ready</th>
-                  <th>Status</th>
-                  <th>CPU</th>
-                  <th>Memory</th>
-                  <th>Restarts</th>
-                  <th>Age</th>
-                  <th>IP</th>
-                  <th>Actions</th>
+                  <th>{t("Name")}</th>
+                  <th>{t("Ready")}</th>
+                  <th>{t("Status")}</th>
+                  <th>{t("CPU")}</th>
+                  <th>{t("Memory")}</th>
+                  <th>{t("Restarts")}</th>
+                  <th>{t("Age")}</th>
+                  <th>{t("IP")}</th>
+                  <th>{t("Actions")}</th>
                 </tr>
               </thead>
               <tbody>
@@ -1491,14 +1495,14 @@ spec:
                         <div style={{ display: "flex", gap: "4px" }}>
                           <button
                             class="action-icon"
-                            title="View logs"
+                            title={t("View logs")}
                             onClick={() => handleViewLogs(pod.namespace, pod.name)}
                           >
                             <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/><line x1="10" y1="9" x2="8" y2="9"/></svg>
                           </button>
                           <button
                             class="action-icon"
-                            title="Open a shell in this pod"
+                            title={t("Open a shell in this pod")}
                             onClick={() => setShellPod({ name: pod.name, namespace: pod.namespace })}
                           >
                             <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/></svg>
@@ -1506,9 +1510,9 @@ spec:
                           <RowMenu
                             id={`pod:${pod.namespace}/${pod.name}`}
                             items={[
-                              { label: "Restart pod", onClick: () => handleRestartPod(pod.namespace, pod.name) },
-                              { label: "View/edit YAML", onClick: () => viewYaml("pod", pod.name, pod.namespace) },
-                              { label: "Delete pod", danger: true, onClick: () => handleDeletePod(pod.namespace, pod.name) },
+                              { label: t("Restart pod"), onClick: () => handleRestartPod(pod.namespace, pod.name) },
+                              { label: t("View/edit YAML"), onClick: () => viewYaml("pod", pod.name, pod.namespace) },
+                              { label: t("Delete pod"), danger: true, onClick: () => handleDeletePod(pod.namespace, pod.name) },
                             ]}
                           />
                         </div>
@@ -1528,19 +1532,19 @@ spec:
             when={deployments().length > 0}
             fallback={
               <div class="empty-state-tab">
-                <div class="empty-state-tab-title">{emptyMessages.deployments.title}</div>
-                <div class="empty-state-tab-desc">{emptyMessages.deployments.desc}</div>
+                <div class="empty-state-tab-title">{t(emptyMessages.deployments.title)}</div>
+                <div class="empty-state-tab-desc">{t(emptyMessages.deployments.desc)}</div>
               </div>
             }
           >
             <table class="table">
               <thead>
                 <tr>
-                  <th>Name</th>
-                  <th>Ready</th>
-                  <th>Images</th>
-                  <th>Age</th>
-                  <th>Actions</th>
+                  <th>{t("Name")}</th>
+                  <th>{t("Ready")}</th>
+                  <th>{t("Images")}</th>
+                  <th>{t("Age")}</th>
+                  <th>{t("Actions")}</th>
                 </tr>
               </thead>
               <tbody>
@@ -1579,25 +1583,25 @@ spec:
                             style={{ "font-size": "11px" }}
                             onClick={() => openScaleDialog(dep.namespace, dep.name, dep.replicas_desired)}
                           >
-                            Scale
+                            {t("Scale")}
                           </button>
                           <button
                             class="action-icon"
-                            title="Restart deployment"
+                            title={t("Restart deployment")}
                             onClick={() => handleRestart(dep.namespace, dep.name)}
                           >
                             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/><path d="M16 21h5v-5"/></svg>
                           </button>
                           <button
                             class="action-icon"
-                            title="Rollout history"
+                            title={t("Rollout history")}
                             onClick={() => handleShowHistory(dep.namespace, dep.name)}
                           >
                             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
                           </button>
                           <button
                             class="action-icon"
-                            title="View/edit YAML"
+                            title={t("View/edit YAML")}
                             onClick={() => viewYaml("deployment", dep.name, dep.namespace)}
                           >
                             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>
@@ -1614,7 +1618,7 @@ spec:
           {/* Autoscalers sub-section */}
           <div style={{ display: "flex", "align-items": "center", "justify-content": "space-between", "margin-top": "24px", "margin-bottom": "12px" }}>
             <h3 style={{ color: "#e6edf3", "font-size": "14px", margin: "0" }}>
-              Autoscalers
+              {t("Autoscalers")}
             </h3>
             <button class="btn btn-sm btn-primary" onClick={() => {
               setHpaName("");
@@ -1624,30 +1628,30 @@ spec:
               setHpaCpuTarget("50");
               setHpaDialogOpen(true);
             }}>
-              + Create HPA
+              + {t("Create HPA")}
             </button>
           </div>
           <Show
             when={hpas().length > 0}
             fallback={
               <div class="empty-state-tab" style={{ padding: "32px 20px" }}>
-                <div class="empty-state-tab-title">No autoscalers in this namespace</div>
-                <div class="empty-state-tab-desc">Create an HPA to automatically scale deployments based on CPU usage.</div>
+                <div class="empty-state-tab-title">{t("No autoscalers in this namespace")}</div>
+                <div class="empty-state-tab-desc">{t("Create an HPA to automatically scale deployments based on CPU usage.")}</div>
               </div>
             }
           >
             <table class="table">
               <thead>
                 <tr>
-                  <th>Name</th>
-                  <th>Reference</th>
-                  <th>Min</th>
-                  <th>Max</th>
-                  <th>Current</th>
-                  <th>Target CPU</th>
-                  <th>Current CPU</th>
-                  <th>Age</th>
-                  <th>Actions</th>
+                  <th>{t("Name")}</th>
+                  <th>{t("Reference")}</th>
+                  <th>{t("Min")}</th>
+                  <th>{t("Max")}</th>
+                  <th>{t("Current")}</th>
+                  <th>{t("Target CPU")}</th>
+                  <th>{t("Current CPU")}</th>
+                  <th>{t("Age")}</th>
+                  <th>{t("Actions")}</th>
                 </tr>
               </thead>
               <tbody>
@@ -1667,16 +1671,16 @@ spec:
                           <RowMenu
                             id={`hpa:${hpa.namespace}/${hpa.name}`}
                             items={[
-                              { label: "View YAML", onClick: () => viewYaml("hpa", hpa.name, hpa.namespace) },
-                              { label: "Delete HPA", danger: true, onClick: async () => {
-                                  const ok = await confirmDanger({ title: `Delete HPA "${hpa.name}"?`, message: "This will remove the autoscaler. The deployment will keep its current replica count.", confirmLabel: "Delete HPA" });
+                              { label: t("View YAML"), onClick: () => viewYaml("hpa", hpa.name, hpa.namespace) },
+                              { label: t("Delete HPA"), danger: true, onClick: async () => {
+                                  const ok = await confirmDanger({ title: t('Delete HPA "{name}"?', { name: hpa.name }), message: t("This will remove the autoscaler. The deployment will keep its current replica count."), confirmLabel: t("Delete HPA") });
                                   if (!ok) return;
                                   try {
                                     await invoke("k8s_delete_hpa", { namespace: hpa.namespace, name: hpa.name });
-                                    showToast(`Deleted HPA ${hpa.name}`, "success");
+                                    showToast(t("Deleted HPA {name}", { name: hpa.name }), "success");
                                     refreshWorkloads();
                                   } catch (e) {
-                                    showToast(`Failed to delete HPA: ${e}`, "error");
+                                    showToast(t("Failed to delete HPA: {error}", { error: String(e) }), "error");
                                   }
                                 } },
                             ]}
@@ -1697,22 +1701,22 @@ spec:
             when={daemonSets().length > 0}
             fallback={
               <div class="empty-state-tab">
-                <div class="empty-state-tab-title">{emptyMessages.daemonsets.title}</div>
-                <div class="empty-state-tab-desc">{emptyMessages.daemonsets.desc}</div>
+                <div class="empty-state-tab-title">{t(emptyMessages.daemonsets.title)}</div>
+                <div class="empty-state-tab-desc">{t(emptyMessages.daemonsets.desc)}</div>
               </div>
             }
           >
             <table class="table">
               <thead>
                 <tr>
-                  <th>Name</th>
-                  <th>Desired</th>
-                  <th>Current</th>
-                  <th>Ready</th>
-                  <th>Node selector</th>
-                  <th>Images</th>
-                  <th>Age</th>
-                  <th>Actions</th>
+                  <th>{t("Name")}</th>
+                  <th>{t("Desired")}</th>
+                  <th>{t("Current")}</th>
+                  <th>{t("Ready")}</th>
+                  <th>{t("Node selector")}</th>
+                  <th>{t("Images")}</th>
+                  <th>{t("Age")}</th>
+                  <th>{t("Actions")}</th>
                 </tr>
               </thead>
               <tbody>
@@ -1753,16 +1757,16 @@ spec:
                           <RowMenu
                             id={`ds:${ds.namespace}/${ds.name}`}
                             items={[
-                              { label: "View/edit YAML", onClick: () => viewYaml("daemonset", ds.name, ds.namespace) },
-                              { label: "Delete DaemonSet", danger: true, onClick: async () => {
-                                  if (!await confirmDanger({ title: `Delete DaemonSet "${ds.name}"?`, message: "This will remove the DaemonSet and its pods.", confirmLabel: "Delete DaemonSet" })) return;
+                              { label: t("View/edit YAML"), onClick: () => viewYaml("daemonset", ds.name, ds.namespace) },
+                              { label: t("Delete DaemonSet"), danger: true, onClick: async () => {
+                                  if (!await confirmDanger({ title: t('Delete DaemonSet "{name}"?', { name: ds.name }), message: t("This will remove the DaemonSet and its pods."), confirmLabel: t("Delete DaemonSet") })) return;
                                   try {
                                     await invoke("k8s_delete_daemonset", { namespace: ds.namespace, name: ds.name });
-                                    showToast(`DaemonSet ${ds.name} deleted`, "success");
+                                    showToast(t("DaemonSet {name} deleted", { name: ds.name }), "success");
                                     logInfo(`Deleted DaemonSet ${ds.name}`);
                                     refreshWorkloads();
                                   } catch (e) {
-                                    showToast(`Delete failed: ${e}`, "error");
+                                    showToast(t("Delete failed: {error}", { error: String(e) }), "error");
                                   }
                                 } },
                             ]}
@@ -1783,20 +1787,20 @@ spec:
             when={statefulSets().length > 0}
             fallback={
               <div class="empty-state-tab">
-                <div class="empty-state-tab-title">{emptyMessages.statefulsets.title}</div>
-                <div class="empty-state-tab-desc">{emptyMessages.statefulsets.desc}</div>
+                <div class="empty-state-tab-title">{t(emptyMessages.statefulsets.title)}</div>
+                <div class="empty-state-tab-desc">{t(emptyMessages.statefulsets.desc)}</div>
               </div>
             }
           >
             <table class="table">
               <thead>
                 <tr>
-                  <th>Name</th>
-                  <th>Ready</th>
-                  <th>Replicas</th>
-                  <th>Images</th>
-                  <th>Age</th>
-                  <th>Actions</th>
+                  <th>{t("Name")}</th>
+                  <th>{t("Ready")}</th>
+                  <th>{t("Replicas")}</th>
+                  <th>{t("Images")}</th>
+                  <th>{t("Age")}</th>
+                  <th>{t("Actions")}</th>
                 </tr>
               </thead>
               <tbody>
@@ -1837,19 +1841,19 @@ spec:
                               style={{ "font-size": "11px" }}
                               onClick={() => openScaleDialog(sts.namespace, sts.name, sts.replicas)}
                             >
-                              Scale
+                              {t("Scale")}
                             </button>
                             <button
                               class="action-icon"
-                              title="Restart StatefulSet"
+                              title={t("Restart StatefulSet")}
                               onClick={async () => {
                                 try {
                                   await invoke("k8s_restart_statefulset", { namespace: sts.namespace, name: sts.name });
-                                  showToast(`StatefulSet ${sts.name} restarting`, "success");
+                                  showToast(t("StatefulSet {name} restarting", { name: sts.name }), "success");
                                   await refreshWorkloads();
                                 } catch (e) {
                                   logError(`Failed to restart StatefulSet: ${e}`, `StatefulSet "${sts.name}" in "${sts.namespace}"`);
-                                  showToast(`Failed to restart: ${e}`, "error");
+                                  showToast(t("Failed to restart: {error}", { error: String(e) }), "error");
                                 }
                               }}
                             >
@@ -1858,16 +1862,16 @@ spec:
                             <RowMenu
                               id={`sts:${sts.namespace}/${sts.name}`}
                               items={[
-                                { label: "View/edit YAML", onClick: () => viewYaml("statefulset", sts.name, sts.namespace) },
-                                { label: "Delete StatefulSet", danger: true, onClick: async () => {
-                                    if (!await confirmDanger({ title: `Delete StatefulSet "${sts.name}"?`, message: "This will remove the StatefulSet and its pods.", confirmLabel: "Delete StatefulSet" })) return;
+                                { label: t("View/edit YAML"), onClick: () => viewYaml("statefulset", sts.name, sts.namespace) },
+                                { label: t("Delete StatefulSet"), danger: true, onClick: async () => {
+                                    if (!await confirmDanger({ title: t('Delete StatefulSet "{name}"?', { name: sts.name }), message: t("This will remove the StatefulSet and its pods."), confirmLabel: t("Delete StatefulSet") })) return;
                                     try {
                                       await invoke("k8s_delete_statefulset", { namespace: sts.namespace, name: sts.name });
-                                      showToast(`StatefulSet ${sts.name} deleted`, "success");
+                                      showToast(t("StatefulSet {name} deleted", { name: sts.name }), "success");
                                       logInfo(`Deleted StatefulSet ${sts.name}`);
                                       refreshWorkloads();
                                     } catch (e) {
-                                      showToast(`Delete failed: ${e}`, "error");
+                                      showToast(t("Delete failed: {error}", { error: String(e) }), "error");
                                     }
                                   } },
                               ]}
@@ -1889,22 +1893,22 @@ spec:
             when={replicaSets().length > 0}
             fallback={
               <div class="empty-state-tab">
-                <div class="empty-state-tab-title">{emptyMessages.replicasets.title}</div>
-                <div class="empty-state-tab-desc">{emptyMessages.replicasets.desc}</div>
+                <div class="empty-state-tab-title">{t(emptyMessages.replicasets.title)}</div>
+                <div class="empty-state-tab-desc">{t(emptyMessages.replicasets.desc)}</div>
               </div>
             }
           >
             <table class="table">
               <thead>
                 <tr>
-                  <th>Name</th>
-                  <th>Desired</th>
-                  <th>Current</th>
-                  <th>Ready</th>
-                  <th>Owner</th>
-                  <th>Images</th>
-                  <th>Age</th>
-                  <th>Actions</th>
+                  <th>{t("Name")}</th>
+                  <th>{t("Desired")}</th>
+                  <th>{t("Current")}</th>
+                  <th>{t("Ready")}</th>
+                  <th>{t("Owner")}</th>
+                  <th>{t("Images")}</th>
+                  <th>{t("Age")}</th>
+                  <th>{t("Actions")}</th>
                 </tr>
               </thead>
               <tbody>
@@ -1945,16 +1949,16 @@ spec:
                           <RowMenu
                             id={`rs:${rs.namespace}/${rs.name}`}
                             items={[
-                              { label: "View/edit YAML", onClick: () => viewYaml("replicaset", rs.name, rs.namespace) },
-                              { label: "Delete ReplicaSet", danger: true, onClick: async () => {
-                                  if (!await confirmDanger({ title: `Delete ReplicaSet "${rs.name}"?`, message: "This will remove the ReplicaSet and its pods.", confirmLabel: "Delete ReplicaSet" })) return;
+                              { label: t("View/edit YAML"), onClick: () => viewYaml("replicaset", rs.name, rs.namespace) },
+                              { label: t("Delete ReplicaSet"), danger: true, onClick: async () => {
+                                  if (!await confirmDanger({ title: t('Delete ReplicaSet "{name}"?', { name: rs.name }), message: t("This will remove the ReplicaSet and its pods."), confirmLabel: t("Delete ReplicaSet") })) return;
                                   try {
                                     await invoke("k8s_delete_replicaset", { namespace: rs.namespace, name: rs.name });
-                                    showToast(`ReplicaSet ${rs.name} deleted`, "success");
+                                    showToast(t("ReplicaSet {name} deleted", { name: rs.name }), "success");
                                     logInfo(`Deleted ReplicaSet ${rs.name}`);
                                     refreshWorkloads();
                                   } catch (e) {
-                                    showToast(`Delete failed: ${e}`, "error");
+                                    showToast(t("Delete failed: {error}", { error: String(e) }), "error");
                                   }
                                 } },
                             ]}
@@ -1975,20 +1979,20 @@ spec:
             when={services().length > 0}
             fallback={
               <div class="empty-state-tab">
-                <div class="empty-state-tab-title">{emptyMessages.services.title}</div>
-                <div class="empty-state-tab-desc">{emptyMessages.services.desc}</div>
+                <div class="empty-state-tab-title">{t(emptyMessages.services.title)}</div>
+                <div class="empty-state-tab-desc">{t(emptyMessages.services.desc)}</div>
               </div>
             }
           >
             <table class="table">
               <thead>
                 <tr>
-                  <th>Name</th>
-                  <th>Type</th>
-                  <th>Cluster IP</th>
-                  <th>Ports</th>
-                  <th>Age</th>
-                  <th style={{ "text-align": "right" }}>Access</th>
+                  <th>{t("Name")}</th>
+                  <th>{t("Type")}</th>
+                  <th>{t("Cluster IP")}</th>
+                  <th>{t("Ports")}</th>
+                  <th>{t("Age")}</th>
+                  <th style={{ "text-align": "right" }}>{t("Access")}</th>
                   <th />
                 </tr>
               </thead>
@@ -2038,7 +2042,7 @@ spec:
                                           setPortForwardLocalPort(String(p.port));
                                           setPortForwardEditing(editKey());
                                         }}
-                                        title={`Forward port ${p.port} — click to configure`}
+                                        title={t("Forward port {port} — click to configure", { port: p.port })}
                                       >
                                         :{p.port}
                                       </button>
@@ -2083,7 +2087,7 @@ spec:
                                       class="btn btn-sm btn-primary"
                                       style={{ "font-size": "11px", padding: "2px 8px" }}
                                       onClick={() => stopPortForward(selectedNs(), svc.name, p.port)}
-                                      title={`Stop forwarding port ${p.port}`}
+                                      title={t("Stop forwarding port {port}", { port: p.port })}
                                     >
                                       :{p.port} {"\u2713"}
                                     </button>
@@ -2103,7 +2107,7 @@ spec:
                               setPortDialogSvc(svc);
                             }}
                           >
-                            {svc.ports.length} ports
+                            {tn(svc.ports.length, "{count} port", "{count} ports")}
                           </button>
                         </Show>
                       </td>
@@ -2111,14 +2115,14 @@ spec:
                         <button
                           class="btn btn-sm"
                           style={{ "font-size": "11px", padding: "2px 8px" }}
-                          title="Create an Ingress to expose this service"
+                          title={t("Create an Ingress to expose this service")}
                           onClick={() => openCreateIngress(svc)}
                         >
-                          Expose
+                          {t("Expose")}
                         </button>
                         <button
                           class="action-icon"
-                          title="View/edit YAML"
+                          title={t("View/edit YAML")}
                           onClick={() => viewYaml("service", svc.name, svc.namespace)}
                         >
                           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>
@@ -2133,25 +2137,25 @@ spec:
 
           {/* Network Policies sub-section */}
           <h3 style={{ color: "#e6edf3", "font-size": "14px", "margin-top": "24px", "margin-bottom": "12px" }}>
-            Network policies
+            {t("Network policies")}
           </h3>
           <Show
             when={networkPolicies().length > 0}
             fallback={
               <div class="empty-state-tab" style={{ padding: "32px 20px" }}>
-                <div class="empty-state-tab-title">No network policies in this namespace</div>
-                <div class="empty-state-tab-desc">Network policies control traffic flow between pods.</div>
+                <div class="empty-state-tab-title">{t("No network policies in this namespace")}</div>
+                <div class="empty-state-tab-desc">{t("Network policies control traffic flow between pods.")}</div>
               </div>
             }
           >
             <table class="table">
               <thead>
                 <tr>
-                  <th>Name</th>
-                  <th>Pod selector</th>
-                  <th>Policy types</th>
-                  <th>Age</th>
-                  <th>Actions</th>
+                  <th>{t("Name")}</th>
+                  <th>{t("Pod selector")}</th>
+                  <th>{t("Policy types")}</th>
+                  <th>{t("Age")}</th>
+                  <th>{t("Actions")}</th>
                 </tr>
               </thead>
               <tbody>
@@ -2183,16 +2187,16 @@ spec:
                           <RowMenu
                             id={`np:${np.namespace}/${np.name}`}
                             items={[
-                              { label: "View YAML", onClick: () => viewYaml("networkpolicy", np.name, np.namespace) },
-                              { label: "Delete network policy", danger: true, onClick: async () => {
-                                  const ok = await confirmDanger({ title: `Delete network policy "${np.name}"?`, message: "This may affect network connectivity for pods in this namespace.", confirmLabel: "Delete network policy" });
+                              { label: t("View YAML"), onClick: () => viewYaml("networkpolicy", np.name, np.namespace) },
+                              { label: t("Delete network policy"), danger: true, onClick: async () => {
+                                  const ok = await confirmDanger({ title: t('Delete network policy "{name}"?', { name: np.name }), message: t("This may affect network connectivity for pods in this namespace."), confirmLabel: t("Delete network policy") });
                                   if (!ok) return;
                                   try {
                                     await invoke("k8s_delete_network_policy", { namespace: np.namespace, name: np.name });
-                                    showToast(`Deleted network policy ${np.name}`, "success");
+                                    showToast(t("Deleted network policy {name}", { name: np.name }), "success");
                                     refreshWorkloads();
                                   } catch (e) {
-                                    showToast(`Failed to delete: ${e}`, "error");
+                                    showToast(t("Failed to delete: {error}", { error: String(e) }), "error");
                                   }
                                 } },
                             ]}
@@ -2215,25 +2219,25 @@ spec:
               style={{ "font-size": "12px", padding: "4px 12px" }}
               onClick={() => openCreateIngress()}
             >
-              + Create Ingress
+              + {t("Create Ingress")}
             </button>
           </div>
           <Show
             when={ingresses().length > 0}
             fallback={
               <div class="empty-state-tab">
-                <div class="empty-state-tab-title">{emptyMessages.ingresses.title}</div>
-                <div class="empty-state-tab-desc">{emptyMessages.ingresses.desc}</div>
+                <div class="empty-state-tab-title">{t(emptyMessages.ingresses.title)}</div>
+                <div class="empty-state-tab-desc">{t(emptyMessages.ingresses.desc)}</div>
               </div>
             }
           >
             <table class="table">
               <thead>
                 <tr>
-                  <th>Name</th>
-                  <th>Hosts</th>
-                  <th>Address</th>
-                  <th>Age</th>
+                  <th>{t("Name")}</th>
+                  <th>{t("Hosts")}</th>
+                  <th>{t("Address")}</th>
+                  <th>{t("Age")}</th>
                   <th />
                 </tr>
               </thead>
@@ -2248,7 +2252,7 @@ spec:
                       <td>
                         <button
                           class="action-icon"
-                          title="View/edit YAML"
+                          title={t("View/edit YAML")}
                           onClick={() => viewYaml("ingress", ing.name, ing.namespace)}
                         >
                           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>
@@ -2266,31 +2270,31 @@ spec:
         <Show when={tab() === "storage"}>
           <div style={{ display: "flex", "align-items": "center", "justify-content": "space-between", "margin-bottom": "12px" }}>
             <h3 style={{ color: "#e6edf3", "font-size": "14px", margin: "0" }}>
-              Persistent volume claims
+              {t("Persistent volume claims")}
             </h3>
             <button class="btn btn-sm btn-primary" onClick={() => setPvcDialogOpen(true)}>
-              + Create PVC
+              + {t("Create PVC")}
             </button>
           </div>
           <Show
             when={pvcs().length > 0}
             fallback={
               <div class="empty-state-tab" style={{ "margin-bottom": "24px", padding: "32px 20px" }}>
-                <div class="empty-state-tab-title">No PVCs in this namespace</div>
-                <div class="empty-state-tab-desc">{emptyMessages.storage.desc}</div>
+                <div class="empty-state-tab-title">{t("No PVCs in this namespace")}</div>
+                <div class="empty-state-tab-desc">{t(emptyMessages.storage.desc)}</div>
               </div>
             }
           >
             <table class="table" style={{ "margin-bottom": "24px" }}>
               <thead>
                 <tr>
-                  <th>Name</th>
-                  <th>Status</th>
-                  <th>Volume</th>
-                  <th>Capacity</th>
-                  <th>Class</th>
-                  <th>Age</th>
-                  <th>Actions</th>
+                  <th>{t("Name")}</th>
+                  <th>{t("Status")}</th>
+                  <th>{t("Volume")}</th>
+                  <th>{t("Capacity")}</th>
+                  <th>{t("Class")}</th>
+                  <th>{t("Age")}</th>
+                  <th>{t("Actions")}</th>
                 </tr>
               </thead>
               <tbody>
@@ -2316,7 +2320,7 @@ spec:
                         <RowMenu
                           id={`pvc:${pvc.namespace}/${pvc.name}`}
                           items={[
-                            { label: "Delete PVC", danger: true, onClick: () => handleDeletePvc(pvc.namespace, pvc.name) },
+                            { label: t("Delete PVC"), danger: true, onClick: () => handleDeletePvc(pvc.namespace, pvc.name) },
                           ]}
                         />
                       </td>
@@ -2328,26 +2332,26 @@ spec:
           </Show>
 
           <h3 style={{ color: "#e6edf3", "font-size": "14px", "margin-bottom": "12px" }}>
-            Persistent volumes
+            {t("Persistent volumes")}
           </h3>
           <Show
             when={pvs().length > 0}
             fallback={
               <div class="empty-state-tab" style={{ padding: "32px 20px" }}>
-                <div class="empty-state-tab-title">No persistent volumes</div>
+                <div class="empty-state-tab-title">{t("No persistent volumes")}</div>
               </div>
             }
           >
             <table class="table">
               <thead>
                 <tr>
-                  <th>Name</th>
-                  <th>Capacity</th>
-                  <th>Status</th>
-                  <th>Claim</th>
-                  <th>Reclaim policy</th>
-                  <th>Class</th>
-                  <th>Age</th>
+                  <th>{t("Name")}</th>
+                  <th>{t("Capacity")}</th>
+                  <th>{t("Status")}</th>
+                  <th>{t("Claim")}</th>
+                  <th>{t("Reclaim policy")}</th>
+                  <th>{t("Class")}</th>
+                  <th>{t("Age")}</th>
                 </tr>
               </thead>
               <tbody>
@@ -2379,26 +2383,26 @@ spec:
 
           {/* Storage Classes sub-section */}
           <h3 style={{ color: "#e6edf3", "font-size": "14px", "margin-top": "24px", "margin-bottom": "12px" }}>
-            Storage classes
+            {t("Storage classes")}
           </h3>
           <Show
             when={storageClasses().length > 0}
             fallback={
               <div class="empty-state-tab" style={{ padding: "32px 20px" }}>
-                <div class="empty-state-tab-title">No storage classes</div>
-                <div class="empty-state-tab-desc">Storage classes define how persistent volumes are provisioned.</div>
+                <div class="empty-state-tab-title">{t("No storage classes")}</div>
+                <div class="empty-state-tab-desc">{t("Storage classes define how persistent volumes are provisioned.")}</div>
               </div>
             }
           >
             <table class="table">
               <thead>
                 <tr>
-                  <th>Name</th>
-                  <th>Provisioner</th>
-                  <th>Reclaim policy</th>
-                  <th>Binding mode</th>
-                  <th>Default</th>
-                  <th>Age</th>
+                  <th>{t("Name")}</th>
+                  <th>{t("Provisioner")}</th>
+                  <th>{t("Reclaim policy")}</th>
+                  <th>{t("Binding mode")}</th>
+                  <th>{t("Default")}</th>
+                  <th>{t("Age")}</th>
                 </tr>
               </thead>
               <tbody>
@@ -2416,14 +2420,14 @@ spec:
                             "font-size": "11px",
                             "margin-left": "8px",
                           }}>
-                            default
+                            {t("default")}
                           </span>
                         </Show>
                       </td>
                       <td class="mono" style={{ color: "#8b949e", "font-size": "12px" }}>{sc.provisioner}</td>
                       <td style={{ color: "#8b949e" }}>{sc.reclaim_policy}</td>
                       <td style={{ color: "#8b949e" }}>{sc.volume_binding_mode}</td>
-                      <td>{sc.is_default ? "Yes" : "No"}</td>
+                      <td>{sc.is_default ? t("Yes") : t("No")}</td>
                       <td style={{ color: "#8b949e" }}>{sc.created_at}</td>
                     </tr>
                   )}
@@ -2439,20 +2443,20 @@ spec:
             when={events().length > 0}
             fallback={
               <div class="empty-state-tab">
-                <div class="empty-state-tab-title">{emptyMessages.events.title}</div>
-                <div class="empty-state-tab-desc">{emptyMessages.events.desc}</div>
+                <div class="empty-state-tab-title">{t(emptyMessages.events.title)}</div>
+                <div class="empty-state-tab-desc">{t(emptyMessages.events.desc)}</div>
               </div>
             }
           >
             <table class="table">
               <thead>
                 <tr>
-                  <th>Type</th>
-                  <th>Reason</th>
-                  <th>Object</th>
-                  <th>Message</th>
-                  <th>Count</th>
-                  <th>Age</th>
+                  <th>{t("Type")}</th>
+                  <th>{t("Reason")}</th>
+                  <th>{t("Object")}</th>
+                  <th>{t("Message")}</th>
+                  <th>{t("Count")}</th>
+                  <th>{t("Age")}</th>
                 </tr>
               </thead>
               <tbody>
@@ -2488,19 +2492,19 @@ spec:
               onClick={() => setConfigSubTab("configmaps")}
               style={{ "font-size": "12px" }}
             >
-              ConfigMaps ({configMaps().length})
+              {t("ConfigMaps ({count})", { count: configMaps().length })}
             </button>
             <button
               class={`btn btn-sm ${configSubTab() === "secrets" ? "btn-primary" : ""}`}
               onClick={() => setConfigSubTab("secrets")}
               style={{ "font-size": "12px" }}
             >
-              Secrets ({secrets().length})
+              {t("Secrets ({count})", { count: secrets().length })}
             </button>
             <Show when={configSubTab() === "secrets"}>
               <div style={{ "margin-left": "auto" }}>
                 <button class="btn btn-sm btn-primary" onClick={openCreateSecretDialog}>
-                  + Create Secret
+                  + {t("Create Secret")}
                 </button>
               </div>
             </Show>
@@ -2511,18 +2515,18 @@ spec:
               when={configMaps().length > 0}
               fallback={
                 <div class="empty-state-tab">
-                  <div class="empty-state-tab-title">No ConfigMaps in this namespace</div>
-                  <div class="empty-state-tab-desc">ConfigMaps store non-sensitive configuration data.</div>
+                  <div class="empty-state-tab-title">{t("No ConfigMaps in this namespace")}</div>
+                  <div class="empty-state-tab-desc">{t("ConfigMaps store non-sensitive configuration data.")}</div>
                 </div>
               }
             >
               <table class="table">
                 <thead>
                   <tr>
-                    <th>Name</th>
-                    <th>Keys</th>
-                    <th>Age</th>
-                    <th>Actions</th>
+                    <th>{t("Name")}</th>
+                    <th>{t("Keys")}</th>
+                    <th>{t("Age")}</th>
+                    <th>{t("Actions")}</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -2536,14 +2540,14 @@ spec:
                           <div style={{ display: "flex", gap: "4px" }}>
                             <button
                               class="action-icon"
-                              title="View data"
+                              title={t("View data")}
                               onClick={() => setViewConfigMap(cm)}
                             >
                               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>
                             </button>
                             <button
                               class="action-icon"
-                              title="View/edit YAML"
+                              title={t("View/edit YAML")}
                               onClick={() => viewYaml("configmap", cm.name, cm.namespace)}
                             >
                               <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/><line x1="10" y1="9" x2="8" y2="9"/></svg>
@@ -2563,19 +2567,19 @@ spec:
               when={secrets().length > 0}
               fallback={
                 <div class="empty-state-tab">
-                  <div class="empty-state-tab-title">No Secrets in this namespace</div>
-                  <div class="empty-state-tab-desc">Secrets store sensitive data like passwords and API keys.</div>
+                  <div class="empty-state-tab-title">{t("No Secrets in this namespace")}</div>
+                  <div class="empty-state-tab-desc">{t("Secrets store sensitive data like passwords and API keys.")}</div>
                 </div>
               }
             >
               <table class="table">
                 <thead>
                   <tr>
-                    <th>Name</th>
-                    <th>Type</th>
-                    <th>Keys</th>
-                    <th>Age</th>
-                    <th>Actions</th>
+                    <th>{t("Name")}</th>
+                    <th>{t("Type")}</th>
+                    <th>{t("Keys")}</th>
+                    <th>{t("Age")}</th>
+                    <th>{t("Actions")}</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -2590,14 +2594,14 @@ spec:
                           <div style={{ display: "flex", gap: "4px" }}>
                             <button
                               class="action-icon"
-                              title="View secret values"
+                              title={t("View secret values")}
                               onClick={() => { setRevealedKeys(new Set<string>()); setViewSecret(sec); }}
                             >
                               <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
                             </button>
                             <button
                               class="action-icon"
-                              title="Edit secret data"
+                              title={t("Edit secret data")}
                               onClick={() => openEditSecretDialog(sec)}
                             >
                               <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
@@ -2605,8 +2609,8 @@ spec:
                             <RowMenu
                               id={`sec:${sec.namespace}/${sec.name}`}
                               items={[
-                                { label: "View/edit YAML", onClick: () => viewYaml("secret", sec.name, sec.namespace) },
-                                { label: "Delete secret", danger: true, onClick: () => handleDeleteSecret(sec.namespace, sec.name) },
+                                { label: t("View/edit YAML"), onClick: () => viewYaml("secret", sec.name, sec.namespace) },
+                                { label: t("Delete secret"), danger: true, onClick: () => handleDeleteSecret(sec.namespace, sec.name) },
                               ]}
                             />
                           </div>
@@ -2624,25 +2628,25 @@ spec:
         <Show when={tab() === "helm"}>
           <Show when={helmAvailable() === false}>
             <div class="empty-state-tab">
-              <div class="empty-state-tab-title">Helm is not installed</div>
+              <div class="empty-state-tab-title">{t("Helm is not installed")}</div>
               <div class="empty-state-tab-desc">
-                Helm is the package manager for Kubernetes — install it to deploy charts.
+                {t("Helm is the package manager for Kubernetes — install it to deploy charts.")}
               </div>
               <button
                 class="btn btn-primary"
                 style={{ "margin-top": "12px" }}
                 onClick={async () => {
-                  showToast("Installing Helm — this may take a minute...", "info");
+                  showToast(t("Installing Helm — this may take a minute..."), "info");
                   try {
                     await invoke("env_fix", { action: "install_helm" });
-                    showToast("Helm installed!", "success");
+                    showToast(t("Helm installed!"), "success");
                     setHelmAvailable(true);
                   } catch (e) {
-                    showToast(`Helm install failed: ${e}`, "error");
+                    showToast(t("Helm install failed: {error}", { error: String(e) }), "error");
                   }
                 }}
               >
-                Install Helm
+                {t("Install Helm")}
               </button>
             </div>
           </Show>
@@ -2655,16 +2659,16 @@ spec:
             <div style={{ display: "flex", "justify-content": "flex-end", "margin-bottom": "8px" }}>
               <button class="btn btn-primary" style={{ display: "inline-flex", "align-items": "center", gap: "6px" }} onClick={() => { setHelmInstallNs(selectedNs()); setHelmInstallOpen(true); }}>
                 <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
-                Install chart
+                {t("Install chart")}
               </button>
             </div>
             <Show
               when={helmReleases().length > 0}
               fallback={
                 <div class="empty-state-tab">
-                  <div class="empty-state-tab-title">{emptyMessages.helm.title}</div>
+                  <div class="empty-state-tab-title">{t(emptyMessages.helm.title)}</div>
                   <div class="empty-state-tab-desc">
-                    Click "Install Chart" above or use <code style={{ background: "#0d1117", padding: "2px 6px", "border-radius": "4px" }}>helm install</code> CLI to add releases.
+                    <T text={'Click "Install Chart" above or use {command} CLI to add releases.'} command={<code style={{ background: "#0d1117", padding: "2px 6px", "border-radius": "4px" }}>helm install</code>} />
                   </div>
                 </div>
               }
@@ -2672,13 +2676,13 @@ spec:
               <table class="table">
                 <thead>
                   <tr>
-                    <th>Name</th>
-                    <th>Namespace</th>
-                    <th>Chart</th>
-                    <th>Status</th>
-                    <th>Revision</th>
-                    <th>Updated</th>
-                    <th>Actions</th>
+                    <th>{t("Name")}</th>
+                    <th>{t("Namespace")}</th>
+                    <th>{t("Chart")}</th>
+                    <th>{t("Status")}</th>
+                    <th>{t("Revision")}</th>
+                    <th>{t("Updated")}</th>
+                    <th>{t("Actions")}</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -2704,7 +2708,7 @@ spec:
                           <RowMenu
                             id={`rel:${rel.namespace}/${rel.name}`}
                             items={[
-                              { label: "Uninstall Helm release", danger: true, onClick: () => handleHelmUninstall(rel.name, rel.namespace) },
+                              { label: t("Uninstall Helm release"), danger: true, onClick: () => handleHelmUninstall(rel.name, rel.namespace) },
                             ]}
                           />
                         </td>
@@ -2723,23 +2727,23 @@ spec:
             when={cronJobs().length > 0 || jobs().length > 0}
             fallback={
               <div class="empty-state-tab">
-                <div class="empty-state-tab-title">{emptyMessages.jobs.title}</div>
-                <div class="empty-state-tab-desc">{emptyMessages.jobs.desc}</div>
+                <div class="empty-state-tab-title">{t(emptyMessages.jobs.title)}</div>
+                <div class="empty-state-tab-desc">{t(emptyMessages.jobs.desc)}</div>
               </div>
             }
           >
             {/* CronJobs Section */}
             <Show when={cronJobs().length > 0}>
-              <h3 style={{ margin: "16px 0 8px", color: "#e6edf3", "font-size": "14px", "font-weight": "600" }}>CronJobs</h3>
+              <h3 style={{ margin: "16px 0 8px", color: "#e6edf3", "font-size": "14px", "font-weight": "600" }}>{t("CronJobs")}</h3>
               <table class="table">
                 <thead>
                   <tr>
-                    <th>Name</th>
-                    <th>Schedule</th>
-                    <th>Suspend</th>
-                    <th>Active</th>
-                    <th>Last scheduled</th>
-                    <th>Actions</th>
+                    <th>{t("Name")}</th>
+                    <th>{t("Schedule")}</th>
+                    <th>{t("Suspend")}</th>
+                    <th>{t("Active")}</th>
+                    <th>{t("Last scheduled")}</th>
+                    <th>{t("Actions")}</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -2756,31 +2760,31 @@ spec:
                               "border-radius": "4px",
                               background: "#30363d",
                               color: "#8b949e",
-                            }}>Suspended</span>
+                            }}>{t("Suspended")}</span>
                           </Show>
                         </td>
                         <td class="mono" style={{ "font-size": "12px", color: "#8b949e" }}>{cj.schedule}</td>
                         <td>
                           <span style={{ color: cj.suspend ? "#f85149" : "#3fb950", "font-weight": "500" }}>
-                            {cj.suspend ? "Yes" : "No"}
+                            {cj.suspend ? t("Yes") : t("No")}
                           </span>
                         </td>
                         <td>{cj.active}</td>
                         <td style={{ color: "#8b949e", "font-size": "12px" }}>
-                          {cj.last_schedule ? new Date(cj.last_schedule).toLocaleString() : "Never"}
+                          {cj.last_schedule ? new Date(cj.last_schedule).toLocaleString(intlLocale()) : t("Never")}
                         </td>
                         <td style={{ display: "flex", gap: "4px" }}>
                           <button
                             class="action-icon"
-                            title="Trigger Job now"
+                            title={t("Trigger Job now")}
                             onClick={async () => {
                               try {
                                 const result = await invoke("k8s_trigger_cronjob", { namespace: cj.namespace, name: cj.name }) as { job: string };
-                                showToast(`Job created: ${result.job}`, "success");
+                                showToast(t("Job created: {job}", { job: result.job }), "success");
                                 logInfo(`Triggered CronJob ${cj.name} -> ${result.job}`);
                                 refreshWorkloads();
                               } catch (e) {
-                                showToast(`Failed to trigger: ${e}`, "error");
+                                showToast(t("Failed to trigger: {error}", { error: String(e) }), "error");
                               }
                             }}
                           >
@@ -2788,15 +2792,15 @@ spec:
                           </button>
                           <button
                             class="action-icon"
-                            title={cj.suspend ? "Resume CronJob" : "Suspend CronJob"}
+                            title={cj.suspend ? t("Resume CronJob") : t("Suspend CronJob")}
                             onClick={async () => {
                               try {
                                 await invoke("k8s_suspend_cronjob", { namespace: cj.namespace, name: cj.name, suspend: !cj.suspend });
-                                showToast(`CronJob ${cj.name} ${cj.suspend ? "resumed" : "suspended"}`, "success");
+                                showToast(cj.suspend ? t("CronJob {name} resumed", { name: cj.name }) : t("CronJob {name} suspended", { name: cj.name }), "success");
                                 logInfo(`${cj.suspend ? "Resumed" : "Suspended"} CronJob ${cj.name}`);
                                 refreshWorkloads();
                               } catch (e) {
-                                showToast(`Failed: ${e}`, "error");
+                                showToast(t("Failed: {error}", { error: String(e) }), "error");
                               }
                             }}
                           >
@@ -2811,16 +2815,16 @@ spec:
                           <RowMenu
                             id={`cj:${cj.namespace}/${cj.name}`}
                             items={[
-                              { label: "View YAML", onClick: () => viewYaml("CronJob", cj.name, cj.namespace) },
-                              { label: "Delete CronJob", danger: true, onClick: async () => {
-                                  if (!await confirmDanger({ title: `Delete CronJob "${cj.name}"?`, message: "This will remove the CronJob and stop future scheduling.", confirmLabel: "Delete CronJob" })) return;
+                              { label: t("View YAML"), onClick: () => viewYaml("CronJob", cj.name, cj.namespace) },
+                              { label: t("Delete CronJob"), danger: true, onClick: async () => {
+                                  if (!await confirmDanger({ title: t('Delete CronJob "{name}"?', { name: cj.name }), message: t("This will remove the CronJob and stop future scheduling."), confirmLabel: t("Delete CronJob") })) return;
                                   try {
                                     await invoke("k8s_delete_cronjob", { namespace: cj.namespace, name: cj.name });
-                                    showToast(`CronJob ${cj.name} deleted`, "success");
+                                    showToast(t("CronJob {name} deleted", { name: cj.name }), "success");
                                     logInfo(`Deleted CronJob ${cj.name}`);
                                     refreshWorkloads();
                                   } catch (e) {
-                                    showToast(`Delete failed: ${e}`, "error");
+                                    showToast(t("Delete failed: {error}", { error: String(e) }), "error");
                                   }
                                 } },
                             ]}
@@ -2835,16 +2839,16 @@ spec:
 
             {/* Jobs Section */}
             <Show when={jobs().length > 0}>
-              <h3 style={{ margin: "16px 0 8px", color: "#e6edf3", "font-size": "14px", "font-weight": "600" }}>Jobs</h3>
+              <h3 style={{ margin: "16px 0 8px", color: "#e6edf3", "font-size": "14px", "font-weight": "600" }}>{t("Jobs")}</h3>
               <table class="table">
                 <thead>
                   <tr>
-                    <th>Name</th>
-                    <th>Status</th>
-                    <th>Completions</th>
-                    <th>Duration</th>
-                    <th>Started</th>
-                    <th>Actions</th>
+                    <th>{t("Name")}</th>
+                    <th>{t("Status")}</th>
+                    <th>{t("Completions")}</th>
+                    <th>{t("Duration")}</th>
+                    <th>{t("Started")}</th>
+                    <th>{t("Actions")}</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -2868,14 +2872,14 @@ spec:
                         <td style={{ display: "flex", gap: "4px" }}>
                           <button
                             class="action-icon"
-                            title="View logs"
+                            title={t("View logs")}
                             onClick={() => {
                               setLogPod(job.name);
                               setLogLines([]);
                               setLogFollow(false);
                               invoke<{ pod: string; lines: string[] }>("k8s_job_logs", { namespace: job.namespace, name: job.name, tail: logTail() })
                                 .then((r) => { setLogPod(r.pod); setLogLines(r.lines); })
-                                .catch((e) => showToast(`Failed to get logs: ${e}`, "error"));
+                                .catch((e) => showToast(t("Failed to get logs: {error}", { error: String(e) }), "error"));
                             }}
                           >
                             <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
@@ -2883,16 +2887,16 @@ spec:
                           <RowMenu
                             id={`job:${job.namespace}/${job.name}`}
                             items={[
-                              { label: "View YAML", onClick: () => viewYaml("Job", job.name, job.namespace) },
-                              { label: "Delete job", danger: true, onClick: async () => {
-                                  if (!await confirmDanger({ title: `Delete job "${job.name}"?`, message: "This will remove the Job and its pods.", confirmLabel: "Delete job" })) return;
+                              { label: t("View YAML"), onClick: () => viewYaml("Job", job.name, job.namespace) },
+                              { label: t("Delete job"), danger: true, onClick: async () => {
+                                  if (!await confirmDanger({ title: t('Delete job "{name}"?', { name: job.name }), message: t("This will remove the Job and its pods."), confirmLabel: t("Delete job") })) return;
                                   try {
                                     await invoke("k8s_delete_job", { namespace: job.namespace, name: job.name });
-                                    showToast(`Job ${job.name} deleted`, "success");
+                                    showToast(t("Job {name} deleted", { name: job.name }), "success");
                                     logInfo(`Deleted Job ${job.name}`);
                                     refreshWorkloads();
                                   } catch (e) {
-                                    showToast(`Delete failed: ${e}`, "error");
+                                    showToast(t("Delete failed: {error}", { error: String(e) }), "error");
                                   }
                                 } },
                             ]}
@@ -2913,21 +2917,21 @@ spec:
             when={crds().length > 0}
             fallback={
               <div class="empty-state-tab">
-                <div class="empty-state-tab-title">{emptyMessages.crds.title}</div>
-                <div class="empty-state-tab-desc">{emptyMessages.crds.desc}</div>
+                <div class="empty-state-tab-title">{t(emptyMessages.crds.title)}</div>
+                <div class="empty-state-tab-desc">{t(emptyMessages.crds.desc)}</div>
               </div>
             }
           >
             <table class="table">
               <thead>
                 <tr>
-                  <th>Name</th>
-                  <th>Group</th>
-                  <th>Kind</th>
-                  <th>Scope</th>
-                  <th>Versions</th>
-                  <th>Age</th>
-                  <th>Actions</th>
+                  <th>{t("Name")}</th>
+                  <th>{t("Group")}</th>
+                  <th>{t("Kind")}</th>
+                  <th>{t("Scope")}</th>
+                  <th>{t("Versions")}</th>
+                  <th>{t("Age")}</th>
+                  <th>{t("Actions")}</th>
                 </tr>
               </thead>
               <tbody>
@@ -2955,7 +2959,7 @@ spec:
                       <td>
                         <button
                           class="action-icon"
-                          title="View YAML"
+                          title={t("View YAML")}
                           onClick={() => viewYaml("crd", crd.name, "default")}
                         >
                           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>
@@ -2975,8 +2979,8 @@ spec:
             when={deployments().length > 0 || services().length > 0 || pods().length > 0}
             fallback={
               <div class="empty-state-tab">
-                <div class="empty-state-tab-title">{emptyMessages.topology.title}</div>
-                <div class="empty-state-tab-desc">{emptyMessages.topology.desc}</div>
+                <div class="empty-state-tab-title">{t(emptyMessages.topology.title)}</div>
+                <div class="empty-state-tab-desc">{t(emptyMessages.topology.desc)}</div>
               </div>
             }
           >
@@ -3015,15 +3019,15 @@ spec:
                         onClick={() => setTab("services")}
                         onMouseEnter={() => setTopoHover(svcKey)}
                         onMouseLeave={() => setTopoHover(null)}
-                        title="Click to view services"
+                        title={t("Click to view services")}
                       >
                         <div style={{ display: "flex", "align-items": "center", gap: "6px", "margin-bottom": "6px" }}>
                           <span style={{ "font-size": "14px" }}>{"\u29BF"}</span>
-                          <span style={{ "font-size": "10px", color: "#79c0ff", "text-transform": "uppercase", "letter-spacing": "0.5px", "font-weight": "600" }}>Service</span>
+                          <span style={{ "font-size": "10px", color: "#79c0ff", "text-transform": "uppercase", "letter-spacing": "0.5px", "font-weight": "600" }}>{t("Service")}</span>
                         </div>
                         <div style={{ "font-weight": "600", "font-size": "14px", color: "#e6edf3", "margin-bottom": "6px" }}>{svc.name}</div>
                         <div style={{ "font-size": "11px", color: "#8b949e", "margin-bottom": "4px" }}>
-                          Type: {svc.service_type}
+                          {t("Type: {type}", { type: svc.service_type })}
                         </div>
                         <div style={{ display: "flex", "flex-wrap": "wrap", gap: "4px" }}>
                           <For each={svc.ports}>
@@ -3078,11 +3082,11 @@ spec:
                                 onClick={() => setTab("deployments")}
                                 onMouseEnter={() => setTopoHover(depKey)}
                                 onMouseLeave={() => setTopoHover(null)}
-                                title="Click to view deployments"
+                                title={t("Click to view deployments")}
                               >
                                 <div style={{ display: "flex", "align-items": "center", gap: "6px", "margin-bottom": "6px" }}>
                                   <span style={{ "font-size": "14px" }}>{"\u25A6"}</span>
-                                  <span style={{ "font-size": "10px", color: "#3fb950", "text-transform": "uppercase", "letter-spacing": "0.5px", "font-weight": "600" }}>Deployment</span>
+                                  <span style={{ "font-size": "10px", color: "#3fb950", "text-transform": "uppercase", "letter-spacing": "0.5px", "font-weight": "600" }}>{t("Deployment")}</span>
                                 </div>
                                 <div style={{ "font-weight": "600", "font-size": "14px", color: "#e6edf3", "margin-bottom": "6px" }}>{dep.name}</div>
                                 <div style={{ display: "flex", "align-items": "center", gap: "8px" }}>
@@ -3092,14 +3096,14 @@ spec:
                                     "font-size": "11px", "font-weight": "600",
                                     padding: "2px 8px", "border-radius": "10px",
                                   }}>
-                                    {dep.replicas_ready}/{dep.replicas_desired} ready
+                                    {t("{ready}/{desired} ready", { ready: dep.replicas_ready, desired: dep.replicas_desired })}
                                   </span>
                                   <Show when={dep.replicas_desired > 1}>
                                     <span style={{
                                       background: "#30363d", color: "#8b949e",
                                       "font-size": "10px", padding: "2px 6px", "border-radius": "8px",
                                     }}>
-                                      {dep.replicas_desired} replicas
+                                      {tn(dep.replicas_desired, "{count} replica", "{count} replicas")}
                                     </span>
                                   </Show>
                                 </div>
@@ -3129,7 +3133,7 @@ spec:
                                           onClick={() => setTab("pods")}
                                           onMouseEnter={() => setTopoHover(podKey)}
                                           onMouseLeave={() => setTopoHover(null)}
-                                          title="Click to view pods"
+                                          title={t("Click to view pods")}
                                         >
                                           <div style={{ display: "flex", "align-items": "center", gap: "6px", "margin-bottom": "4px" }}>
                                             <span style={{
@@ -3145,16 +3149,16 @@ spec:
                                             <span>{pod.status}</span>
                                             <span>{pod.ready}</span>
                                             <Show when={pod.restarts > 0}>
-                                              <span style={{ color: pod.restarts > 5 ? "#f85149" : "#d29922" }}>{pod.restarts} restarts</span>
+                                              <span style={{ color: pod.restarts > 5 ? "#f85149" : "#d29922" }}>{tn(pod.restarts, "{count} restart", "{count} restarts")}</span>
                                             </Show>
                                           </div>
                                           <Show when={metrics()}>
                                             <div style={{ display: "flex", gap: "10px", "padding-left": "14px", "margin-top": "4px" }}>
                                               <span style={{ "font-size": "10px", color: "#58a6ff", "font-family": "'JetBrains Mono NF', monospace" }}>
-                                                CPU: {metrics()!.cpu}
+                                                {t("CPU: {cpu}", { cpu: metrics()!.cpu })}
                                               </span>
                                               <span style={{ "font-size": "10px", color: "#bc8cff", "font-family": "'JetBrains Mono NF', monospace" }}>
-                                                Mem: {metrics()!.memory}
+                                                {t("Mem: {memory}", { memory: metrics()!.memory })}
                                               </span>
                                             </div>
                                           </Show>
@@ -3202,7 +3206,7 @@ spec:
                       >
                         <div style={{ display: "flex", "align-items": "center", gap: "6px", "margin-bottom": "6px" }}>
                           <span style={{ "font-size": "14px" }}>{"\u25A6"}</span>
-                          <span style={{ "font-size": "10px", color: "#3fb950", "text-transform": "uppercase", "letter-spacing": "0.5px", "font-weight": "600" }}>Deployment</span>
+                          <span style={{ "font-size": "10px", color: "#3fb950", "text-transform": "uppercase", "letter-spacing": "0.5px", "font-weight": "600" }}>{t("Deployment")}</span>
                         </div>
                         <div style={{ "font-weight": "600", "font-size": "14px", color: "#e6edf3", "margin-bottom": "6px" }}>{dep.name}</div>
                         <div style={{ display: "flex", "align-items": "center", gap: "8px" }}>
@@ -3212,14 +3216,14 @@ spec:
                             "font-size": "11px", "font-weight": "600",
                             padding: "2px 8px", "border-radius": "10px",
                           }}>
-                            {dep.replicas_ready}/{dep.replicas_desired} ready
+                            {t("{ready}/{desired} ready", { ready: dep.replicas_ready, desired: dep.replicas_desired })}
                           </span>
                           <Show when={dep.replicas_desired > 1}>
                             <span style={{
                               background: "#30363d", color: "#8b949e",
                               "font-size": "10px", padding: "2px 6px", "border-radius": "8px",
                             }}>
-                              {dep.replicas_desired} replicas
+                              {tn(dep.replicas_desired, "{count} replica", "{count} replicas")}
                             </span>
                           </Show>
                         </div>
@@ -3264,16 +3268,16 @@ spec:
                                     <span>{pod.status}</span>
                                     <span>{pod.ready}</span>
                                     <Show when={pod.restarts > 0}>
-                                      <span style={{ color: pod.restarts > 5 ? "#f85149" : "#d29922" }}>{pod.restarts} restarts</span>
+                                      <span style={{ color: pod.restarts > 5 ? "#f85149" : "#d29922" }}>{tn(pod.restarts, "{count} restart", "{count} restarts")}</span>
                                     </Show>
                                   </div>
                                   <Show when={metrics()}>
                                     <div style={{ display: "flex", gap: "10px", "padding-left": "14px", "margin-top": "4px" }}>
                                       <span style={{ "font-size": "10px", color: "#58a6ff", "font-family": "'JetBrains Mono NF', monospace" }}>
-                                        CPU: {metrics()!.cpu}
+                                        {t("CPU: {cpu}", { cpu: metrics()!.cpu })}
                                       </span>
                                       <span style={{ "font-size": "10px", color: "#bc8cff", "font-family": "'JetBrains Mono NF', monospace" }}>
-                                        Mem: {metrics()!.memory}
+                                        {t("Mem: {memory}", { memory: metrics()!.memory })}
                                       </span>
                                     </div>
                                   </Show>
@@ -3295,7 +3299,7 @@ spec:
                 return (
                   <Show when={orphanPods.length > 0}>
                     <div style={{ "margin-top": "12px" }}>
-                      <div style={{ "font-size": "11px", color: "#8b949e", "margin-bottom": "10px", "text-transform": "uppercase", "letter-spacing": "0.5px", "font-weight": "600" }}>Standalone pods</div>
+                      <div style={{ "font-size": "11px", color: "#8b949e", "margin-bottom": "10px", "text-transform": "uppercase", "letter-spacing": "0.5px", "font-weight": "600" }}>{t("Standalone pods")}</div>
                       <div style={{ display: "flex", gap: "10px", "flex-wrap": "wrap" }}>
                         <For each={orphanPods}>
                           {(pod) => {
@@ -3328,16 +3332,16 @@ spec:
                                   <span>{pod.status}</span>
                                   <span>{pod.ready}</span>
                                   <Show when={pod.restarts > 0}>
-                                    <span style={{ color: pod.restarts > 5 ? "#f85149" : "#d29922" }}>{pod.restarts} restarts</span>
+                                    <span style={{ color: pod.restarts > 5 ? "#f85149" : "#d29922" }}>{tn(pod.restarts, "{count} restart", "{count} restarts")}</span>
                                   </Show>
                                 </div>
                                 <Show when={metrics()}>
                                   <div style={{ display: "flex", gap: "10px", "padding-left": "14px", "margin-top": "4px" }}>
                                     <span style={{ "font-size": "10px", color: "#58a6ff", "font-family": "'JetBrains Mono NF', monospace" }}>
-                                      CPU: {metrics()!.cpu}
+                                      {t("CPU: {cpu}", { cpu: metrics()!.cpu })}
                                     </span>
                                     <span style={{ "font-size": "10px", color: "#bc8cff", "font-family": "'JetBrains Mono NF', monospace" }}>
-                                      Mem: {metrics()!.memory}
+                                      {t("Mem: {memory}", { memory: metrics()!.memory })}
                                     </span>
                                   </div>
                                 </Show>
@@ -3362,12 +3366,12 @@ spec:
           onClick={(e) => { if ((e.currentTarget as any).__mdTarget === e.target && (e.target as HTMLElement).classList.contains("modal-overlay")) setHelmInstallOpen(false); }}>
           <div class="modal-dialog" style={{ "max-width": "520px" }}>
             <div class="modal-header">
-              <span class="modal-title">Install Helm chart</span>
+              <span class="modal-title">{t("Install Helm chart")}</span>
               <button class="modal-close" onClick={() => setHelmInstallOpen(false)}>{"\u00d7"}</button>
             </div>
             <div style={{ padding: "16px", display: "flex", "flex-direction": "column", gap: "14px" }}>
               <div class="form-group">
-                <label class="form-label">Release name</label>
+                <label class="form-label">{t("Release name")}</label>
                 <input
                   class="form-input"
                   type="text"
@@ -3378,7 +3382,7 @@ spec:
                 />
               </div>
               <div class="form-group">
-                <label class="form-label">Chart</label>
+                <label class="form-label">{t("Chart")}</label>
                 <input
                   class="form-input"
                   type="text"
@@ -3387,21 +3391,21 @@ spec:
                   onInput={(e) => setHelmChartName(e.currentTarget.value)}
                   style={{ width: "100%" }}
                 />
-                <span class="form-hint">e.g. bitnami/nginx, ingress-nginx/ingress-nginx</span>
+                <span class="form-hint">{t("e.g. bitnami/nginx, ingress-nginx/ingress-nginx")}</span>
               </div>
               <div class="form-group">
-                <label class="form-label">Namespace</label>
+                <label class="form-label">{t("Namespace")}</label>
                 <Dropdown
                   options={namespaces().map((n) => ({ value: n.name, label: n.name }))}
                   value={helmInstallNs()}
                   onChange={(v) => setHelmInstallNs(v)}
-                  placeholder="Select namespace"
+                  placeholder={t("Select namespace")}
                   style={{ width: "100%" }}
                 />
               </div>
               <div>
                 <label class="form-label">
-                  Set Values <span style={{ color: "#6e7681", "font-weight": "400" }}>(optional)</span>
+                  {t("Set Values")} <span style={{ color: "#6e7681", "font-weight": "400" }}>{t("(optional)")}</span>
                 </label>
                 <For each={helmSetValues()}>
                   {(entry, i) => (
@@ -3409,7 +3413,7 @@ spec:
                       <input
                         class="form-input"
                         type="text"
-                        placeholder="key"
+                        placeholder={t("key")}
                         value={entry.key}
                         onInput={(e) => {
                           const vals = [...helmSetValues()];
@@ -3422,7 +3426,7 @@ spec:
                       <input
                         class="form-input"
                         type="text"
-                        placeholder="value"
+                        placeholder={t("value")}
                         value={entry.value}
                         onInput={(e) => {
                           const vals = [...helmSetValues()];
@@ -3438,7 +3442,7 @@ spec:
                           vals.splice(i(), 1);
                           setHelmSetValues(vals);
                         }}
-                        title="Remove"
+                        title={t("Remove")}
                       >
                         <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
                       </button>
@@ -3450,18 +3454,18 @@ spec:
                   style={{ "font-size": "12px" }}
                   onClick={() => setHelmSetValues([...helmSetValues(), { key: "", value: "" }])}
                 >
-                  + Add Value
+                  + {t("Add Value")}
                 </button>
               </div>
               <div style={{ "font-size": "11px", color: "#6e7681", background: "#0d1117", padding: "8px 10px", "border-radius": "6px", border: "1px solid #21262d" }}>
-                Add chart repos first, e.g.:<br />
+                {t("Add chart repos first, e.g.:")}<br />
                 <code style={{ "font-size": "11px" }}>helm repo add bitnami https://charts.bitnami.com/bitnami</code>
               </div>
             </div>
             <div class="modal-footer">
-              <button class="btn" onClick={() => setHelmInstallOpen(false)}>Cancel</button>
+              <button class="btn" onClick={() => setHelmInstallOpen(false)}>{t("Cancel")}</button>
               <button class="btn btn-primary" onClick={handleHelmInstall} disabled={helmInstalling()}>
-                {helmInstalling() ? "Installing..." : "Install"}
+                {helmInstalling() ? t("Installing...") : t("Install")}
               </button>
             </div>
           </div>
@@ -3475,7 +3479,7 @@ spec:
           onClick={(e) => { if ((e.currentTarget as any).__mdTarget === e.target && (e.target as HTMLElement).classList.contains("modal-overlay")) setRollbackDep(null); }}>
           <div class="modal-dialog" style={{ "max-width": "500px" }}>
             <div class="modal-header">
-              <span class="modal-title">Rollout History: {rollbackDep()!.name}</span>
+              <span class="modal-title">{t("Rollout History: {name}", { name: rollbackDep()!.name })}</span>
               <button class="modal-close" onClick={() => setRollbackDep(null)}>{"\u00d7"}</button>
             </div>
             <div style={{ padding: "16px" }}>
@@ -3484,13 +3488,13 @@ spec:
               </Show>
               <Show when={!rollbackLoading()}>
                 <Show when={rollbackHistory().length > 0} fallback={
-                  <div style={{ color: "#8b949e", "font-size": "13px" }}>No rollout history available</div>
+                  <div style={{ color: "#8b949e", "font-size": "13px" }}>{t("No rollout history available")}</div>
                 }>
                   <table class="table">
                     <thead>
                       <tr>
-                        <th>Revision</th>
-                        <th>Change cause</th>
+                        <th>{t("Revision")}</th>
+                        <th>{t("Change cause")}</th>
                         <th />
                       </tr>
                     </thead>
@@ -3508,7 +3512,7 @@ spec:
                                 style={{ "font-size": "11px" }}
                                 onClick={() => handleRollback(rev.revision)}
                               >
-                                Rollback
+                                {t("Rollback")}
                               </button>
                             </td>
                           </tr>
@@ -3520,7 +3524,7 @@ spec:
               </Show>
             </div>
             <div class="modal-footer">
-              <button class="btn" onClick={() => setRollbackDep(null)}>Close</button>
+              <button class="btn" onClick={() => setRollbackDep(null)}>{t("Close")}</button>
             </div>
           </div>
         </div>
@@ -3533,7 +3537,7 @@ spec:
           onClick={(e) => { if ((e.currentTarget as any).__mdTarget === e.target && (e.target as HTMLElement).classList.contains("modal-overlay")) setPortDialogSvc(null); }}>
           <div class="modal-dialog" style={{ "max-width": "420px" }}>
             <div class="modal-header">
-              <span class="modal-title">Port forward: {portDialogSvc()!.name}</span>
+              <span class="modal-title">{t("Port forward: {name}", { name: portDialogSvc()!.name })}</span>
               <button class="modal-close" onClick={() => setPortDialogSvc(null)}>{"\u00d7"}</button>
             </div>
             <div style={{ padding: "16px" }}>
@@ -3571,7 +3575,7 @@ spec:
                           }
                         }}
                       >
-                        {forwarded() ? "Stop" : "Forward"}
+                        {forwarded() ? t("Stop") : t("Forward")}
                       </button>
                       <Show when={forwarded()}>
                         <a
@@ -3580,7 +3584,7 @@ spec:
                           rel="noopener noreferrer"
                           style={{ "font-size": "11px", color: "#58a6ff", "text-decoration": "none", "white-space": "nowrap" }}
                         >
-                          Open in browser
+                          {t("Open in browser")}
                         </a>
                       </Show>
                     </div>
@@ -3627,7 +3631,7 @@ spec:
               gap: "8px",
             }}>
               <span style={{ color: "#e6edf3", "font-weight": "600" }}>
-                Logs: {logPod()}
+                {t("Logs: {pod}", { pod: logPod() })}
               </span>
               <div style={{ display: "flex", gap: "6px", "align-items": "center" }}>
                 <button
@@ -3645,7 +3649,7 @@ spec:
                       const EMPTY_STREAK_LIMIT = 5;
                       const poll = async () => {
                         try {
-                          setLogTail((t) => Math.min(t + 100, 5000));
+                          setLogTail((tail) => Math.min(tail + 100, 5000));
                           const lines = (await invoke("k8s_pod_logs", {
                             namespace: ns, name: podName, container: null, tail: logTail(),
                           })) as string[];
@@ -3675,7 +3679,7 @@ spec:
                         if (emptyStreak >= EMPTY_STREAK_LIMIT) {
                           if (logFollowInterval) { clearInterval(logFollowInterval); logFollowInterval = null; }
                           setLogFollow(false);
-                          showToast("Pod no longer available — stopped following logs", "info");
+                          showToast(t("Pod no longer available — stopped following logs"), "info");
                         }
                       };
                       logFollowInterval = setInterval(() => { if (appVisible()) void poll(); }, 2000);
@@ -3685,13 +3689,13 @@ spec:
                   }}
                   style={{ "font-size": "11px" }}
                 >
-                  {logFollow() ? "Following..." : "Follow"}
+                  {logFollow() ? t("Following...") : t("Follow")}
                 </button>
                 <button class="btn btn-sm" onClick={() => {
                   setLogPod(null);
                   setLogFollow(false);
                   if (logFollowInterval) { clearInterval(logFollowInterval); logFollowInterval = null; }
-                }}>Close</button>
+                }}>{t("Close")}</button>
               </div>
             </div>
             {/* Virtualized: a following tail grows to 5,000 lines. Rows are
@@ -3710,7 +3714,7 @@ spec:
               fontSize={12}
               lineHeight={1.6}
               follow={logFollow()}
-              empty={<span style={{ color: "#8b949e" }}>No log output</span>}
+              empty={<span style={{ color: "#8b949e" }}>{t("No log output")}</span>}
               renderRow={(i) => <div class="log-line">{logLines()[i]}</div>}
             />
           </div>
@@ -3724,12 +3728,12 @@ spec:
           onClick={(e) => { if ((e.currentTarget as any).__mdTarget === e.target && (e.target as HTMLElement).classList.contains("modal-overlay")) setScaleTarget(null); }}>
           <div class="modal-dialog" style={{ "max-width": "340px" }}>
             <div class="modal-header">
-              <span class="modal-title">Scale: {scaleTarget()!.name}</span>
+              <span class="modal-title">{t("Scale: {name}", { name: scaleTarget()!.name })}</span>
               <button class="modal-close" onClick={() => setScaleTarget(null)}>{"\u00d7"}</button>
             </div>
             <div style={{ padding: "24px", "text-align": "center" }}>
               <div style={{ "font-size": "12px", color: "#8b949e", "margin-bottom": "16px" }}>
-                Current: {scaleTarget()!.current} replica{scaleTarget()!.current !== 1 ? "s" : ""}
+                {tn(scaleTarget()!.current, "Current: {count} replica", "Current: {count} replicas")}
               </div>
               <div style={{ display: "flex", "align-items": "center", "justify-content": "center", gap: "12px" }}>
                 <button
@@ -3765,17 +3769,17 @@ spec:
                 </button>
               </div>
               <div style={{ "font-size": "11px", color: "#6e7681", "margin-top": "12px" }}>
-                {scaleValue() === 0 ? "This will stop all pods" : `${scaleValue()} replica${scaleValue() !== 1 ? "s" : ""} will be running`}
+                {scaleValue() === 0 ? t("This will stop all pods") : tn(scaleValue(), "{count} replica will be running", "{count} replicas will be running")}
               </div>
             </div>
             <div class="modal-footer">
-              <button class="btn" onClick={() => setScaleTarget(null)}>Cancel</button>
+              <button class="btn" onClick={() => setScaleTarget(null)}>{t("Cancel")}</button>
               <button
                 class="btn btn-primary"
                 onClick={doScale}
                 disabled={scaleValue() === scaleTarget()!.current}
               >
-                Scale to {scaleValue()}
+                {t("Scale to {count}", { count: scaleValue() })}
               </button>
             </div>
           </div>
@@ -3809,12 +3813,12 @@ spec:
               <span class="modal-title">
                 <Show when={setupRunning()} fallback={
                   setupSuccess() === true
-                    ? <span style={{ color: "#3fb950" }}>{"\u2713"} Kubernetes cluster ready</span>
+                    ? <span style={{ color: "#3fb950" }}>{"\u2713"} {t("Kubernetes cluster ready")}</span>
                     : setupSuccess() === false
-                    ? <span style={{ color: "#f85149" }}>{"\u2717"} Kubernetes setup failed</span>
-                    : <span>Kubernetes setup</span>
+                    ? <span style={{ color: "#f85149" }}>{"\u2717"} {t("Kubernetes setup failed")}</span>
+                    : <span>{t("Kubernetes setup")}</span>
                 }>
-                  <span>Setting up Kubernetes...</span>
+                  <span>{t("Setting up Kubernetes...")}</span>
                 </Show>
               </span>
               <Show when={!setupRunning()}>
@@ -3839,11 +3843,11 @@ spec:
             </div>
             <div class="modal-footer">
               <Show when={!setupRunning()}>
-                <button class="btn btn-primary" onClick={closeSetupDialog}>Close</button>
+                <button class="btn btn-primary" onClick={closeSetupDialog}>{t("Close")}</button>
               </Show>
               <Show when={setupRunning()}>
                 <span style={{ "font-size": "12px", color: "var(--text-muted)" }}>
-                  This may take several minutes — downloading k3s and waiting for the cluster...
+                  {t("This may take several minutes — downloading k3s and waiting for the cluster...")}
                 </span>
               </Show>
             </div>
@@ -3859,7 +3863,7 @@ spec:
           <div class="modal-dialog" style={{ width: "1000px", "max-width": "92vw", height: "85vh", display: "flex", "flex-direction": "column", background: "#1a1b26" }}>
             <YamlEditor
               value={"# Enter your Kubernetes YAML here\n# Example:\n# apiVersion: v1\n# kind: Pod\n# metadata:\n#   name: my-pod\n# spec:\n#   containers:\n#   - name: my-container\n#     image: nginx\n"}
-              title="Deploy from YAML"
+              title={t("Deploy from YAML")}
               onSave={handleDeployYaml}
               onClose={() => setDeployYamlOpen(false)}
             />
@@ -3874,11 +3878,11 @@ spec:
           onClick={(e) => { if ((e.currentTarget as any).__mdTarget === e.target && (e.target as HTMLElement).classList.contains("modal-overlay")) setCreateNsOpen(false); }}>
           <div class="modal-dialog" style={{ "max-width": "400px" }}>
             <div class="modal-header">
-              <span class="modal-title">Create namespace</span>
+              <span class="modal-title">{t("Create namespace")}</span>
               <button class="modal-close" onClick={() => setCreateNsOpen(false)}>{"\u00d7"}</button>
             </div>
             <div style={{ padding: "16px" }}>
-              <label style={{ "font-size": "12px", color: "#8b949e", display: "block", "margin-bottom": "6px" }}>Namespace name</label>
+              <label style={{ "font-size": "12px", color: "#8b949e", display: "block", "margin-bottom": "6px" }}>{t("Namespace name")}</label>
               <input
                 type="text"
                 class="form-input"
@@ -3891,13 +3895,13 @@ spec:
               />
             </div>
             <div class="modal-footer">
-              <button class="btn" onClick={() => setCreateNsOpen(false)}>Cancel</button>
+              <button class="btn" onClick={() => setCreateNsOpen(false)}>{t("Cancel")}</button>
               <button
                 class="btn btn-primary"
                 onClick={handleCreateNamespace}
                 disabled={!newNsName().trim()}
               >
-                Create
+                {t("Create")}
               </button>
             </div>
           </div>
@@ -3911,7 +3915,7 @@ spec:
           onClick={(e) => { if ((e.currentTarget as any).__mdTarget === e.target && (e.target as HTMLElement).classList.contains("modal-overlay")) setShellPod(null); }}>
           <div class="modal-dialog" style={{ width: "800px", height: "600px", "max-width": "90vw", "max-height": "85vh", display: "flex", "flex-direction": "column" }}>
             <div class="modal-header">
-              <span class="modal-title">Terminal: {shellPod()!.name}</span>
+              <span class="modal-title">{t("Terminal: {name}", { name: shellPod()!.name })}</span>
               <button class="modal-close" onClick={() => setShellPod(null)}>{"\u00d7"}</button>
             </div>
             <div style={{ flex: "1", "min-height": "0" }}>
@@ -3928,7 +3932,7 @@ spec:
           onClick={(e) => { if ((e.currentTarget as any).__mdTarget === e.target && (e.target as HTMLElement).classList.contains("modal-overlay")) setViewConfigMap(null); }}>
           <div class="modal-dialog" style={{ width: "700px", "max-width": "90vw", "max-height": "80vh", display: "flex", "flex-direction": "column" }}>
             <div class="modal-header">
-              <span class="modal-title">ConfigMap: {viewConfigMap()!.name}</span>
+              <span class="modal-title">{t("ConfigMap: {name}", { name: viewConfigMap()!.name })}</span>
               <button class="modal-close" onClick={() => setViewConfigMap(null)}>{"\u00d7"}</button>
             </div>
             <div style={{ padding: "16px", overflow: "auto", flex: "1" }}>
@@ -3940,7 +3944,7 @@ spec:
                       "margin-bottom": "4px", display: "flex", "align-items": "center", gap: "8px",
                     }}>
                       {key}
-                      <CopyButton text={value} label="Copy value" />
+                      <CopyButton text={value} label={t("Copy value")} />
                     </div>
                     <pre style={{
                       background: "#0d1117", border: "1px solid #21262d",
@@ -3954,11 +3958,11 @@ spec:
                 )}
               </For>
               <Show when={Object.keys(viewConfigMap()!.data).length === 0}>
-                <div style={{ color: "#8b949e", "font-size": "13px" }}>No data in this ConfigMap</div>
+                <div style={{ color: "#8b949e", "font-size": "13px" }}>{t("No data in this ConfigMap")}</div>
               </Show>
             </div>
             <div class="modal-footer">
-              <button class="btn" onClick={() => setViewConfigMap(null)}>Close</button>
+              <button class="btn" onClick={() => setViewConfigMap(null)}>{t("Close")}</button>
             </div>
           </div>
         </div>
@@ -3971,12 +3975,12 @@ spec:
           onClick={(e) => { if ((e.currentTarget as any).__mdTarget === e.target && (e.target as HTMLElement).classList.contains("modal-overlay")) setViewSecret(null); }}>
           <div class="modal-dialog" style={{ width: "700px", "max-width": "90vw", "max-height": "80vh", display: "flex", "flex-direction": "column" }}>
             <div class="modal-header">
-              <span class="modal-title">Secret: {viewSecret()!.name}</span>
+              <span class="modal-title">{t("Secret: {name}", { name: viewSecret()!.name })}</span>
               <button class="modal-close" onClick={() => setViewSecret(null)}>{"\u00d7"}</button>
             </div>
             <div style={{ padding: "16px", overflow: "auto", flex: "1" }}>
               <div style={{ "font-size": "11px", color: "#d29922", "margin-bottom": "12px" }}>
-                Type: {viewSecret()!.secret_type}
+                {t("Type: {type}", { type: viewSecret()!.secret_type })}
               </div>
               <For each={Object.entries(viewSecret()!.data)}>
                 {([key, value]) => {
@@ -4000,10 +4004,10 @@ spec:
                             setRevealedKeys(next);
                           }}
                         >
-                          {isRevealed() ? "Hide" : "Reveal"}
+                          {isRevealed() ? t("Hide") : t("Reveal")}
                         </button>
                         <Show when={isRevealed()}>
-                          <CopyButton text={decoded()} label="Copy decoded value" />
+                          <CopyButton text={decoded()} label={t("Copy decoded value")} />
                         </Show>
                       </div>
                       <pre style={{
@@ -4019,11 +4023,11 @@ spec:
                 }}
               </For>
               <Show when={Object.keys(viewSecret()!.data).length === 0}>
-                <div style={{ color: "#8b949e", "font-size": "13px" }}>No data in this Secret</div>
+                <div style={{ color: "#8b949e", "font-size": "13px" }}>{t("No data in this Secret")}</div>
               </Show>
             </div>
             <div class="modal-footer">
-              <button class="btn" onClick={() => setViewSecret(null)}>Close</button>
+              <button class="btn" onClick={() => setViewSecret(null)}>{t("Close")}</button>
             </div>
           </div>
         </div>
@@ -4036,12 +4040,12 @@ spec:
           onClick={(e) => { if ((e.currentTarget as any).__mdTarget === e.target && (e.target as HTMLElement).classList.contains("modal-overlay")) setCreateIngressOpen(false); }}>
           <div class="modal-dialog" style={{ "max-width": "520px" }}>
             <div class="modal-header">
-              <span class="modal-title">Create ingress</span>
+              <span class="modal-title">{t("Create ingress")}</span>
               <button class="modal-close" onClick={() => setCreateIngressOpen(false)}>{"\u00d7"}</button>
             </div>
             <div style={{ padding: "16px", display: "flex", "flex-direction": "column", gap: "14px" }}>
               <div>
-                <label style={{ "font-size": "12px", color: "#8b949e", display: "block", "margin-bottom": "4px" }}>Ingress name</label>
+                <label style={{ "font-size": "12px", color: "#8b949e", display: "block", "margin-bottom": "4px" }}>{t("Ingress name")}</label>
                 <input
                   type="text"
                   class="form-input"
@@ -4053,7 +4057,7 @@ spec:
                 />
               </div>
               <div>
-                <label style={{ "font-size": "12px", color: "#8b949e", display: "block", "margin-bottom": "4px" }}>Hostname</label>
+                <label style={{ "font-size": "12px", color: "#8b949e", display: "block", "margin-bottom": "4px" }}>{t("Hostname")}</label>
                 <input
                   type="text"
                   class="form-input"
@@ -4065,7 +4069,7 @@ spec:
               </div>
               <div style={{ display: "flex", gap: "12px" }}>
                 <div style={{ flex: "1" }}>
-                  <label style={{ "font-size": "12px", color: "#8b949e", display: "block", "margin-bottom": "4px" }}>Service</label>
+                  <label style={{ "font-size": "12px", color: "#8b949e", display: "block", "margin-bottom": "4px" }}>{t("Service")}</label>
                   <Dropdown
                     value={ingressServiceName()}
                     options={ingressServices().map((s) => ({ value: s.name, label: s.name }))}
@@ -4079,12 +4083,12 @@ spec:
                         setIngressServicePort("");
                       }
                     }}
-                    placeholder="Select service..."
+                    placeholder={t("Select service...")}
                     style={{ width: "100%" }}
                   />
                 </div>
                 <div style={{ "min-width": "120px" }}>
-                  <label style={{ "font-size": "12px", color: "#8b949e", display: "block", "margin-bottom": "4px" }}>Port</label>
+                  <label style={{ "font-size": "12px", color: "#8b949e", display: "block", "margin-bottom": "4px" }}>{t("Port")}</label>
                   <Dropdown
                     value={ingressServicePort()}
                     options={(() => {
@@ -4096,14 +4100,14 @@ spec:
                       }));
                     })()}
                     onChange={(v) => setIngressServicePort(v)}
-                    placeholder="Port"
+                    placeholder={t("Port")}
                     style={{ width: "100%" }}
                   />
                 </div>
               </div>
               <div style={{ display: "flex", gap: "12px" }}>
                 <div style={{ flex: "1" }}>
-                  <label style={{ "font-size": "12px", color: "#8b949e", display: "block", "margin-bottom": "4px" }}>Path</label>
+                  <label style={{ "font-size": "12px", color: "#8b949e", display: "block", "margin-bottom": "4px" }}>{t("Path")}</label>
                   <input
                     type="text"
                     class="form-input"
@@ -4114,7 +4118,7 @@ spec:
                   />
                 </div>
                 <div style={{ "min-width": "180px" }}>
-                  <label style={{ "font-size": "12px", color: "#8b949e", display: "block", "margin-bottom": "4px" }}>Path type</label>
+                  <label style={{ "font-size": "12px", color: "#8b949e", display: "block", "margin-bottom": "4px" }}>{t("Path type")}</label>
                   <Dropdown
                     value={ingressPathType()}
                     options={[
@@ -4135,23 +4139,23 @@ spec:
                   onChange={(e) => setIngressTls(e.currentTarget.checked)}
                 />
                 <label for="ingress-tls" style={{ "font-size": "12px", color: "#c9d1d9", cursor: "pointer" }}>
-                  Enable TLS
+                  {t("Enable TLS")}
                 </label>
                 <Show when={ingressTls() && ingressHostname().trim()}>
                   <span style={{ "font-size": "11px", color: "#8b949e" }}>
-                    (secret: {ingressHostname().trim()}-tls)
+                    {t("(secret: {name})", { name: `${ingressHostname().trim()}-tls` })}
                   </span>
                 </Show>
               </div>
             </div>
             <div class="modal-footer">
-              <button class="btn" onClick={() => setCreateIngressOpen(false)}>Cancel</button>
+              <button class="btn" onClick={() => setCreateIngressOpen(false)}>{t("Cancel")}</button>
               <button
                 class="btn btn-primary"
                 onClick={handleCreateIngress}
                 disabled={ingressCreating() || !ingressName().trim() || !ingressHostname().trim() || !ingressServiceName() || !ingressServicePort()}
               >
-                {ingressCreating() ? "Creating..." : "Create"}
+                {ingressCreating() ? t("Creating...") : t("Create")}
               </button>
             </div>
           </div>
@@ -4171,7 +4175,7 @@ spec:
             <div style={{ padding: "16px", display: "flex", "flex-direction": "column", gap: "14px", "max-height": "60vh", overflow: "auto" }}>
               <Show when={secretDialogMode() === "create"}>
                 <div>
-                  <label style={{ "font-size": "12px", color: "#8b949e", display: "block", "margin-bottom": "4px" }}>Name</label>
+                  <label style={{ "font-size": "12px", color: "#8b949e", display: "block", "margin-bottom": "4px" }}>{t("Name")}</label>
                   <input
                     type="text"
                     class="form-input"
@@ -4183,7 +4187,7 @@ spec:
                   />
                 </div>
                 <div>
-                  <label style={{ "font-size": "12px", color: "#8b949e", display: "block", "margin-bottom": "4px" }}>Type</label>
+                  <label style={{ "font-size": "12px", color: "#8b949e", display: "block", "margin-bottom": "4px" }}>{t("Type")}</label>
                   <Dropdown
                     value={secretDialogType()}
                     onChange={(v) => {
@@ -4205,7 +4209,7 @@ spec:
               </Show>
 
               <div>
-                <label style={{ "font-size": "12px", color: "#8b949e", display: "block", "margin-bottom": "8px" }}>Data entries</label>
+                <label style={{ "font-size": "12px", color: "#8b949e", display: "block", "margin-bottom": "8px" }}>{t("Data entries")}</label>
                 <Index each={secretDialogEntries()}>
                   {(entry, i) => {
                     const isTls = () => secretDialogType() === "kubernetes.io/tls" && (entry().key === "tls.crt" || entry().key === "tls.key");
@@ -4215,7 +4219,7 @@ spec:
                         <input
                           type="text"
                           class="form-input"
-                          placeholder="Key"
+                          placeholder={t("Key")}
                           value={entry().key}
                           onInput={(e) => {
                             const entries = [...secretDialogEntries()];
@@ -4230,7 +4234,7 @@ spec:
                             <input
                               type={isRevealed() ? "text" : "password"}
                               class="form-input"
-                              placeholder="Value"
+                              placeholder={t("Value")}
                               value={entry().value}
                               onInput={(e) => {
                                 const entries = [...secretDialogEntries()];
@@ -4248,13 +4252,13 @@ spec:
                                 setSecretDialogRevealed(next);
                               }}
                             >
-                              {isRevealed() ? "Hide" : "Show"}
+                              {isRevealed() ? t("Hide") : t("Show")}
                             </button>
                           </div>
                         }>
                           <textarea
                             class="form-input"
-                            placeholder={entry().key === "tls.crt" ? "Paste certificate PEM..." : "Paste private key PEM..."}
+                            placeholder={entry().key === "tls.crt" ? t("Paste certificate PEM...") : t("Paste private key PEM...")}
                             value={entry().value}
                             onInput={(e) => {
                               const entries = [...secretDialogEntries()];
@@ -4266,7 +4270,7 @@ spec:
                         </Show>
                         <button
                           class="action-icon action-icon-delete"
-                          title="Remove entry"
+                          title={t("Remove entry")}
                           disabled={isTls()}
                           onClick={() => {
                             const entries = secretDialogEntries().filter((_, idx) => idx !== i);
@@ -4285,18 +4289,18 @@ spec:
                   style={{ "font-size": "12px" }}
                   onClick={() => setSecretDialogEntries([...secretDialogEntries(), { key: "", value: "" }])}
                 >
-                  + Add Entry
+                  + {t("Add Entry")}
                 </button>
               </div>
             </div>
             <div class="modal-footer">
-              <button class="btn" onClick={() => setSecretDialogOpen(false)}>Cancel</button>
+              <button class="btn" onClick={() => setSecretDialogOpen(false)}>{t("Cancel")}</button>
               <button
                 class="btn btn-primary"
                 onClick={handleSaveSecret}
                 disabled={secretDialogSaving() || !secretDialogName().trim()}
               >
-                {secretDialogSaving() ? "Saving..." : secretDialogMode() === "create" ? "Create" : "Save"}
+                {secretDialogSaving() ? t("Saving...") : secretDialogMode() === "create" ? t("Create") : t("Save")}
               </button>
             </div>
           </div>
@@ -4310,12 +4314,12 @@ spec:
           onClick={(e) => { if ((e.currentTarget as any).__mdTarget === e.target && (e.target as HTMLElement).classList.contains("modal-overlay")) setPvcDialogOpen(false); }}>
           <div class="modal-dialog" style={{ "max-width": "480px" }}>
             <div class="modal-header">
-              <span class="modal-title">Create persistent volume claim</span>
+              <span class="modal-title">{t("Create persistent volume claim")}</span>
               <button class="modal-close" onClick={() => setPvcDialogOpen(false)}>{"\u00d7"}</button>
             </div>
             <div style={{ padding: "16px", display: "flex", "flex-direction": "column", gap: "14px" }}>
               <div>
-                <label style={{ "font-size": "12px", color: "#8b949e", display: "block", "margin-bottom": "4px" }}>Name</label>
+                <label style={{ "font-size": "12px", color: "#8b949e", display: "block", "margin-bottom": "4px" }}>{t("Name")}</label>
                 <input
                   type="text"
                   class="form-input"
@@ -4327,21 +4331,21 @@ spec:
                 />
               </div>
               <div>
-                <label style={{ "font-size": "12px", color: "#8b949e", display: "block", "margin-bottom": "4px" }}>Storage class</label>
+                <label style={{ "font-size": "12px", color: "#8b949e", display: "block", "margin-bottom": "4px" }}>{t("Storage class")}</label>
                 <input
                   type="text"
                   class="form-input"
-                  placeholder="e.g. local-path (k3s default)"
+                  placeholder={t("e.g. local-path (k3s default)")}
                   value={pvcStorageClass()}
                   onInput={(e) => setPvcStorageClass(e.currentTarget.value)}
                   style={{ width: "100%" }}
                 />
                 <div style={{ "font-size": "11px", color: "#6e7681", "margin-top": "4px" }}>
-                  Common: local-path (k3s), standard (minikube), gp2/gp3 (AWS)
+                  {t("Common: {classes}", { classes: "local-path (k3s), standard (minikube), gp2/gp3 (AWS)" })}
                 </div>
               </div>
               <div>
-                <label style={{ "font-size": "12px", color: "#8b949e", display: "block", "margin-bottom": "4px" }}>Size</label>
+                <label style={{ "font-size": "12px", color: "#8b949e", display: "block", "margin-bottom": "4px" }}>{t("Size")}</label>
                 <div style={{ display: "flex", gap: "8px" }}>
                   <input
                     type="number"
@@ -4364,7 +4368,7 @@ spec:
                 </div>
               </div>
               <div>
-                <label style={{ "font-size": "12px", color: "#8b949e", display: "block", "margin-bottom": "8px" }}>Access modes</label>
+                <label style={{ "font-size": "12px", color: "#8b949e", display: "block", "margin-bottom": "8px" }}>{t("Access modes")}</label>
                 <For each={["ReadWriteOnce", "ReadOnlyMany", "ReadWriteMany"] as const}>{(mode) => (
                   <label style={{ display: "flex", "align-items": "center", gap: "8px", "margin-bottom": "6px", "font-size": "13px", color: "#c9d1d9", cursor: "pointer" }}>
                     <input
@@ -4382,13 +4386,13 @@ spec:
               </div>
             </div>
             <div class="modal-footer">
-              <button class="btn" onClick={() => setPvcDialogOpen(false)}>Cancel</button>
+              <button class="btn" onClick={() => setPvcDialogOpen(false)}>{t("Cancel")}</button>
               <button
                 class="btn btn-primary"
                 onClick={handleCreatePvc}
                 disabled={pvcCreating() || !pvcName().trim() || !pvcStorageClass().trim()}
               >
-                {pvcCreating() ? "Creating..." : "Create"}
+                {pvcCreating() ? t("Creating...") : t("Create")}
               </button>
             </div>
           </div>
@@ -4402,22 +4406,22 @@ spec:
           onClick={(e) => { if ((e.currentTarget as any).__mdTarget === e.target && (e.target as HTMLElement).classList.contains("modal-overlay")) setHpaDialogOpen(false); }}>
           <div class="modal-dialog" style={{ "max-width": "480px" }}>
             <div class="modal-header">
-              <span class="modal-title">Create horizontal pod autoscaler</span>
+              <span class="modal-title">{t("Create horizontal pod autoscaler")}</span>
               <button class="modal-close" onClick={() => setHpaDialogOpen(false)}>{"\u00d7"}</button>
             </div>
             <div style={{ padding: "16px", display: "flex", "flex-direction": "column", gap: "14px" }}>
               <div>
-                <label style={{ "font-size": "12px", color: "#8b949e", display: "block", "margin-bottom": "4px" }}>Deployment</label>
+                <label style={{ "font-size": "12px", color: "#8b949e", display: "block", "margin-bottom": "4px" }}>{t("Deployment")}</label>
                 <Dropdown
                   value={hpaDeployment()}
                   onChange={setHpaDeployment}
                   options={deployments().map((d) => ({ value: d.name, label: d.name }))}
-                  placeholder="Select deployment..."
+                  placeholder={t("Select deployment...")}
                   style={{ width: "100%" }}
                 />
               </div>
               <div>
-                <label style={{ "font-size": "12px", color: "#8b949e", display: "block", "margin-bottom": "4px" }}>HPA name</label>
+                <label style={{ "font-size": "12px", color: "#8b949e", display: "block", "margin-bottom": "4px" }}>{t("HPA name")}</label>
                 <input
                   type="text"
                   class="form-input"
@@ -4429,7 +4433,7 @@ spec:
               </div>
               <div style={{ display: "flex", gap: "12px" }}>
                 <div style={{ flex: 1 }}>
-                  <label style={{ "font-size": "12px", color: "#8b949e", display: "block", "margin-bottom": "4px" }}>Min replicas</label>
+                  <label style={{ "font-size": "12px", color: "#8b949e", display: "block", "margin-bottom": "4px" }}>{t("Min replicas")}</label>
                   <input
                     type="number"
                     class="form-input"
@@ -4440,7 +4444,7 @@ spec:
                   />
                 </div>
                 <div style={{ flex: 1 }}>
-                  <label style={{ "font-size": "12px", color: "#8b949e", display: "block", "margin-bottom": "4px" }}>Max replicas</label>
+                  <label style={{ "font-size": "12px", color: "#8b949e", display: "block", "margin-bottom": "4px" }}>{t("Max replicas")}</label>
                   <input
                     type="number"
                     class="form-input"
@@ -4452,7 +4456,7 @@ spec:
                 </div>
               </div>
               <div>
-                <label style={{ "font-size": "12px", color: "#8b949e", display: "block", "margin-bottom": "4px" }}>CPU Target %</label>
+                <label style={{ "font-size": "12px", color: "#8b949e", display: "block", "margin-bottom": "4px" }}>{t("CPU Target %")}</label>
                 <input
                   type="number"
                   class="form-input"
@@ -4463,12 +4467,12 @@ spec:
                   style={{ width: "120px" }}
                 />
                 <div style={{ "font-size": "11px", color: "#6e7681", "margin-top": "4px" }}>
-                  Average CPU utilization target across all pods (requires metrics-server)
+                  {t("Average CPU utilization target across all pods (requires metrics-server)")}
                 </div>
               </div>
             </div>
             <div class="modal-footer">
-              <button class="btn" onClick={() => setHpaDialogOpen(false)}>Cancel</button>
+              <button class="btn" onClick={() => setHpaDialogOpen(false)}>{t("Cancel")}</button>
               <button
                 class="btn btn-primary"
                 onClick={async () => {
@@ -4483,18 +4487,18 @@ spec:
                       max: parseInt(hpaMax()) || 5,
                       cpuTarget: parseInt(hpaCpuTarget()) || 50,
                     });
-                    showToast(`Created HPA ${hpaName()}`, "success");
+                    showToast(t("Created HPA {name}", { name: hpaName() }), "success");
                     setHpaDialogOpen(false);
                     refreshWorkloads();
                   } catch (e) {
-                    showToast(`Failed to create HPA: ${e}`, "error");
+                    showToast(t("Failed to create HPA: {error}", { error: String(e) }), "error");
                   } finally {
                     setHpaCreating(false);
                   }
                 }}
                 disabled={hpaCreating() || !hpaName().trim() || !hpaDeployment().trim()}
               >
-                {hpaCreating() ? "Creating..." : "Create"}
+                {hpaCreating() ? t("Creating...") : t("Create")}
               </button>
             </div>
           </div>
@@ -4508,18 +4512,18 @@ spec:
           onClick={(e) => { if ((e.currentTarget as any).__mdTarget === e.target && (e.target as HTMLElement).classList.contains("modal-overlay")) setTraefikInfoOpen(false); }}>
           <div class="modal-dialog" style={{ "max-width": "480px" }}>
             <div class="modal-header">
-              <span class="modal-title">Traefik ingress controller</span>
+              <span class="modal-title">{t("Traefik ingress controller")}</span>
               <button class="modal-close" onClick={() => setTraefikInfoOpen(false)}>{"\u00d7"}</button>
             </div>
             <div style={{ padding: "16px" }}>
               <div style={{ "margin-bottom": "16px" }}>
-                <div style={{ "font-size": "12px", color: "#8b949e", "margin-bottom": "8px" }}>Entrypoints</div>
+                <div style={{ "font-size": "12px", color: "#8b949e", "margin-bottom": "8px" }}>{t("Entrypoints")}</div>
                 <table class="table" style={{ "margin-bottom": "0" }}>
                   <thead>
                     <tr>
-                      <th>Name</th>
-                      <th>Port</th>
-                      <th>Protocol</th>
+                      <th>{t("Name")}</th>
+                      <th>{t("Port")}</th>
+                      <th>{t("Protocol")}</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -4546,26 +4550,26 @@ spec:
                 color: "#8b949e",
                 "line-height": "1.5",
               }}>
-                Traefik serves Ingress rules on the entrypoints above. To add entrypoints, edit the Traefik
-                HelmChartConfig in the kube-system namespace.{" "}
+                {t("Traefik serves Ingress rules on the entrypoints above. To add entrypoints, edit the Traefik HelmChartConfig in the kube-system namespace.")}{" "}
                 <HelpLink path="/docs/kubernetes/#ingress-and-traefik" />
               </div>
             </div>
             <div class="modal-footer">
-              <button class="btn" onClick={() => setTraefikInfoOpen(false)}>Close</button>
+              <button class="btn" onClick={() => setTraefikInfoOpen(false)}>{t("Close")}</button>
               <button
                 class="btn btn-primary"
                 style={{ "font-size": "12px" }}
                 onClick={openTraefikDashboard}
                 disabled={traefikForwarding()}
               >
-                {traefikForwarding() ? "Connecting..." : "Open dashboard"}
+                {traefikForwarding() ? t("Connecting...") : t("Open dashboard")}
               </button>
             </div>
           </div>
         </div>
       </Show>
 
+      {/* eslint-disable-next-line orca/no-untranslated-text */}
       <style>{`
         @keyframes progress-slide {
           0% { transform: translateX(-100%); }
