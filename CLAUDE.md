@@ -131,7 +131,8 @@ key, and a language is one file, `gui/src/lib/locales/<code>.json`.
   `t("Stack {name} removed", { name })`, never `` t(`Stack ${name} removed`) ``.
 - Whole sentences, never pieces glued around markup or variables: other
   languages put the words in another order. A link or `<code>` inside a
-  sentence: split the sentence at a clause boundary, or put the markup at the end.
+  sentence: `<T text="Run {command} to install it." command={<code>…</code>} />`
+  (`gui/src/components/T.tsx`).
 - Placeholders are named for what they hold, `{name}`, `{count}`, `{path}`, not `{0}`.
 - Anything that depends on a number uses `tn(count, "{count} container", "{count} containers")`,
   never `count === 1 ? … : …` or a trailing `s`.
@@ -141,6 +142,8 @@ key, and a language is one file, `gui/src/lib/locales/<code>.json`.
 - Don't translate what must stay as is: commands, paths, YAML keys, image names,
   container and product names (Orca, Docker, Kubernetes).
 - Numbers and dates: `toLocaleString(intlLocale())`.
+- Messages for the Activity log (`logError`, `logActivity`) stay English: they're
+  stored, and copied into bug reports.
 - The tray menu's text is sent from the GUI (`gui/src/lib/trayLabels.ts`); new
   tray text is added there with `msg()`.
 - `npm run i18n:check` (in CI) fails on built strings, params that don't match
