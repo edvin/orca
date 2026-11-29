@@ -1,6 +1,11 @@
 import tseslint from "@typescript-eslint/eslint-plugin";
 import tsparser from "@typescript-eslint/parser";
 import solid from "eslint-plugin-solid/configs/typescript";
+import noUntranslatedText from "./eslint-rules/no-untranslated-text.js";
+
+// Files whose visible text has been put through t(). Here the lint rule is an
+// error, so new English can't creep back in. Add a file once it's translated.
+const TRANSLATED = [];
 
 export default [
   {
@@ -29,5 +34,10 @@ export default [
   {
     files: ["src/**/*.tsx"],
     ...solid,
+  },
+  {
+    files: TRANSLATED.length ? TRANSLATED : ["__none__"],
+    plugins: { orca: { rules: { "no-untranslated-text": noUntranslatedText } } },
+    rules: { "orca/no-untranslated-text": "error" },
   },
 ];

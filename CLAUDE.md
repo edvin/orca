@@ -121,6 +121,39 @@ kubectl config set-context orca --cluster=orca --user=orca
 # + certificate data from /etc/rancher/k3s/k3s.yaml
 ```
 
+## Translations
+
+The GUI is translated through `gui/src/lib/i18n.ts`; the English text is the
+key, and a language is one file, `gui/src/lib/locales/<code>.json`.
+
+- All visible text goes through `t()`: JSX text, `title`, `placeholder`,
+  `aria-label`, toasts, confirm dialogs, errors shown to the user.
+  `t("Stack {name} removed", { name })`, never `` t(`Stack ${name} removed`) ``.
+- Whole sentences, never pieces glued around markup or variables: other
+  languages put the words in another order. A link or `<code>` inside a
+  sentence: split the sentence at a clause boundary, or put the markup at the end.
+- Placeholders are named for what they hold, `{name}`, `{count}`, `{path}`, not `{0}`.
+- Anything that depends on a number uses `tn(count, "{count} container", "{count} containers")`,
+  never `count === 1 ? … : …` or a trailing `s`.
+- Text kept in data (sidebar entries, column titles, options) is wrapped in
+  `msg("…")` where it's written and `t(item.label)` where it's shown; compare
+  and store the English, never the translation.
+- Don't translate what must stay as is: commands, paths, YAML keys, image names,
+  container and product names (Orca, Docker, Kubernetes).
+- Numbers and dates: `toLocaleString(intlLocale())`.
+- The tray menu's text is sent from the GUI (`gui/src/lib/trayLabels.ts`); new
+  tray text is added there with `msg()`.
+- `npm run i18n:check` (in CI) fails on built strings, params that don't match
+  the text's placeholders, translations whose placeholders differ, and keys no
+  code uses (`-- --prune` removes them). Rewording English text leaves its
+  translations behind as unused keys: prune them, the check reports the new
+  text as untranslated.
+- A file listed in `TRANSLATED` in `gui/eslint.config.js` fails lint on
+  visible English outside `t()`. Add each file once it's converted.
+- A contributed translation touches `gui/src/lib/locales/` only. Machine
+  translations ship with `"reviewed": false` in `$meta`: "Automatic" then never
+  picks them; only a speaker's review sets it to `true`.
+
 ## Key files
 
 | Path | Purpose |

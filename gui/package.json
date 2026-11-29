@@ -8,7 +8,8 @@
     "build": "tsc && vite build",
     "lint": "eslint src/",
     "lint:fix": "eslint src/ --fix",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "i18n:check": "node scripts/i18n-check.mjs"
   },
   "dependencies": {
     "@codemirror/autocomplete": "^6.20.1",
