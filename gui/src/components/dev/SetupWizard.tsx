@@ -9,6 +9,8 @@ import { YamlView } from "./DevBits";
 import HelpLink from "../HelpLink";
 import { DataSection, ProfilesSection, ReachSection, SharedSection, TopologyPreview } from "./SetupSections";
 import type { SectionProps } from "./SetupSections";
+import T from "../T";
+import { msg, t } from "../../lib/i18n";
 
 interface Props {
   project: DevProject;
@@ -16,12 +18,15 @@ interface Props {
   onSaved: () => void;
 }
 
+// A command, shown as written.
+const ORCA_UP = "orca up";
+
 const STEPS = [
-  { id: "shared", title: "Shared or per worktree?" },
-  { id: "data", title: "How much data do worktrees share?" },
-  { id: "reach", title: "How do you reach it?" },
-  { id: "profiles", title: "Profiles and setup commands" },
-  { id: "review", title: "Review and save" },
+  { id: "shared", title: msg("Shared or per worktree?") },
+  { id: "data", title: msg("How much data do worktrees share?") },
+  { id: "reach", title: msg("How do you reach it?") },
+  { id: "profiles", title: msg("Profiles and setup commands") },
+  { id: "review", title: msg("Review and save") },
 ] as const;
 
 export default function SetupWizard(props: Props) {
@@ -64,9 +69,12 @@ export default function SetupWizard(props: Props) {
       <div class="modal-dialog dev-wizard" onClick={(e) => e.stopPropagation()}>
         <div class="modal-header">
           <div>
-            <div class="modal-title">Set up {props.project.id} for worktrees</div>
+            <div class="modal-title">{t("Set up {project} for worktrees", { project: props.project.id })}</div>
             <div style={{ "font-size": "12px", color: "#8b949e", "margin-top": "3px" }}>
-              Saved as the <span class="mono">dev:</span> section of orca.yaml, so teammates and every worktree get the same setup.{" "}
+              <T
+                text="Saved as the {section} section of orca.yaml, so teammates and every worktree get the same setup."
+                section={<span class="mono">dev:</span>}
+              />{" "}
               <HelpLink path="/docs/worktrees/#the-setup-wizard" />
             </div>
           </div>
@@ -76,7 +84,7 @@ export default function SetupWizard(props: Props) {
           <div class="dev-error" style={{ margin: "16px" }}>{error()}</div>
         </Show>
         <Show when={!analysis() && !error()}>
-          <div style={{ padding: "40px", color: "#8b949e", "text-align": "center" }}>Reading the compose file…</div>
+          <div style={{ padding: "40px", color: "#8b949e", "text-align": "center" }}>{t("Reading the compose file…")}</div>
         </Show>
         <Show when={analysis()}>
           <div class="dev-wizard-body">
@@ -89,13 +97,13 @@ export default function SetupWizard(props: Props) {
                     onClick={() => go(i())}
                   >
                     <span class="num">{visited().has(i()) && step() !== i() ? "✓" : i() + 1}</span>
-                    {s.title}
+                    {t(s.title)}
                   </button>
                 )}
               </For>
             </div>
             <div class="dev-wizard-main">
-              <h3>{STEPS[step()].title}</h3>
+              <h3>{t(STEPS[step()].title)}</h3>
               <Switch>
                 <Match when={STEPS[step()].id === "shared"}>
                   <SharedSection {...section()} />
@@ -119,12 +127,12 @@ export default function SetupWizard(props: Props) {
             </div>
           </div>
           <div class="modal-footer">
-            <button class="btn" onClick={props.onClose}>Cancel</button>
+            <button class="btn" onClick={props.onClose}>{t("Cancel")}</button>
             <Show when={step() > 0}>
-              <button class="btn" onClick={() => go(step() - 1)}>Back</button>
+              <button class="btn" onClick={() => go(step() - 1)}>{t("Back")}</button>
             </Show>
             <Show when={step() < STEPS.length - 1}>
-              <button class="btn btn-primary" onClick={() => go(step() + 1)}>Next</button>
+              <button class="btn btn-primary" onClick={() => go(step() + 1)}>{t("Next")}</button>
             </Show>
           </div>
         </Show>
@@ -156,7 +164,7 @@ function Review(props: SectionProps & { project: DevProject; onSaved: () => void
       const r = await devApi.writeYaml(props.projectId, { dev: unwrap(props.dev), gitignore_local: gitignore() });
       if (snippet()) await devApi.addAgentsSnippet(props.projectId);
       if (adopt() && props.analysis.adoption) await devApi.adopt(props.projectId, props.analysis.adoption.project);
-      showToast(`Saved ${r.path.split("/").pop()}. Commit it so every worktree and teammate gets this setup.`, "success");
+      showToast(t("Saved {file}. Commit it so every worktree and teammate gets this setup.", { file: r.path.split("/").pop() ?? "" }), "success");
       props.onSaved();
       props.onClose();
     } catch (e) {
@@ -171,16 +179,17 @@ function Review(props: SectionProps & { project: DevProject; onSaved: () => void
   return (
     <div>
       <p class="dev-step-intro">
-        This is what Orca writes to <span class="mono">orca.yaml</span> in the main checkout. Only settings that differ from the
-        defaults are written; other sections of the file are kept.
+        <T
+          text="This is what Orca writes to {file} in the main checkout. Only settings that differ from the defaults are written; other sections of the file are kept."
+          file={<span class="mono">orca.yaml</span>}
+        />
       </p>
       <Show when={error()}>
         <div class="dev-error">{error()}</div>
       </Show>
       <Show when={props.analysis.orca_yaml.has_comments}>
         <div class="dev-warning" style={{ "margin-bottom": "10px" }}>
-          Your orca.yaml has comments, and saving from here rewrites the file without them. To keep them, edit the YAML
-          directly in the orca.yaml editor instead.
+          {t("Your orca.yaml has comments, and saving from here rewrites the file without them. To keep them, edit the YAML directly in the orca.yaml editor instead.")}
         </div>
       </Show>
       <Show when={yaml()}>
@@ -190,16 +199,23 @@ function Review(props: SectionProps & { project: DevProject; onSaved: () => void
         <label class="dev-check">
           <input type="checkbox" checked={gitignore()} onChange={(e) => setGitignore(e.currentTarget.checked)} />
           <span>
-            Add <span class="mono">orca.local.yaml</span> to .gitignore, for personal settings that shouldn't be committed.
+            <T
+              text="Add {file} to .gitignore, for personal settings that shouldn't be committed."
+              file={<span class="mono">orca.local.yaml</span>}
+            />
           </span>
         </label>
         <Show when={!props.analysis.agents_file.has_snippet}>
           <label class="dev-check">
             <input type="checkbox" checked={snippet()} onChange={(e) => setSnippet(e.currentTarget.checked)} />
             <span>
-              Tell coding agents how to run the app: add a short section to <span class="mono">{agentsName()}</span>
-              {props.analysis.agents_file.exists ? "" : " (new file)"} about <span class="mono">orca up</span> and{" "}
-              <span class="mono">.orca/env</span>.
+              <T
+                text="Tell coding agents how to run the app: add a short section to {file}{newFile} about {command} and {env}."
+                file={<span class="mono">{agentsName()}</span>}
+                newFile={props.analysis.agents_file.exists ? "" : t(" (new file)")}
+                command={<span class="mono">{ORCA_UP}</span>}
+                env={<span class="mono">.orca/env</span>}
+              />
             </span>
           </label>
         </Show>
@@ -208,16 +224,19 @@ function Review(props: SectionProps & { project: DevProject; onSaved: () => void
             <label class="dev-check">
               <input type="checkbox" checked={adopt()} onChange={(e) => setAdopt(e.currentTarget.checked)} />
               <span>
-                Keep the data from your existing stack <b>{a().project}</b>: Orca stops its containers
-                {a().running ? " (they're running now)" : ""} and the shared services take over its volumes
-                {a().volumes.length ? ` (${a().volumes.join(", ")})` : ""}. Nothing is deleted.
+                <T
+                  text="Keep the data from your existing stack {stack}: Orca stops its containers{running} and the shared services take over its volumes{volumes}. Nothing is deleted."
+                  stack={<b>{a().project}</b>}
+                  running={a().running ? t(" (they're running now)") : ""}
+                  volumes={a().volumes.length ? ` (${a().volumes.join(", ")})` : ""}
+                />
               </span>
             </label>
           )}
         </Show>
       </div>
       <button class="btn btn-primary btn-lg" disabled={saving() || !yaml()} onClick={save}>
-        Save orca.yaml
+        {t("Save orca.yaml")}
       </button>
     </div>
   );

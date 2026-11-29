@@ -3,6 +3,7 @@
 import { createResource, For, Show } from "solid-js";
 import { invoke } from "@tauri-apps/api/core";
 import { showToast } from "./Toast";
+import { t } from "../lib/i18n";
 
 interface FolderApp {
   id: string;
@@ -56,11 +57,11 @@ export default function FolderActions(props: { path: string; compact?: boolean }
         <For each={[pick("editor"), pick("terminal")].filter((a): a is FolderApp => !!a)}>
           {(a) => (
             <Show when={props.compact} fallback={
-              <button class="btn btn-sm" title={`Open ${props.path} in ${a.label}`} onClick={() => void open(a)}>
-                Open in {a.label}
+              <button class="btn btn-sm" title={t("Open {path} in {app}", { path: props.path, app: a.label })} onClick={() => void open(a)}>
+                {t("Open in {app}", { app: a.label })}
               </button>
             }>
-              <button class="btn btn-sm btn-icon" data-tip={`Open in ${a.label}`} aria-label={`Open in ${a.label}`}
+              <button class="btn btn-sm btn-icon" data-tip={t("Open in {app}", { app: a.label })} aria-label={t("Open in {app}", { app: a.label })}
                 onClick={() => void open(a)}>
                 {ICONS[a.kind]()}
               </button>
@@ -68,9 +69,9 @@ export default function FolderActions(props: { path: string; compact?: boolean }
           )}
         </For>
         <Show when={props.compact} fallback={
-          <button class="btn btn-sm" title={`Show ${props.path} in ${fileManager}`} onClick={reveal}>{fileManager}</button>
+          <button class="btn btn-sm" title={t("Show {path} in {app}", { path: props.path, app: fileManager })} onClick={reveal}>{fileManager}</button>
         }>
-          <button class="btn btn-sm btn-icon" data-tip={`Show in ${fileManager}`} aria-label={`Show in ${fileManager}`}
+          <button class="btn btn-sm btn-icon" data-tip={t("Show in {app}", { app: fileManager })} aria-label={t("Show in {app}", { app: fileManager })}
             onClick={reveal}>
             {ICONS.files()}
           </button>
