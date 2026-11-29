@@ -3,7 +3,7 @@ import { tildePath } from "../lib/paths";
 import { invoke } from "@tauri-apps/api/core";
 import { stacksStore } from "../lib/dockerStore";
 import { useRefresh } from "../lib/useRefresh";
-import { formatPorts } from "../lib/format";
+import { containerStateLabel, formatPorts } from "../lib/format";
 import { showToast } from "../components/Toast";
 import { t, tn, msg } from "../lib/i18n";
 import LogViewer from "../components/LogViewer";
@@ -408,7 +408,7 @@ export default function StackDetailPage(props: StackDetailPageProps) {
                         <span
                           class={`state-badge ${serviceStateClass(svc.state)}`}
                         >
-                          {svc.state}
+                          {containerStateLabel(svc.state)}
                         </span>
                       </td>
                       <td class="mono">{formatPorts(svc.ports)}</td>

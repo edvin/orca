@@ -28,6 +28,7 @@ import {
   type DatabasesOverview,
   type OwnService,
   type Snapshot,
+  serverPhrase,
 } from "../lib/databases";
 
 /** An orca.yaml key, shown as written. */
@@ -188,8 +189,8 @@ export default function DatabasesPage(props: { onNavigate?: (target: string) => 
                             <span>
                               {ENGINE_NAME[r.engine!]}{r.version ? ` ${r.version}` : ""}
                               {" → "}
-                              <Show when={r.source?.kind !== "own"} fallback={<>{r.from} <span class="db-muted">({r.source?.why})</span></>}>
-                                <T text="{database} on {server}" database={<b class="mono">{r.database}</b>} server={r.from} />
+                              <Show when={r.source?.kind !== "own"} fallback={<>{serverPhrase(r)} <span class="db-muted">({r.source?.why})</span></>}>
+                                <T text="{database} on {server}" database={<b class="mono">{r.database}</b>} server={serverPhrase(r)} />
                                 <Show when={r.replaces}>{(svc) => <span class="db-muted">{t(", instead of its own {service}", { service: svc() })}</span>}</Show>
                               </Show>
                             </span>

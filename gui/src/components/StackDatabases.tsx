@@ -4,7 +4,7 @@
 import { createResource, For, Show } from "solid-js";
 import { t } from "../lib/i18n";
 import T from "./T";
-import { databasesApi, ENGINE_NAME, type ProjectNeeds } from "../lib/databases";
+import { databasesApi, ENGINE_NAME, serverPhrase, type ProjectNeeds } from "../lib/databases";
 
 export default function StackDatabases(props: { stackName: string; onNavigate?: (target: string) => void }) {
   const [needs] = createResource(
@@ -30,7 +30,7 @@ export default function StackDatabases(props: { stackName: string; onNavigate?: 
                     <span>
                       <b>{ENGINE_NAME[r.engine!]}</b>{" "}
                       <Show when={r.source?.kind !== "own"} fallback={<span class="db-muted">{r.replaces ? t("its own {service}", { service: r.replaces }) : t("its own database")}</span>}>
-                        <T text="{database} on {server}" database={<span class="mono">{r.database}</span>} server={r.from} />
+                        <T text="{database} on {server}" database={<span class="mono">{r.database}</span>} server={serverPhrase(r)} />
                       </Show>
                     </span>
                   </Show>
