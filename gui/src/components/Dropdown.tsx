@@ -1,5 +1,6 @@
 import { createSignal, For, Show, onMount, onCleanup } from "solid-js";
 import { closeOnEscape } from "../lib/closeOnEscape";
+import { t } from "../lib/i18n";
 
 interface DropdownOption {
   value: string;
@@ -20,7 +21,7 @@ export default function Dropdown(props: DropdownProps) {
   let wrapperRef: HTMLDivElement | undefined;
 
   const selectedLabel = () =>
-    props.options.find((o) => o.value === props.value)?.label || props.value || props.placeholder || "Select...";
+    props.options.find((o) => o.value === props.value)?.label || props.value || props.placeholder || t("Select...");
 
   const handleClickOutside = (e: MouseEvent) => {
     if (open() && wrapperRef && !wrapperRef.contains(e.target as Node)) {

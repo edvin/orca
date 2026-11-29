@@ -2,6 +2,7 @@
 // Orca made, and what each project's orca.yaml requires.
 
 import { invoke } from "@tauri-apps/api/core";
+import { t } from "./i18n";
 
 export type Engine = "mysql" | "percona" | "mariadb" | "postgres";
 
@@ -135,7 +136,7 @@ export const databasesApi = {
 export function shortFrom(r: Requirement): string {
   if (r.error) return r.error;
   const kind = r.source?.kind;
-  return kind === "workspace" ? "shared" : kind === "orca" ? "Orca's server" : `its own ${r.replaces ?? "database"}`;
+  return kind === "workspace" ? t("shared") : kind === "orca" ? t("Orca's server") : r.replaces ? t("its own {service}", { service: r.replaces }) : t("its own database");
 }
 
 export function bytes(n: number | null | undefined): string {

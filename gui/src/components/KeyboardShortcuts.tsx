@@ -1,4 +1,5 @@
 import { For, onMount, onCleanup } from "solid-js";
+import { t, msg } from "../lib/i18n";
 
 interface ShortcutGroup {
   title: string;
@@ -10,24 +11,24 @@ const modKey = isMac ? "\u2318" : "Ctrl";
 
 const shortcutGroups: ShortcutGroup[] = [
   {
-    title: "Navigation",
+    title: msg("Navigation"),
     shortcuts: [
-      { keys: [modKey, "K"], description: "Command palette" },
-      { keys: [modKey, "R"], description: "Refresh current page" },
-      { keys: ["Esc"], description: "Close dialog / Go back" },
+      { keys: [modKey, "K"], description: msg("Command palette") },
+      { keys: [modKey, "R"], description: msg("Refresh current page") },
+      { keys: ["Esc"], description: msg("Close dialog / Go back") },
     ],
   },
   {
-    title: "Logs",
+    title: msg("Logs"),
     shortcuts: [
-      { keys: [modKey, "F"], description: "Filter logs" },
-      { keys: ["+", "-"], description: "Adjust font size" },
+      { keys: [modKey, "F"], description: msg("Filter logs") },
+      { keys: ["+", "-"], description: msg("Adjust font size") },
     ],
   },
   {
-    title: "General",
+    title: msg("General"),
     shortcuts: [
-      { keys: ["?"], description: "Show keyboard shortcuts" },
+      { keys: ["?"], description: msg("Show keyboard shortcuts") },
     ],
   },
 ];
@@ -95,7 +96,7 @@ export default function KeyboardShortcuts(props: KeyboardShortcutsProps) {
           "margin-bottom": "20px",
         }}>
           <h2 style={{ margin: "0", "font-size": "16px", "font-weight": "600", color: "#e6edf3" }}>
-            Keyboard shortcuts
+            {t("Keyboard shortcuts")}
           </h2>
           <button
             onClick={() => props.onClose()}
@@ -124,7 +125,7 @@ export default function KeyboardShortcuts(props: KeyboardShortcutsProps) {
                 "letter-spacing": "0.5px",
                 "margin-bottom": "8px",
               }}>
-                {group.title}
+                {t(group.title)}
               </div>
               <For each={group.shortcuts}>
                 {(shortcut) => (
@@ -135,7 +136,7 @@ export default function KeyboardShortcuts(props: KeyboardShortcutsProps) {
                     padding: "6px 0",
                   }}>
                     <span style={{ "font-size": "13px", color: "#c9d1d9" }}>
-                      {shortcut.description}
+                      {t(shortcut.description)}
                     </span>
                     <div style={{ display: "flex", gap: "4px" }}>
                       <For each={shortcut.keys}>

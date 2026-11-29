@@ -1,6 +1,7 @@
 import { batch, createMemo, createRoot, createSignal, type Accessor, type Setter } from "solid-js";
 import { showToast } from "../components/Toast";
 import { formatBytes } from "./format";
+import { t } from "./i18n";
 
 export interface MetricSnapshot {
   timestamp: number;
@@ -84,7 +85,9 @@ function evaluateAlerts(containerId: string, containerName: string, snapshot: Me
       const key = `${containerId}:memory`;
       if (canAlert(key)) {
         showToast(
-          `Container '${containerName}' is using ${Math.round(memPercent)}% of its memory limit (${formatBytes(snapshot.memory)} / ${formatBytes(snapshot.memoryLimit)})`,
+          t("Container '{name}' is using {percent}% of its memory limit ({used} / {limit})", {
+            name: containerName, percent: Math.round(memPercent), used: formatBytes(snapshot.memory), limit: formatBytes(snapshot.memoryLimit),
+          }),
           "info"
         );
       }
@@ -92,22 +95,22 @@ function evaluateAlerts(containerId: string, containerName: string, snapshot: Me
   }
 
   // CPU alert: above the threshold in every reading for CPU_SUSTAINED_MS, with no gap
-  const t = snapshot.timestamp;
+  const now = snapshot.timestamp;
   const previous = lastReadingAt[containerId];
-  lastReadingAt[containerId] = t;
+  lastReadingAt[containerId] = now;
   if (snapshot.cpu <= CPU_THRESHOLD_PERCENT) {
     delete highCpuSince[containerId];
     return;
   }
-  if (highCpuSince[containerId] === undefined || previous === undefined || t - previous > MAX_READING_GAP_MS) {
-    highCpuSince[containerId] = t;
+  if (highCpuSince[containerId] === undefined || previous === undefined || now - previous > MAX_READING_GAP_MS) {
+    highCpuSince[containerId] = now;
   }
 
-  if (t - highCpuSince[containerId] >= CPU_SUSTAINED_MS) {
+  if (now - highCpuSince[containerId] >= CPU_SUSTAINED_MS) {
     const key = `${containerId}:cpu`;
     if (canAlert(key)) {
       showToast(
-        `Container '${containerName}' CPU usage is at ${snapshot.cpu.toFixed(1)}% (sustained high usage)`,
+        t("Container '{name}' CPU usage is at {percent}% (sustained high usage)", { name: containerName, percent: snapshot.cpu.toFixed(1) }),
         "info"
       );
     }
