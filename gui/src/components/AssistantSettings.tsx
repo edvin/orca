@@ -11,6 +11,8 @@ import { getOllamaSetupState, getOllamaSetupStatus, isOllamaSetupRunning, update
 import Spinner from "./Spinner";
 import Dropdown from "./Dropdown";
 import HelpLink from "./HelpLink";
+import { t, tn, msg } from "../lib/i18n";
+import T from "./T";
 
 type CloudProvider = "anthropic" | "openai" | "gemini" | "custom";
 
@@ -28,8 +30,14 @@ const CLOUD: [CloudProvider, string, string, string][] = [
   ["anthropic", "Anthropic (Claude)", "claude-sonnet-5-5", "https://console.anthropic.com/settings/keys"],
   ["openai", "OpenAI", "gpt-4o", "https://platform.openai.com/api-keys"],
   ["gemini", "Google Gemini", "gemini-2.0-flash", "https://aistudio.google.com/apikey"],
-  ["custom", "Other endpoint", "", ""],
+  ["custom", msg("Other endpoint"), "", ""],
 ];
+
+/** Commands and product names, shown as written. */
+const LLAMA_COMMAND = "llama-server -hf Qwen/Qwen3-8B-GGUF";
+const OLLAMA_PULL = `ollama pull ${CONTAINER_MODEL}`;
+const OLLAMA = "Ollama";
+const LM_STUDIO = "LM Studio";
 
 const isLocalUrl = (url: string) => /^https?:\/\/(127\.0\.0\.1|localhost|\[::1\])(:|\/|$)/.test(url);
 
@@ -120,7 +128,7 @@ export default function AssistantSettings() {
       return true;
     } catch (e) {
       logError(`Failed to save AI settings: ${e}`, `Provider "${p}", model "${m}"`);
-      showToast(`Could not save: ${e}`, "error");
+      showToast(t("Could not save: {error}", { error: String(e) }), "error");
       return false;
     } finally {
       setSaving(false);
@@ -130,7 +138,7 @@ export default function AssistantSettings() {
   const useLocal = async (s: LocalServer) => {
     const m = picked()[s.url] ?? (url() === s.url && s.models.includes(model()) ? model() : s.models[0]);
     if (!m) return;
-    if (await save("custom", m, s.url, "")) showToast(`The assistant now uses ${m} on ${s.name}`, "success");
+    if (await save("custom", m, s.url, "")) showToast(t("The assistant now uses {model} on {server}", { model: m, server: s.name }), "success");
   };
 
   const test = async () => {
@@ -141,7 +149,7 @@ export default function AssistantSettings() {
       setTestResult("success");
     } catch (e) {
       setTestResult("error");
-      showToast(`Test failed: ${e}`, "error");
+      showToast(t("Test failed: {error}", { error: String(e) }), "error");
     } finally {
       setTesting(false);
     }
@@ -152,9 +160,9 @@ export default function AssistantSettings() {
   const setupOllamaContainer = async () => {
     if (isOllamaSetupRunning()) return;
     try {
-      updateOllamaSetup("running", "Pulling the Ollama image…");
+      updateOllamaSetup("running", t("Pulling the Ollama image…"));
       await invoke("pull_image", { reference: "ollama/ollama:latest" });
-      updateOllamaSetup("running", "Starting Ollama…");
+      updateOllamaSetup("running", t("Starting Ollama…"));
       const health = await invoke<{ gpu?: unknown }>("system_health", { refresh: false }).catch(() => null);
       try {
         await invoke("create_and_run_container", {
@@ -175,7 +183,7 @@ export default function AssistantSettings() {
         await new Promise((r) => setTimeout(r, 3000));
         up = await invoke("exec_container", { id: "ollama", command: ["ollama", "list"] }).then(() => true, () => false);
       }
-      if (!up) throw new Error(`Ollama isn't answering. Try: docker exec ollama ollama pull ${CONTAINER_MODEL}`);
+      if (!up) throw new Error(t("Ollama isn't answering. Try: {command}", { command: `docker exec ollama ollama pull ${CONTAINER_MODEL}` }));
       // The pull outlives the app's 30 s request timeout, so watch `ollama list` instead.
       void invoke("exec_container", { id: "ollama", command: ["ollama", "pull", CONTAINER_MODEL] }).catch(() => {});
       const started = Date.now();
@@ -183,35 +191,39 @@ export default function AssistantSettings() {
       while (!pulled && Date.now() - started < 30 * 60_000) {
         await new Promise((r) => setTimeout(r, 5000));
         const s = Math.floor((Date.now() - started) / 1000);
-        updateOllamaSetup("running", `Downloading ${CONTAINER_MODEL} (about 5 GB)… ${Math.floor(s / 60)}m ${s % 60}s`);
+        updateOllamaSetup("running", t("Downloading {model} (about 5 GB)… {minutes}m {seconds}s", { model: CONTAINER_MODEL, minutes: Math.floor(s / 60), seconds: s % 60 }));
         const list = await invoke<{ output?: string }>("exec_container", { id: "ollama", command: ["ollama", "list"] }).catch(() => null);
         pulled = !!list?.output?.includes(CONTAINER_MODEL);
       }
-      if (!pulled) throw new Error(`the model is still downloading. Check with: docker exec ollama ollama list`);
+      if (!pulled) throw new Error(t("the model is still downloading. Check with: {command}", { command: "docker exec ollama ollama list" }));
       await save("custom", CONTAINER_MODEL, "http://127.0.0.1:11434/v1", "");
-      updateOllamaSetup("done", `Ollama is ready. The assistant uses ${CONTAINER_MODEL}.`);
+      updateOllamaSetup("done", t("Ollama is ready. The assistant uses {model}.", { model: CONTAINER_MODEL }));
       await detect();
     } catch (e) {
-      updateOllamaSetup("error", `Ollama setup failed: ${e}`);
-      showToast(`Ollama setup failed: ${e}`, "error");
+      updateOllamaSetup("error", t("Ollama setup failed: {error}", { error: String(e) }));
+      showToast(t("Ollama setup failed: {error}", { error: String(e) }), "error");
     }
   };
 
+  const providerLabel = () => {
+    const label = CLOUD.find((c) => c[0] === provider())?.[1];
+    return label ? t(label) : provider();
+  };
   const status = () =>
     !ready()
-      ? "Off"
+      ? t("Off")
       : savedLocal()
-        ? `On · ${model()} on this computer`
-        : `On · ${model()} via ${CLOUD.find((c) => c[0] === provider())?.[1] ?? provider()}`;
+        ? t("On · {model} on this computer", { model: model() })
+        : t("On · {model} via {provider}", { model: model(), provider: providerLabel() });
 
   return (
     <div class="settings-section">
-      <h2 class="settings-section-title">Built-in assistant</h2>
+      <h2 class="settings-section-title">{t("Built-in assistant")}</h2>
       <div class="card assistant-card">
         <div class="assistant-head">
           <div>
             <div class="assistant-sub">
-              Optional. A chat window behind the ✦ button, on a model on this computer or a cloud API key.{" "}
+              {t("Optional. A chat window behind the ✦ button, on a model on this computer or a cloud API key.")}{" "}
               <HelpLink path="/docs/ai-assistant/" />
             </div>
           </div>
@@ -219,29 +231,29 @@ export default function AssistantSettings() {
         </div>
 
         <div class="segmented">
-          <button classList={{ active: mode() === "local" }} onClick={() => setMode("local")}>Local model</button>
-          <button classList={{ active: mode() === "cloud" }} onClick={() => setMode("cloud")}>Cloud API key</button>
+          <button classList={{ active: mode() === "local" }} onClick={() => setMode("local")}>{t("Local model")}</button>
+          <button classList={{ active: mode() === "cloud" }} onClick={() => setMode("cloud")}>{t("Cloud API key")}</button>
         </div>
 
         <Show when={mode() === "local"}>
           <div class="local-servers">
             <div class="local-servers-head">
-              <span>Model servers on this computer</span>
+              <span>{t("Model servers on this computer")}</span>
               <button class="btn btn-sm" onClick={() => void detect()} disabled={servers() === null}>
-                {servers() === null ? "Looking…" : "Look again"}
+                {servers() === null ? t("Looking…") : t("Look again")}
               </button>
             </div>
-            <Show when={servers() !== null} fallback={<div class="local-empty"><Spinner size={12} /> Looking for Ollama, LM Studio and llama.cpp…</div>}>
+            <Show when={servers() !== null} fallback={<div class="local-empty"><Spinner size={12} /> {t("Looking for Ollama, LM Studio and llama.cpp…")}</div>}>
               <For each={servers()} fallback={
                 <div class="local-empty">
-                  <p>No local model server is running. Install one, start it, and click <b>Look again</b>:</p>
+                  <p><T text="No local model server is running. Install one, start it, and click {button}:" button={<b>{t("Look again")}</b>} /></p>
                   <ul>
-                    <li><b>Ollama</b> (ollama.com), then <span class="mono">ollama pull {CONTAINER_MODEL}</span>. The easiest start.</li>
-                    <li><b>LM Studio</b> (lmstudio.ai): download a model, then start its server.</li>
-                    <li><b>llama.cpp</b>: <span class="mono">llama-server -hf Qwen/Qwen3-8B-GGUF</span></li>
+                    <li><T text="{name} (ollama.com), then {command}. The easiest start." name={<b>{OLLAMA}</b>} command={<span class="mono">{OLLAMA_PULL}</span>} /></li>
+                    <li><T text="{name} (lmstudio.ai): download a model, then start its server." name={<b>{LM_STUDIO}</b>} /></li>
+                    <li><b>llama.cpp</b>: <span class="mono">{LLAMA_COMMAND}</span></li>
                   </ul>
                   <Show when={isMac}>
-                    <p class="local-note">Install it as a Mac app rather than in a container: containers can't use the Mac's GPU.</p>
+                    <p class="local-note">{t("Install it as a Mac app rather than in a container: containers can't use the Mac's GPU.")}</p>
                   </Show>
                 </div>
               }>
@@ -251,9 +263,9 @@ export default function AssistantSettings() {
                     <div class="local-server" classList={{ active: inUse() }}>
                       <div class="local-server-name">
                         {s.name}
-                        <small>{s.models.length ? `${s.models.length} model${s.models.length === 1 ? "" : "s"}` : "no models yet"} · {s.url}</small>
+                        <small>{s.models.length ? tn(s.models.length, "{count} model", "{count} models") : t("no models yet")} · {s.url}</small>
                       </div>
-                      <Show when={s.models.length > 0} fallback={<span class="local-note">Download a model in {s.name} first</span>}>
+                      <Show when={s.models.length > 0} fallback={<span class="local-note">{t("Download a model in {server} first", { server: s.name })}</span>}>
                         <div class="local-server-pick">
                           <Dropdown
                             value={picked()[s.url] ?? (inUse() ? model() : s.models[0])}
@@ -265,7 +277,7 @@ export default function AssistantSettings() {
                             disabled={saving()}
                             onClick={() => void useLocal(s)}
                           >
-                            {inUse() && !(picked()[s.url] && picked()[s.url] !== model()) ? "✓ In use" : "Use"}
+                            {inUse() && !(picked()[s.url] && picked()[s.url] !== model()) ? t("✓ In use") : t("Use")}
                           </button>
                         </div>
                       </Show>
@@ -278,8 +290,8 @@ export default function AssistantSettings() {
             <Show when={!isMac}>
               <div class="local-container">
                 <div>
-                  <b>Or run Ollama in a container</b>
-                  <div class="local-note">Pulls {CONTAINER_MODEL} (about 5 GB, 8 GB of memory). Fast with an NVIDIA GPU, slow on CPU only.</div>
+                  <b>{t("Or run Ollama in a container")}</b>
+                  <div class="local-note">{t("Pulls {model} (about 5 GB, 8 GB of memory). Fast with an NVIDIA GPU, slow on CPU only.", { model: CONTAINER_MODEL })}</div>
                   <Show when={getOllamaSetupStatus()}>
                     <div class="local-note" style={{ color: getOllamaSetupState() === "error" ? "#f85149" : getOllamaSetupState() === "done" ? "#3fb950" : undefined }}>
                       <Show when={isOllamaSetupRunning()}><Spinner size={11} /> </Show>{getOllamaSetupStatus()}
@@ -287,7 +299,7 @@ export default function AssistantSettings() {
                   </Show>
                 </div>
                 <button class="btn btn-sm" disabled={isOllamaSetupRunning()} onClick={() => void setupOllamaContainer()}>
-                  {isOllamaSetupRunning() ? "Setting up…" : "Set up"}
+                  {isOllamaSetupRunning() ? t("Setting up…") : t("Set up")}
                 </button>
               </div>
             </Show>
@@ -297,17 +309,17 @@ export default function AssistantSettings() {
               if (!showOther() && savedLocal()) { setOtherUrl(url()); setOtherModel(model()); }
               setShowOther(!showOther());
             }}>
-              {showOther() ? "Hide" : "A server on another port?"}
+              {showOther() ? t("Hide") : t("A server on another port?")}
             </button>
             <Show when={showOther()}>
               <div class="assistant-row">
                 <input class="form-input mono" placeholder="http://127.0.0.1:8000/v1" value={otherUrl()}
                   onInput={(e) => setOtherUrl(e.currentTarget.value)} />
-                <input class="form-input mono" placeholder="model name" value={otherModel()}
+                <input class="form-input mono" placeholder={t("model name")} value={otherModel()}
                   onInput={(e) => setOtherModel(e.currentTarget.value)} />
                 <button class="btn btn-sm btn-primary" disabled={saving() || !/^https?:\/\/\S+$/.test(otherUrl().trim()) || !otherModel().trim()}
-                  onClick={() => void save("custom", otherModel().trim(), otherUrl().trim(), "").then((ok) => ok && showToast("Saved", "success"))}>
-                  Use
+                  onClick={() => void save("custom", otherModel().trim(), otherUrl().trim(), "").then((ok) => ok && showToast(t("Saved"), "success"))}>
+                  {t("Use")}
                 </button>
               </div>
             </Show>
@@ -317,8 +329,7 @@ export default function AssistantSettings() {
         <Show when={mode() === "cloud"}>
           <div class="assistant-cloud">
             <p class="local-note">
-              Billed per token by the provider: a Claude or ChatGPT subscription doesn't cover API use. Connecting Claude above
-              uses your subscription instead.
+              {t("Billed per token by the provider: a Claude or ChatGPT subscription doesn't cover API use. Connecting Claude above uses your subscription instead.")}
             </p>
             <div class="assistant-row wrap">
               <For each={CLOUD}>{([id, label, defaultModel]) => (
@@ -328,43 +339,43 @@ export default function AssistantSettings() {
                   setTestResult(null);
                   setModel(defaultModel);
                   if (id !== "custom") setUrl("");
-                }}>{label}</button>
+                }}>{t(label)}</button>
               )}</For>
             </div>
             <Show when={provider() === "custom"}>
               <div class="form-group">
-                <label class="form-label">API base URL</label>
+                <label class="form-label">{t("API base URL")}</label>
                 <input class="form-input mono" placeholder="https://api.example.com/v1" value={url()} onInput={(e) => setUrl(e.currentTarget.value)} />
-                <span class="form-hint">An OpenAI-compatible endpoint with /chat/completions</span>
+                <span class="form-hint">{t("An OpenAI-compatible endpoint with {path}", { path: "/chat/completions" })}</span>
               </div>
             </Show>
             <div class="form-group">
               <label class="form-label">
-                API key
+                {t("API key")}
                 <Show when={hasKey() && !savedLocal()}>
-                  <span class="assistant-key-ok">✓ set{keyFromEnv() ? ` (from ${keyFromEnv()})` : ""}</span>
+                  <span class="assistant-key-ok">{keyFromEnv() ? t("✓ set (from {source})", { source: keyFromEnv()! }) : t("✓ set")}</span>
                 </Show>
               </label>
               <div class="assistant-row">
                 <input class="form-input" type="password" value={apiKey()} onInput={(e) => setApiKey(e.currentTarget.value)}
-                  placeholder={hasKey() && !savedLocal() ? "Enter a new key to replace it" : provider() === "anthropic" ? "sk-ant-…" : provider() === "gemini" ? "AIza…" : "sk-…"} />
+                  placeholder={hasKey() && !savedLocal() ? t("Enter a new key to replace it") : provider() === "anthropic" ? "sk-ant-…" : provider() === "gemini" ? "AIza…" : "sk-…"} />
                 <Show when={CLOUD.find((c) => c[0] === provider())?.[3]}>
-                  {(href) => <a class="btn btn-sm" href={href()} target="_blank" rel="noopener noreferrer">Get a key</a>}
+                  {(href) => <a class="btn btn-sm" href={href()} target="_blank" rel="noopener noreferrer">{t("Get a key")}</a>}
                 </Show>
               </div>
             </div>
             <div class="form-group">
-              <label class="form-label">Model</label>
+              <label class="form-label">{t("Model")}</label>
               <Show when={models().length > 0 && !savedLocal() && provider() === savedProvider()} fallback={
-                <input class="form-input mono" value={model()} onInput={(e) => setModel(e.currentTarget.value)} placeholder="Save the key to pick from a list" />
+                <input class="form-input mono" value={model()} onInput={(e) => setModel(e.currentTarget.value)} placeholder={t("Save the key to pick from a list")} />
               }>
                 <Dropdown value={model()} options={models().map((m) => ({ value: m, label: m }))} onChange={setModel} />
               </Show>
             </div>
             <div class="assistant-row">
               <button class="btn btn-primary" disabled={saving()}
-                onClick={() => void save(provider(), model(), provider() === "custom" ? url() || null : null, apiKey()).then((ok) => ok && showToast("Saved", "success"))}>
-                {saving() ? "Saving…" : "Save"}
+                onClick={() => void save(provider(), model(), provider() === "custom" ? url() || null : null, apiKey()).then((ok) => ok && showToast(t("Saved"), "success"))}>
+                {saving() ? t("Saving…") : t("Save")}
               </button>
             </div>
           </div>
@@ -372,14 +383,14 @@ export default function AssistantSettings() {
 
         <Show when={ready()}>
           <div class="assistant-row assistant-test">
-            <button class="btn btn-sm" onClick={() => void test()} disabled={testing()}>{testing() ? "Asking…" : "Test the assistant"}</button>
-            <Show when={testResult() === "success"}><span class="assistant-key-ok">Works</span></Show>
-            <Show when={testResult() === "error"}><span style={{ color: "#f85149", "font-size": "12px" }}>Didn't answer</span></Show>
-            <Show when={savedLocal()}><span class="local-note">A local model gets a lean set of 19 tools, and up to 5 minutes per answer.</span></Show>
+            <button class="btn btn-sm" onClick={() => void test()} disabled={testing()}>{testing() ? t("Asking…") : t("Test the assistant")}</button>
+            <Show when={testResult() === "success"}><span class="assistant-key-ok">{t("Works")}</span></Show>
+            <Show when={testResult() === "error"}><span style={{ color: "#f85149", "font-size": "12px" }}>{t("Didn't answer")}</span></Show>
+            <Show when={savedLocal()}><span class="local-note">{t("A local model gets a lean set of 19 tools, and up to 5 minutes per answer.")}</span></Show>
           </div>
         </Show>
       </div>
-      <p class="settings-note">API keys stay in Orca's config on this computer and are only sent to the provider you pick.</p>
+      <p class="settings-note">{t("API keys stay in Orca's config on this computer and are only sent to the provider you pick.")}</p>
     </div>
   );
 }

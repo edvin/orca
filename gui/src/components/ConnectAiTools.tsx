@@ -6,6 +6,8 @@ import { createResource, createSignal, For, Show } from "solid-js";
 import { invoke } from "@tauri-apps/api/core";
 import { showToast } from "./Toast";
 import HelpLink from "./HelpLink";
+import { t, msg } from "../lib/i18n";
+import T from "./T";
 
 interface ClientStatus {
   id: string;
@@ -27,11 +29,15 @@ const TILE: Record<string, [string, string]> = {
 };
 
 const PROMPTS = [
-  "Start the shop project and give me its URL",
-  "Why does the api container keep restarting?",
-  "Spin up my feature branch as its own instance with its own database",
-  "Turn on the search profile for shop",
+  msg("Start the shop project and give me its URL"),
+  msg("Why does the api container keep restarting?"),
+  msg("Spin up my feature branch as its own instance with its own database"),
+  msg("Turn on the search profile for shop"),
 ];
+
+// Commands, shown as written.
+const INSTALL_COMMAND = "orca mcp install";
+const HOST_FLAG = "--host <name>";
 
 export default function ConnectAiTools(props: { compact?: boolean }) {
   const [clients, { refetch }] = createResource(() => invoke<ClientStatus[]>("mcp_clients"));
@@ -43,9 +49,9 @@ export default function ConnectAiTools(props: { compact?: boolean }) {
     setBusy(c.id);
     try {
       const next = await invoke<string>("mcp_connect", { client: c.id });
-      showToast(`${c.name} is connected to Orca. ${next}`, "success");
+      showToast(t("{tool} is connected to Orca. {next}", { tool: c.name, next }), "success");
     } catch (e) {
-      showToast(`Could not connect ${c.name}: ${e}`, "error");
+      showToast(t("Could not connect {tool}: {error}", { tool: c.name, error: String(e) }), "error");
     }
     setBusy(null);
     await refetch();
@@ -54,15 +60,15 @@ export default function ConnectAiTools(props: { compact?: boolean }) {
     setBusy(c.id);
     try {
       await invoke("mcp_disconnect", { client: c.id });
-      showToast(`Removed Orca from ${c.name}`, "info");
+      showToast(t("Removed Orca from {tool}", { tool: c.name }), "info");
     } catch (e) {
       showToast(String(e), "error");
     }
     setBusy(null);
     await refetch();
   };
-  const copy = (text: string, what: string) =>
-    navigator.clipboard.writeText(text).then(() => showToast(`${what} copied`, "success"), () => {});
+  const copy = (text: string, done: string) =>
+    navigator.clipboard.writeText(text).then(() => showToast(done, "success"), () => {});
 
   const visible = () => (clients() ?? []).filter((c) => !props.compact || c.detected || c.connected);
   const manualJson = () => JSON.stringify({ mcpServers: { orca: { command: command() ?? "orca", args: ["mcp"] } } }, null, 2);
@@ -71,9 +77,9 @@ export default function ConnectAiTools(props: { compact?: boolean }) {
     <div class="ai-connect">
       <div class="ai-connect-head">
         <div>
-          <div class="ai-connect-title">Connect your AI tools</div>
+          <div class="ai-connect-title">{t("Connect your AI tools")}</div>
           <div class="ai-connect-sub">
-            Lets Claude and other AI tools run, inspect and fix what runs here. No API key needed.{" "}
+            {t("Lets Claude and other AI tools run, inspect and fix what runs here. No API key needed.")}{" "}
             <HelpLink path="/docs/agents/" />
           </div>
         </div>
@@ -82,7 +88,7 @@ export default function ConnectAiTools(props: { compact?: boolean }) {
       <div class="ai-connect-list">
         <For each={visible()} fallback={
           <div class="ai-connect-empty">
-            {clients.loading ? "Looking for AI tools…" : "None of the AI tools Orca connects to are on this computer: Claude Code, Claude Desktop, Cursor, VS Code, Windsurf or Codex."}
+            {clients.loading ? t("Looking for AI tools…") : t("None of the AI tools Orca connects to are on this computer: Claude Code, Claude Desktop, Cursor, VS Code, Windsurf or Codex.")}
           </div>
         }>
           {(c) => {
@@ -93,17 +99,17 @@ export default function ConnectAiTools(props: { compact?: boolean }) {
                 <div class="ai-client-body">
                   <div class="ai-client-name">{c.name}</div>
                   <div class="ai-client-state">
-                    {c.connected ? "Connected" : c.detected ? "Found on this computer" : "Not installed"}
+                    {c.connected ? t("Connected") : c.detected ? t("Found on this computer") : t("Not installed")}
                   </div>
                 </div>
                 <Show when={c.connected} fallback={
                   <button class="btn btn-sm btn-primary" disabled={!c.detected || busy() === c.id} onClick={() => void connect(c)}
-                    title={c.detected ? `Add Orca to ${c.config_path}` : `${c.name} isn't installed`}>
-                    {busy() === c.id ? "Connecting…" : "Connect"}
+                    title={c.detected ? t("Add Orca to {path}", { path: c.config_path }) : t("{tool} isn't installed", { tool: c.name })}>
+                    {busy() === c.id ? t("Connecting…") : t("Connect")}
                   </button>
                 }>
                   <span class="ai-client-check" title={c.after_connect ?? ""}>✓</span>
-                  <button class="btn btn-sm" disabled={busy() === c.id} onClick={() => void disconnect(c)}>Disconnect</button>
+                  <button class="btn btn-sm" disabled={busy() === c.id} onClick={() => void disconnect(c)}>{t("Disconnect")}</button>
                 </Show>
               </div>
             );
@@ -113,23 +119,26 @@ export default function ConnectAiTools(props: { compact?: boolean }) {
 
       <Show when={!props.compact}>
         <div class="ai-connect-try">
-          <div class="ai-connect-label">Then ask, for example</div>
+          <div class="ai-connect-label">{t("Then ask, for example")}</div>
           <div class="ai-prompts">
-            <For each={PROMPTS}>{(p) => <button class="ai-prompt" onClick={() => copy(p, "Prompt")}>“{p}”</button>}</For>
+            <For each={PROMPTS}>{(p) => <button class="ai-prompt" onClick={() => copy(t(p), t("Prompt copied"))}>“{t(p)}”</button>}</For>
           </div>
         </div>
 
         <button class="ai-connect-more" onClick={() => setShowManual(!showManual())}>
-          {showManual() ? "Hide the manual setup" : "Another MCP client? Add it by hand"}
+          {showManual() ? t("Hide the manual setup") : t("Another MCP client? Add it by hand")}
         </button>
         <Show when={showManual()}>
           <div class="ai-connect-manual">
-            <p>Any MCP client that starts stdio servers can run Orca. No token needed:</p>
+            <p>{t("Any MCP client that starts stdio servers can run Orca. No token needed:")}</p>
             <pre class="mono">{manualJson()}</pre>
-            <button class="btn btn-sm" onClick={() => copy(manualJson(), "Config")}>Copy</button>
+            <button class="btn btn-sm" onClick={() => copy(manualJson(), t("Config copied"))}>{t("Copy")}</button>
             <p class="ai-connect-note">
-              From a terminal: <span class="mono">orca mcp install</span> connects every tool it finds. Add
-              <span class="mono"> --host &lt;name&gt;</span> to the command to manage a remote host instead.
+              <T
+                text="From a terminal: {install} connects every tool it finds. Add {host} to the command to manage a remote host instead."
+                install={<span class="mono">{INSTALL_COMMAND}</span>}
+                host={<span class="mono">{HOST_FLAG}</span>}
+              />
             </p>
           </div>
         </Show>
