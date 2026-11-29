@@ -111,7 +111,10 @@ impl KubernetesRuntime {
     }
 }
 
+/// A field missing from the file takes its default: the apt package's postinst
+/// writes a config with only `api_token`, and older files lack newer fields.
 #[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(default)]
 pub struct OrcaConfig {
     /// Where Orca stores its data (VMs, caches, etc).
     pub data_dir: PathBuf,
@@ -1191,6 +1194,15 @@ mod pattern_tests {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn a_config_with_only_a_token_loads() {
+        // What the apt package's postinst writes.
+        let cfg: OrcaConfig = serde_json::from_str(r#"{"api_token": "abc123"}"#).unwrap();
+        assert_eq!(cfg.api_token.as_deref(), Some("abc123"));
+        assert!(cfg.show_tray_icon);
+        assert!(!cfg.telemetry);
+    }
+
     use super::*;
 
     #[test]
