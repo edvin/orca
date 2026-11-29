@@ -3,8 +3,9 @@ import { tildePath } from "../lib/paths";
 import { invoke } from "@tauri-apps/api/core";
 import { stacksStore } from "../lib/dockerStore";
 import { useRefresh } from "../lib/useRefresh";
-import { formatPorts } from "../lib/format";
+import { containerStateLabel, formatPorts } from "../lib/format";
 import { showToast } from "../components/Toast";
+import { t, tn, msg } from "../lib/i18n";
 import LogViewer from "../components/LogViewer";
 import Spinner from "../components/Spinner";
 import Breadcrumb from "../components/Breadcrumb";
@@ -30,6 +31,14 @@ interface StackDetailPageProps {
 }
 
 type StackTab = "services" | "logs" | "compose" | "orca";
+
+/** What each stack action's toasts say. */
+const STACK_ACTION_TEXT = {
+  compose_up: { done: msg("Stack started"), failed: msg("Starting the stack failed: {error}") },
+  compose_down: { done: msg("Stack stopped"), failed: msg("Stopping the stack failed: {error}") },
+  restart_stack: { done: msg("Stack restarted"), failed: msg("Restarting the stack failed: {error}") },
+  compose_pull: { done: msg("Images pulled"), failed: msg("Pulling the images failed: {error}") },
+};
 
 export default function StackDetailPage(props: StackDetailPageProps) {
   const [activeTab, setActiveTab] = createSignal<StackTab>("services");
@@ -80,9 +89,9 @@ export default function StackDetailPage(props: StackDetailPageProps) {
       setProfiles(r);
       if (r.output && !r.output.success) {
         logError(`Could not apply profiles to ${props.stackName}`, r.output.stderr);
-        showToast(`Could not apply: ${r.output.stderr.trim().split("\n").pop()}`, "error");
+        showToast(t("Could not apply: {error}", { error: r.output.stderr.trim().split("\n").pop() }), "error");
       } else {
-        showToast(apply ? "Profiles applied" : "Saved. Orca starts this set from now on.", "success");
+        showToast(apply ? t("Profiles applied") : t("Saved. Orca starts this set from now on."), "success");
       }
       void fetchStack();
     } catch (e) {
@@ -113,7 +122,8 @@ export default function StackDetailPage(props: StackDetailPageProps) {
     }
   };
 
-  const doStackAction = async (action: string): Promise<boolean> => {
+  const doStackAction = async (action: keyof typeof STACK_ACTION_TEXT): Promise<boolean> => {
+    const text = STACK_ACTION_TEXT[action];
     setActionInProgress(true);
     let ok = false;
     try {
@@ -123,22 +133,22 @@ export default function StackDetailPage(props: StackDetailPageProps) {
         const failedHooks = ((output.hooks ?? []) as Array<{ hook: string; success: boolean; output: string }>).filter((h) => !h.success);
         ok = output.success !== false;
         if (!output.success) {
-          showToast(`${action.replace(/_/g, " ")} failed: ${output.stderr || "Unknown error"}`, "error");
+          showToast(t(text.failed, { error: output.stderr || t("Unknown error") }), "error");
         } else if (failedHooks.length > 0) {
           for (const h of failedHooks) logError(`Stack hook failed: ${h.hook}`, h.output);
-          showToast(`Stack is up, but ${failedHooks.length} hook(s) from orca.yaml failed. See Activity for the output.`, "error");
+          showToast(tn(failedHooks.length, "Stack is up, but {count} hook from orca.yaml failed. See Activity for the output.", "Stack is up, but {count} hooks from orca.yaml failed. See Activity for the output."), "error");
         } else {
-          showToast(`${action.replace(/_/g, " ")} succeeded`, "success");
+          showToast(t(text.done), "success");
         }
       } else {
         ok = true;
-        showToast(`${action.replace(/_/g, " ")} succeeded`, "success");
+        showToast(t(text.done), "success");
       }
       setTimeout(fetchStack, 500);
       if (action === "compose_up" || action === "compose_down") setTimeout(() => void refetchProfiles(), 600);
     } catch (err) {
       logError(`Failed to ${action.replace(/_/g, " ")} stack: ${err}`, `Stack "${props.stackName}"`);
-      showToast(`${action} failed: ${err}`, "error");
+      showToast(t(text.failed, { error: String(err) }), "error");
     }
     setActionInProgress(false);
     return ok;
@@ -149,11 +159,11 @@ export default function StackDetailPage(props: StackDetailPageProps) {
     try {
       await invoke("stop_container", { id: containerId });
       await invoke("start_container", { id: containerId });
-      showToast("Service restarted", "success");
+      showToast(t("Service restarted"), "success");
       await fetchStack();
     } catch (err) {
       logError(`Failed to restart service: ${err}`, `Stack "${props.stackName}", service ${containerId}`);
-      showToast(`Restart failed: ${err}`, "error");
+      showToast(t("Restart failed: {error}", { error: String(err) }), "error");
     }
     setServiceLoading(null);
   };
@@ -161,11 +171,11 @@ export default function StackDetailPage(props: StackDetailPageProps) {
   const statusConfig = (status: string) => {
     switch (status) {
       case "Running":
-        return { class: "state-running", label: "Running" };
+        return { class: "state-running", label: t("Running") };
       case "Partial":
-        return { class: "state-paused", label: "Partial" };
+        return { class: "state-paused", label: t("Partial") };
       case "Stopped":
-        return { class: "state-exited", label: "Stopped" };
+        return { class: "state-exited", label: t("Stopped") };
       default:
         return { class: "state-created", label: status };
     }
@@ -187,7 +197,7 @@ export default function StackDetailPage(props: StackDetailPageProps) {
   };
 
   const breadcrumbItems = () => [
-    { label: "Containers", onClick: () => props.onBack() },
+    { label: t("Containers"), onClick: () => props.onBack() },
     { label: props.stackName },
   ];
 
@@ -206,7 +216,7 @@ export default function StackDetailPage(props: StackDetailPageProps) {
           when={stack()}
           fallback={
             <div class="detail-page-info">
-              <div class="detail-page-name">Loading...</div>
+              <div class="detail-page-name">{t("Loading...")}</div>
             </div>
           }
         >
@@ -215,30 +225,30 @@ export default function StackDetailPage(props: StackDetailPageProps) {
               <div class="detail-page-info">
                 <div class="detail-page-name">{s().name}</div>
                 <div class="detail-page-image" style={{ display: "flex", "align-items": "center", gap: "6px" }}>
-                  {s().working_dir ? tildePath(s().working_dir!) : "No working directory"}
+                  {s().working_dir ? tildePath(s().working_dir!) : t("No working directory")}
                   <Show when={s().working_dir}>
                     <button
                       class="btn btn-sm"
                       style={{ padding: "1px 6px", "font-size": "11px", "line-height": "1.4" }}
-                      title="Copy stack directory path"
+                      title={t("Copy stack directory path")}
                       onClick={() => {
                         navigator.clipboard.writeText(s().working_dir!);
-                        showToast("Path copied to clipboard", "success");
+                        showToast(t("Path copied to clipboard"), "success");
                       }}
                     >
-                      Copy path
+                      {t("Copy path")}
                     </button>
                   </Show>
                   <Show when={s().services.length > 0}>
                     <span style={{ "margin-left": "12px", color: "#484f58" }}>
-                      {runningCount()}/{s().services.length} services running
+                      {tn(s().services.length, "{running}/{count} service running", "{running}/{count} services running", { running: runningCount() })}
                     </span>
                   </Show>
                 </div>
                 <div class="stack-quick">
                   <For each={stackUrls(s(), routes() ?? []).slice(0, 3)}>
                     {(u) => (
-                      <button class="app-url" title={`Open ${u.url} (${u.label})`}
+                      <button class="app-url" title={t("Open {url} ({label})", { url: u.url, label: u.label })}
                         onClick={() => shellOpen(u.url).catch(() => window.open(u.url, "_blank", "noopener,noreferrer"))}>
                         {u.url.replace(/^https:\/\//, "")} ↗
                       </button>
@@ -261,17 +271,17 @@ export default function StackDetailPage(props: StackDetailPageProps) {
                     class="btn btn-sm"
                     onClick={async () => {
                       const ok = await confirmDanger({
-                        title: "Compose down",
-                        message: "This will stop and remove the stack's containers. Continue?",
-                        confirmLabel: "Down",
+                        title: t("Compose down"),
+                        message: t("This will stop and remove the stack's containers. Continue?"),
+                        confirmLabel: t("Down"),
                       });
                       if (!ok) return;
                       doStackAction("compose_down");
                     }}
                     disabled={actionInProgress()}
-                    title="Stop stack"
+                    title={t("Stop stack")}
                   >
-                    &#9632; Stop
+                    &#9632; {t("Stop")}
                   </button>
                 </Show>
                 <Show when={s().status !== "Running"}>
@@ -279,9 +289,9 @@ export default function StackDetailPage(props: StackDetailPageProps) {
                     class="btn btn-sm btn-primary"
                     onClick={() => doStackAction("compose_up")}
                     disabled={actionInProgress()}
-                    title="Start stack"
+                    title={t("Start stack")}
                   >
-                    &#9654; Start
+                    &#9654; {t("Start")}
                   </button>
                 </Show>
                 <Show when={s().working_dir}>
@@ -289,17 +299,17 @@ export default function StackDetailPage(props: StackDetailPageProps) {
                     class="btn btn-sm"
                     onClick={() => doStackAction("restart_stack")}
                     disabled={actionInProgress()}
-                    title="Restart stack"
+                    title={t("Restart stack")}
                   >
-                    &#10227; Restart
+                    &#10227; {t("Restart")}
                   </button>
                   <button
                     class="btn btn-sm"
                     onClick={() => doStackAction("compose_pull")}
                     disabled={actionInProgress()}
-                    title="Pull images"
+                    title={t("Pull images")}
                   >
-                    &#8595; Pull
+                    &#8595; {t("Pull")}
                   </button>
                 </Show>
               </div>
@@ -314,13 +324,13 @@ export default function StackDetailPage(props: StackDetailPageProps) {
           class={`detail-tab-item ${activeTab() === "services" ? "active" : ""}`}
           onClick={() => setActiveTab("services")}
         >
-          Services
+          {t("Services")}
         </button>
         <button
           class={`detail-tab-item ${activeTab() === "logs" ? "active" : ""}`}
           onClick={() => setActiveTab("logs")}
         >
-          Logs
+          {t("Logs")}
         </button>
         <button
           class={`detail-tab-item ${activeTab() === "compose" ? "active" : ""}`}
@@ -329,7 +339,7 @@ export default function StackDetailPage(props: StackDetailPageProps) {
             if (!composeContent()) fetchComposeFile();
           }}
         >
-          Compose file
+          {t("Compose file")}
         </button>
         <button
           class={`detail-tab-item ${activeTab() === "orca" ? "active" : ""}`}
@@ -357,18 +367,18 @@ export default function StackDetailPage(props: StackDetailPageProps) {
                   padding: "24px 0",
                 }}
               >
-                No services found in this stack.
+                {t("No services found in this stack.")}
               </div>
             }
           >
             <table class="table">
               <thead>
                 <tr>
-                  <th>Service</th>
-                  <th>Image</th>
-                  <th>State</th>
-                  <th>Ports</th>
-                  <th style={{ "text-align": "right" }}>Actions</th>
+                  <th>{t("Service")}</th>
+                  <th>{t("Image")}</th>
+                  <th>{t("State")}</th>
+                  <th>{t("Ports")}</th>
+                  <th style={{ "text-align": "right" }}>{t("Actions")}</th>
                 </tr>
               </thead>
               <tbody>
@@ -384,7 +394,7 @@ export default function StackDetailPage(props: StackDetailPageProps) {
                     >
                       <td>
                         <span style={{ "font-weight": "500" }}>{svc.name}</span>
-                        <For each={profilesOf(svc.name)}>{(p) => <span class="profile-tag" title={`In the ${p} profile`}>{p}</span>}</For>
+                        <For each={profilesOf(svc.name)}>{(p) => <span class="profile-tag" title={t("In the {profile} profile", { profile: p })}>{p}</span>}</For>
                         <br />
                         <span
                           class="mono"
@@ -398,7 +408,7 @@ export default function StackDetailPage(props: StackDetailPageProps) {
                         <span
                           class={`state-badge ${serviceStateClass(svc.state)}`}
                         >
-                          {svc.state}
+                          {containerStateLabel(svc.state)}
                         </span>
                       </td>
                       <td class="mono">{formatPorts(svc.ports)}</td>
@@ -417,12 +427,12 @@ export default function StackDetailPage(props: StackDetailPageProps) {
                               })
                             }
                           >
-                            Logs
+                            {t("Logs")}
                           </button>
                           <Show when={svc.state === "Running"}>
-                            <button class="btn btn-sm" title={`Open a shell in ${svc.container_name}`}
+                            <button class="btn btn-sm" title={t("Open a shell in {container}", { container: svc.container_name })}
                               onClick={() => { openContainerOn(svc.container_id, "terminal"); props.onNavigate?.(`container:${svc.container_id},stack:${props.stackName}`); }}>
-                              Shell
+                              {t("Shell")}
                             </button>
                           </Show>
                           <Show when={serviceLoading() === svc.container_id}>
@@ -441,7 +451,7 @@ export default function StackDetailPage(props: StackDetailPageProps) {
                               }}
                               disabled={serviceLoading() === svc.container_id}
                             >
-                              Start
+                              {t("Start")}
                             </button>
                           </Show>
                           <Show when={svc.state === "Running"}>
@@ -457,14 +467,14 @@ export default function StackDetailPage(props: StackDetailPageProps) {
                               }}
                               disabled={serviceLoading() === svc.container_id}
                             >
-                              Stop
+                              {t("Stop")}
                             </button>
                             <button
                               class="btn btn-sm"
                               onClick={() => restartService(svc.container_id)}
                               disabled={serviceLoading() === svc.container_id}
                             >
-                              Restart
+                              {t("Restart")}
                             </button>
                           </Show>
                         </div>
@@ -479,20 +489,20 @@ export default function StackDetailPage(props: StackDetailPageProps) {
                         <span style={{ "font-weight": "500" }}>{svc.name}</span>
                         <For each={svc.profiles}>{(p) => <span class="profile-tag">{p}</span>}</For>
                       </td>
-                      <td class="mono">{svc.image ?? "built"}</td>
+                      <td class="mono">{svc.image ?? t("built")}</td>
                       <Show when={svc.profiles.some((p) => profiles()!.active.includes(p))} fallback={
                         <>
-                          <td><span class="state-badge state-stopped" title="Its profile is off">Off</span></td>
+                          <td><span class="state-badge state-stopped" title={t("Its profile is off")}>{t("Off")}</span></td>
                           <td />
                           <td style={{ "text-align": "right", opacity: 1 }}>
                             <button class="btn btn-sm" disabled={profilesBusy()}
                               onClick={() => void saveProfiles([...profiles()!.active, svc.profiles[0]], profiles()!.running)}>
-                              Turn on {svc.profiles[0]}
+                              {t("Turn on {profile}", { profile: svc.profiles[0] })}
                             </button>
                           </td>
                         </>
                       }>
-                        <td><span class="state-badge state-created" title="Its profile is on; it starts with the stack">Not started</span></td>
+                        <td><span class="state-badge state-created" title={t("Its profile is on; it starts with the stack")}>{t("Not started")}</span></td>
                         <td />
                         <td />
                       </Show>
@@ -503,8 +513,8 @@ export default function StackDetailPage(props: StackDetailPageProps) {
             </table>
             <Show when={!profiles.loading && !hasProfiles() && stack()!.services.length > 2}>
               <div style={{ color: "#6e7681", "font-size": "12px", "margin-top": "12px" }}>
-                Not every service needed every time? Put optional ones behind a compose profile and switch them on here.{" "}
-                <HelpLink path="/docs/profiles/#make-a-service-optional">How</HelpLink>
+                {t("Not every service needed every time? Put optional ones behind a compose profile and switch them on here.")}{" "}
+                <HelpLink path="/docs/profiles/#make-a-service-optional">{t("How")}</HelpLink>
               </div>
             </Show>
           </Show>
@@ -528,14 +538,14 @@ export default function StackDetailPage(props: StackDetailPageProps) {
                   "white-space": "nowrap",
                 }}
               >
-                Service:
+                {t("Service:")}
               </span>
               <div class="filter-pills">
                 <button
                   class={`filter-pill ${logServiceFilter() === null ? "active" : ""}`}
                   onClick={() => setLogServiceFilter(null)}
                 >
-                  Select a service
+                  {t("Select a service")}
                 </button>
                 <For each={stack()?.services ?? []}>
                   {(svc) => (
@@ -560,7 +570,7 @@ export default function StackDetailPage(props: StackDetailPageProps) {
                   padding: "24px 0",
                 }}
               >
-                Select a service above to view its logs.
+                {t("Select a service above to view its logs.")}
               </div>
             }
           >
@@ -611,7 +621,7 @@ export default function StackDetailPage(props: StackDetailPageProps) {
                   padding: "24px 0",
                 }}
               >
-                No compose file path available for this stack.
+                {t("No compose file path available for this stack.")}
               </div>
             </Show>
 
@@ -630,7 +640,7 @@ export default function StackDetailPage(props: StackDetailPageProps) {
                   "margin-bottom": "8px",
                 }}
               >
-                <span>The compose file changed. Apply it to recreate the services whose definition changed; the others keep running.</span>
+                <span>{t("The compose file changed. Apply it to recreate the services whose definition changed; the others keep running.")}</span>
                 <button
                   class="btn btn-sm btn-primary"
                   onClick={() => {
@@ -638,7 +648,7 @@ export default function StackDetailPage(props: StackDetailPageProps) {
                   }}
                   disabled={actionInProgress()}
                 >
-                  Apply changes
+                  {t("Apply changes")}
                 </button>
               </div>
             </Show>
@@ -648,12 +658,12 @@ export default function StackDetailPage(props: StackDetailPageProps) {
                 <YamlEditor
                   value={composeContent()!}
                   readOnly={false}
-                  title={`${props.stackName} — ${composePath()?.split(/[\\/]/).pop() ?? "compose file"}`}
+                  title={`${props.stackName} — ${composePath()?.split(/[\\/]/).pop() ?? t("compose file")}`}
                   // eslint-disable-next-line solid/reactivity -- async event handler, reactivity not needed
                   onSave={async (content: string) => {
                     const path = composePath();
                     if (!path) {
-                      showToast("No compose file path available", "error");
+                      showToast(t("No compose file path available"), "error");
                       return;
                     }
                     try {
@@ -661,9 +671,9 @@ export default function StackDetailPage(props: StackDetailPageProps) {
                       setComposeFiles((fs) => fs.map((f) => (f.path === path ? { ...f, text: content } : f)));
                       setComposeContent(content);
                       setSavedSinceLastRestart(true);
-                      showToast("Compose file saved", "success");
+                      showToast(t("Compose file saved"), "success");
                     } catch (e) {
-                      showToast(`Failed to save: ${e}`, "error");
+                      showToast(t("Failed to save: {error}", { error: String(e) }), "error");
                       throw e;
                     }
                   }}
@@ -679,7 +689,7 @@ export default function StackDetailPage(props: StackDetailPageProps) {
                   "margin-top": "8px",
                 }}
               >
-                Could not read the compose file{composeError() ? `: ${composeError()}` : "."}
+                {composeError() ? t("Could not read the compose file: {error}", { error: composeError() }) : t("Could not read the compose file.")}
               </div>
             </Show>
           </div>

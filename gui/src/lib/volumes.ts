@@ -1,6 +1,7 @@
 // What a volume is for, from the containers that mount it and compose's labels.
 
 import type { Container, Volume } from "./types";
+import { t } from "./i18n";
 
 export interface VolumeUser {
   container: Container;
@@ -29,7 +30,7 @@ export const volumeStack = (v: Volume) => v.labels?.["com.docker.compose.project
 
 /** The name to show: compose's key ("pgdata"), the name, or "Anonymous volume". */
 export function volumeTitle(v: Volume): string {
-  if (isAnonymous(v.name)) return "Anonymous volume";
+  if (isAnonymous(v.name)) return t("Anonymous volume");
   const key = v.labels?.["com.docker.compose.volume"];
   return key && volumeStack(v) ? key : v.name;
 }

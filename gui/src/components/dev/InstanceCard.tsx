@@ -6,6 +6,7 @@ import { DATA_MODE_LABEL, STATUS_META, ago, instanceUrls, tildify } from "../../
 import type { DevInstance, DevJob } from "../../lib/dev";
 import { JobProgress, StatusDot } from "./DevBits";
 import { copyToClipboard } from "../../lib/clipboard";
+import { t, tn } from "../../lib/i18n";
 
 interface Props {
   inst: DevInstance;
@@ -48,9 +49,12 @@ export default function InstanceCard(props: Props) {
 
   const who = () => {
     const i = props.inst;
-    if (!i.last_started) return i.configured ? "Configured, never started" : "Not started yet";
-    const by = i.started_by === "mcp" ? "an agent" : i.started_by === "cli" ? "the CLI" : i.started_by === "auto" ? "Orca, as a new worktree" : "you";
-    return `Started by ${by} · ${ago(i.last_started)}`;
+    if (!i.last_started) return i.configured ? t("Configured, never started") : t("Not started yet");
+    const when = ago(i.last_started);
+    if (i.started_by === "mcp") return t("Started by an agent · {when}", { when });
+    if (i.started_by === "cli") return t("Started by the CLI · {when}", { when });
+    if (i.started_by === "auto") return t("Started by Orca, as a new worktree · {when}", { when });
+    return t("Started by you · {when}", { when });
   };
 
   return (
@@ -61,26 +65,26 @@ export default function InstanceCard(props: Props) {
             <StatusDot color={busy() ? "#58a6ff" : meta().color} pulse={busy()} />
             {props.inst.name}
             <Show when={props.inst.is_main}>
-              <span class="dev-chip" style={{ "font-size": "10px", padding: "1px 7px" }}>main checkout</span>
+              <span class="dev-chip" style={{ "font-size": "10px", padding: "1px 7px" }}>{t("main checkout")}</span>
             </Show>
             <For each={props.inst.profiles ?? []}>
-              {(p) => <span class="profile-tag" title={`Runs the ${p} profile`}>+{p}</span>}
+              {(p) => <span class="profile-tag" title={t("Runs the {profile} profile", { profile: p })}>+{p}</span>}
             </For>
           </div>
           <div class="dev-card-sub">
             <span style={{ display: "inline-flex", "align-items": "center", gap: "4px" }}>
               <BranchIcon />
-              {props.inst.branch ?? `detached ${props.inst.head ?? ""}`}
+              {props.inst.branch ?? t("detached {head}", { head: props.inst.head ?? "" })}
             </span>
             <Show when={(props.inst.ahead ?? 0) > 0}>
-              <span>{props.inst.ahead} ahead</span>
+              <span>{tn(props.inst.ahead ?? 0, "{count} ahead", "{count} ahead")}</span>
             </Show>
             <Show when={props.inst.dirty}>
-              <span style={{ color: "#d29922" }}>uncommitted changes</span>
+              <span style={{ color: "#d29922" }}>{t("uncommitted changes")}</span>
             </Show>
             <Show when={props.inst.upstream_gone}>
-              <span style={{ color: "#a371f7" }} title="The branch was deleted on the remote, usually because its pull request was merged">
-                remote branch deleted
+              <span style={{ color: "#a371f7" }} title={t("The branch was deleted on the remote, usually because its pull request was merged")}>
+                {t("remote branch deleted")}
               </span>
             </Show>
           </div>
@@ -91,9 +95,9 @@ export default function InstanceCard(props: Props) {
                   <span
                     class="dev-chip dev-chip-accent"
                     style={{ "font-size": "10.5px", padding: "1px 7px" }}
-                    title={mode === "own-database" && props.inst.tenants[svc] ? `Database ${props.inst.tenants[svc]}` : ""}
+                    title={mode === "own-database" && props.inst.tenants[svc] ? t("Database {name}", { name: props.inst.tenants[svc] }) : ""}
                   >
-                    {svc}: {DATA_MODE_LABEL[mode].toLowerCase()}
+                    {svc}: {t(DATA_MODE_LABEL[mode]).toLowerCase()}
                   </span>
                 )}
               </For>
@@ -103,8 +107,8 @@ export default function InstanceCard(props: Props) {
             <span>{tildify(props.inst.path)}</span>
           </div>
         </div>
-        <span class="dev-card-status" style={{ color: busy() ? "#58a6ff" : meta().color }} title={meta().hint}>
-          {busy() ? (props.job?.action === "up" || props.inst.status === "starting" ? "Starting" : "Stopping") : meta().label}
+        <span class="dev-card-status" style={{ color: busy() ? "#58a6ff" : meta().color }} title={t(meta().hint)}>
+          {busy() ? (props.job?.action === "up" || props.inst.status === "starting" ? t("Starting") : t("Stopping")) : t(meta().label)}
         </span>
       </div>
 
@@ -123,7 +127,7 @@ export default function InstanceCard(props: Props) {
               <a
                 class={`dev-link ${live() ? "" : "dev-link-dim"}`}
                 href="#"
-                title={live() ? `Open ${u.url}` : "Start the instance to open it"}
+                title={live() ? t("Open {url}", { url: u.url }) : t("Start the instance to open it")}
                 onClick={(e) => {
                   e.preventDefault();
                   if (live()) shellOpen(u.url).catch(() => {});
@@ -141,7 +145,7 @@ export default function InstanceCard(props: Props) {
               <a
                 class={`dev-link dev-link-port ${live() ? "" : "dev-link-dim"}`}
                 href="#"
-                title="Copy address"
+                title={t("Copy address")}
                 onClick={(e) => {
                   e.preventDefault();
                   copyToClipboard(`localhost:${p.host_port}`);
@@ -160,16 +164,16 @@ export default function InstanceCard(props: Props) {
       <Show when={!busy() && !errorText() && !live() && urls().length === 0 && props.inst.ports.length === 0 && props.inst.status !== "orphaned"}>
         <div class="dev-card-hint">
           {props.inst.status === "idle_stopped"
-            ? "Stopped after going unused. Opening one of its URLs, or Start, brings it back with the same URLs, ports and data."
+            ? t("Stopped after going unused. Opening one of its URLs, or Start, brings it back with the same URLs, ports and data.")
             : props.inst.status === "stopped"
-              ? "Stopped. Start it again with the same URLs and ports."
-              : "Not running. Start it to get its own URLs and ports; shared services are reused."}
+              ? t("Stopped. Start it again with the same URLs and ports.")
+              : t("Not running. Start it to get its own URLs and ports; shared services are reused.")}
         </div>
       </Show>
 
       <Show when={props.inst.status === "orphaned"}>
         <div class="dev-card-hint">
-          The worktree folder is gone. Remove the instance to free its containers, volumes and ports.
+          {t("The worktree folder is gone. Remove the instance to free its containers, volumes and ports.")}
         </div>
       </Show>
 
@@ -189,18 +193,18 @@ export default function InstanceCard(props: Props) {
       <div class="dev-card-footer" onClick={stop}>
         <span class="dev-who">{who()}</span>
         <Show when={props.inst.status === "orphaned"}>
-          <button class="btn btn-sm btn-danger" onClick={props.onRemove}>Remove</button>
+          <button class="btn btn-sm btn-danger" onClick={props.onRemove}>{t("Remove")}</button>
         </Show>
         <Show when={props.inst.status !== "orphaned"}>
           <Show
             when={live() || busy()}
             fallback={
               <button class="btn btn-sm btn-primary" onClick={props.onStart}>
-                {errorText() ? "Retry" : "Start"}
+                {errorText() ? t("Retry") : t("Start")}
               </button>
             }
           >
-            <button class="btn btn-sm" disabled={busy()} onClick={props.onStop}>Stop</button>
+            <button class="btn btn-sm" disabled={busy()} onClick={props.onStop}>{t("Stop")}</button>
           </Show>
         </Show>
       </div>

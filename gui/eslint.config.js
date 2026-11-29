@@ -5,7 +5,7 @@ import noUntranslatedText from "./eslint-rules/no-untranslated-text.js";
 
 // Files whose visible text has been put through t(). Here the lint rule is an
 // error, so new English can't creep back in. Add a file once it's translated.
-const TRANSLATED = [];
+const TRANSLATED = ["src/**/*.tsx"];
 
 export default [
   {
@@ -36,8 +36,12 @@ export default [
     ...solid,
   },
   {
-    files: TRANSLATED.length ? TRANSLATED : ["__none__"],
+    // Registered everywhere, so a disable comment for it works in any file.
+    files: ["src/**/*.{ts,tsx}"],
     plugins: { orca: { rules: { "no-untranslated-text": noUntranslatedText } } },
+  },
+  {
+    files: TRANSLATED.length ? TRANSLATED : ["__none__"],
     rules: { "orca/no-untranslated-text": "error" },
   },
 ];

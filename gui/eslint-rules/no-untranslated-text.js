@@ -5,6 +5,7 @@
 // {/* eslint-disable-next-line orca/no-untranslated-text */} or a constant.
 
 const ATTRIBUTES = new Set(["title", "placeholder", "aria-label", "alt", "label"]);
+const VERBATIM = new Set(["code", "pre", "kbd"]);
 const WORDS = /[A-Za-z]{2,}/;
 
 /** Text that reads as words, not a symbol, a number or an identifier. */
@@ -28,6 +29,9 @@ export default {
       context.report({ node, messageId: "text", data: { text: text.trim().slice(0, 40) } });
     return {
       JSXText(node) {
+        // Commands and code in <code>, <pre> and <kbd> stay as written.
+        const parent = node.parent?.type === "JSXElement" ? node.parent.openingElement.name : null;
+        if (parent?.type === "JSXIdentifier" && VERBATIM.has(parent.name)) return;
         if (isProse(node.value)) report(node, node.value);
       },
       JSXAttribute(node) {

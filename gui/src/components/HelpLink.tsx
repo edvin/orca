@@ -1,5 +1,6 @@
 import type { JSX } from "solid-js";
 import { open as shellOpen } from "@tauri-apps/plugin-shell";
+import { t } from "../lib/i18n";
 
 const SITE = "https://orca-desktop.com";
 
@@ -24,7 +25,7 @@ export default function HelpLink(props: { path: string; children?: JSX.Element }
         void openDocs(props.path);
       }}
     >
-      {props.children ?? "How it works"}
+      {props.children ?? t("How it works")}
     </button>
   );
 }

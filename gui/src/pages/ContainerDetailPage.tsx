@@ -6,7 +6,7 @@ import type { Container, ContainerStats } from "../lib/types";
 import { useRefresh } from "../lib/useRefresh";
 import { usePoller } from "../lib/poller";
 import { containersStore } from "../lib/dockerStore";
-import { formatBytes, splitImage } from "../lib/format";
+import { containerStateLabel, formatBytes, splitImage } from "../lib/format";
 import { showToast } from "../components/Toast";
 import { confirmDanger } from "../components/ConfirmDialog";
 import LogViewer from "../components/LogViewer";
@@ -21,6 +21,8 @@ import ContainerOverview from "../components/ContainerOverview";
 import PortMappings from "../components/PortMappings";
 import { portGroups } from "../lib/ports";
 import { logError } from "../lib/activityStore";
+import { t } from "../lib/i18n";
+import T from "../components/T";
 
 interface ContainerDetailPageProps {
   containerId: string;
@@ -28,6 +30,10 @@ interface ContainerDetailPageProps {
   onNavigate?: (target: string) => void;
   breadcrumbStack?: string | null;
 }
+
+// Example values, shown as placeholders: an image name and a tag, not prose.
+const EXAMPLE_NAME = "myapp";
+const DEFAULT_TAG = "latest";
 
 type DetailTab = "overview" | "logs" | "terminal" | "inspect" | "volumes" | "resources" | "export" | "files";
 
@@ -242,7 +248,7 @@ export default function ContainerDetailPage(props: ContainerDetailPageProps) {
       setFileContentPath(filePath);
     } catch (e) {
       logError(`Failed to read container file: ${e}`, `Container ${props.containerId}, path "${fullPath}"`);
-      showToast(`Failed to read file: ${e}`, "error");
+      showToast(t("Failed to read file: {error}", { error: String(e) }), "error");
     }
   };
 
@@ -250,20 +256,20 @@ export default function ContainerDetailPage(props: ContainerDetailPageProps) {
   const doCommit = async () => {
     const repo = commitRepo().trim();
     if (!repo) {
-      showToast("Repository name is required", "error");
+      showToast(t("Repository name is required"), "error");
       return;
     }
     setCommitting(true);
     try {
       const tag = commitTag().trim() || "latest";
       await invoke("commit_container", { id: props.containerId, repo, tag });
-      showToast(`Image created: ${repo}:${tag}`, "success");
+      showToast(t("Image created: {image}", { image: `${repo}:${tag}` }), "success");
       setShowCommitDialog(false);
       setCommitRepo("");
       setCommitTag("latest");
     } catch (e) {
       logError(`Failed to commit container: ${e}`, `Container ${container()?.name || props.containerId}`);
-      showToast(`Commit failed: ${e}`, "error");
+      showToast(t("Commit failed: {error}", { error: String(e) }), "error");
     } finally {
       setCommitting(false);
     }
@@ -273,17 +279,17 @@ export default function ContainerDetailPage(props: ContainerDetailPageProps) {
   const doExportTar = async () => {
     const path = exportTarPath().trim();
     if (!path) {
-      showToast("File path is required", "error");
+      showToast(t("File path is required"), "error");
       return;
     }
     setExportingTar(true);
     try {
       await invoke("export_container_tar", { id: props.containerId, path });
-      showToast(`Container exported to ${path}`, "success");
+      showToast(t("Container exported to {path}", { path }), "success");
       setExportTarPath("");
     } catch (e) {
       logError(`Failed to export container: ${e}`, `Container ${container()?.name || props.containerId}`);
-      showToast(`Export failed: ${e}`, "error");
+      showToast(t("Export failed: {error}", { error: String(e) }), "error");
     } finally {
       setExportingTar(false);
     }
@@ -305,11 +311,11 @@ export default function ContainerDetailPage(props: ContainerDetailPageProps) {
     }
     try {
       await invoke("rename_container", { id: props.containerId, name: newName });
-      showToast(`Container renamed to "${newName}"`, "success");
+      showToast(t("Container renamed to \"{name}\"", { name: newName }), "success");
       await fetchContainer();
     } catch (e) {
       logError(`Failed to rename container: ${e}`, `Container ${c.name}`);
-      showToast(`Rename failed: ${e}`, "error");
+      showToast(t("Rename failed: {error}", { error: String(e) }), "error");
     }
     setRenaming(false);
   };
@@ -366,13 +372,13 @@ export default function ContainerDetailPage(props: ContainerDetailPageProps) {
         containerName: c.name,
         port,
       });
-      showToast(`Exposed ${c.name} at ${fullHostname}`, "success");
+      showToast(t("Exposed {name} at {hostname}", { name: c.name, hostname: fullHostname }), "success");
       // stays open on the new route, so its page is one click away
       setExistingRoute({ hostname: fullHostname, url: `https://${fullHostname}` });
       setRoutesVersion((v) => v + 1);
     } catch (err) {
       logError(`Failed to expose container: ${err}`);
-      showToast(`Failed to expose: ${err}`, "error");
+      showToast(t("Failed to expose: {error}", { error: String(err) }), "error");
     }
     setExposing(false);
   };
@@ -382,13 +388,13 @@ export default function ContainerDetailPage(props: ContainerDetailPageProps) {
     if (!route) return;
     try {
       await invoke("gateway_remove_route", { hostname: route.hostname });
-      showToast(`Route ${route.hostname} removed`, "success");
+      showToast(t("Route {hostname} removed", { hostname: route.hostname }), "success");
       setShowExposeDialog(false);
       setExistingRoute(null);
       setRoutesVersion((v) => v + 1);
     } catch (err) {
       logError(`Failed to remove route: ${err}`);
-      showToast(`Failed to remove: ${err}`, "error");
+      showToast(t("Failed to remove: {error}", { error: String(err) }), "error");
     }
   };
 
@@ -420,13 +426,13 @@ export default function ContainerDetailPage(props: ContainerDetailPageProps) {
       params.restart_policy = editRestart();
 
       await invoke("update_container", params);
-      showToast("Resources updated", "success");
+      showToast(t("Resources updated"), "success");
       // Re-fetch to reflect new values
       await fetchInspect();
     } catch (err) {
       const cName = container()?.name || props.containerId;
       logError(`Failed to update container resources: ${err}`, `Container "${cName}"`);
-      showToast(`Update failed: ${err}`, "error");
+      showToast(t("Update failed: {error}", { error: String(err) }), "error");
     }
     setResourceSaving(false);
   };
@@ -435,12 +441,12 @@ export default function ContainerDetailPage(props: ContainerDetailPageProps) {
     setActionInProgress(true);
     try {
       await invoke(action, { id: props.containerId });
-      showToast(`Container ${action.replace("_container", "")} successful`, "success");
+      showToast(action === "start_container" ? t("Container start successful") : t("Container stop successful"), "success");
       await fetchContainer();
     } catch (err) {
       const cName = container()?.name || props.containerId;
       logError(`Failed to ${action.replace("_container", "")} container: ${err}`, `Container "${cName}"`);
-      showToast(`${action} failed: ${err}`, "error");
+      showToast(action === "start_container" ? t("Start failed: {error}", { error: String(err) }) : t("Stop failed: {error}", { error: String(err) }), "error");
     }
     setActionInProgress(false);
   };
@@ -450,12 +456,12 @@ export default function ContainerDetailPage(props: ContainerDetailPageProps) {
     try {
       await invoke("stop_container", { id: props.containerId });
       await invoke("start_container", { id: props.containerId });
-      showToast("Container restart successful", "success");
+      showToast(t("Container restart successful"), "success");
       await fetchContainer();
     } catch (err) {
       const cName = container()?.name || props.containerId;
       logError(`Failed to restart container: ${err}`, `Container "${cName}"`);
-      showToast(`Restart failed: ${err}`, "error");
+      showToast(t("Restart failed: {error}", { error: String(err) }), "error");
     }
     setActionInProgress(false);
   };
@@ -463,16 +469,16 @@ export default function ContainerDetailPage(props: ContainerDetailPageProps) {
   const doRemove = async () => {
     const c = container();
     if (!c) return;
-    if (!await confirmDanger("Remove container", `Remove container '${c.name}'? This cannot be undone.`)) return;
+    if (!await confirmDanger(t("Remove container"), t("Remove container '{name}'? This cannot be undone.", { name: c.name }))) return;
     setActionInProgress(true);
     try {
       await invoke("remove_container", { id: props.containerId });
-      showToast("Container removed", "success");
+      showToast(t("Container removed"), "success");
       props.onBack();
     } catch (err) {
       const cName = container()?.name || props.containerId;
       logError(`Failed to remove container: ${err}`, `Container "${cName}"`);
-      showToast(`Remove failed: ${err}`, "error");
+      showToast(t("Remove failed: {error}", { error: String(err) }), "error");
       setActionInProgress(false);
     }
   };
@@ -507,12 +513,12 @@ export default function ContainerDetailPage(props: ContainerDetailPageProps) {
         items={
           props.breadcrumbStack
             ? [
-                { label: "Containers", onClick: () => props.onNavigate?.("containers") },
+                { label: t("Containers"), onClick: () => props.onNavigate?.("containers") },
                 { label: props.breadcrumbStack, onClick: () => props.onNavigate?.(`stack:${props.breadcrumbStack}`) },
                 { label: container()?.name ?? "..." },
               ]
             : [
-                { label: "Containers", onClick: () => props.onBack() },
+                { label: t("Containers"), onClick: () => props.onBack() },
                 { label: container()?.name ?? "..." },
               ]
         }
@@ -523,7 +529,7 @@ export default function ContainerDetailPage(props: ContainerDetailPageProps) {
 
         <Show when={container()} fallback={
           <div class="detail-page-info">
-            <div class="detail-page-name">Loading...</div>
+            <div class="detail-page-name">{t("Loading...")}</div>
           </div>
         }>
           {(c) => (
@@ -533,13 +539,13 @@ export default function ContainerDetailPage(props: ContainerDetailPageProps) {
                   <div
                     class="detail-page-name"
                     onClick={startRename}
-                    title="Click to rename"
+                    title={t("Click to rename")}
                     style={{ cursor: "pointer" }}
                   >
                     {c().name}
                     <span class={`state-badge detail-state ${stateClass(c().state)}`}>
                       <Show when={c().state === "Running"}><span class="detail-state-dot" /></Show>
-                      {c().state}{c().state === "Running" && c().health_status === "healthy" ? " · Healthy" : c().state === "Running" && c().health_status === "unhealthy" ? " · Unhealthy" : ""}
+                      {containerStateLabel(c().state)}{c().state === "Running" && c().health_status === "healthy" ? ` · ${t("Healthy")}` : c().state === "Running" && c().health_status === "unhealthy" ? ` · ${t("Unhealthy")}` : ""}
                     </span>
                     <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#8b949e" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style={{ "margin-left": "6px", "vertical-align": "middle", opacity: "0.6" }}><path d="M17 3a2.83 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/></svg>
                   </div>
@@ -565,12 +571,12 @@ export default function ContainerDetailPage(props: ContainerDetailPageProps) {
                         border: "1px solid #58a6ff",
                       }}
                     />
-                    <button class="btn btn-primary" style={{ padding: "4px 12px", "font-size": "12px" }} onClick={doRename}>Save</button>
-                    <button class="btn" style={{ padding: "4px 12px", "font-size": "12px" }} onClick={() => setRenaming(false)}>Cancel</button>
+                    <button class="btn btn-primary" style={{ padding: "4px 12px", "font-size": "12px" }} onClick={doRename}>{t("Save")}</button>
+                    <button class="btn" style={{ padding: "4px 12px", "font-size": "12px" }} onClick={() => setRenaming(false)}>{t("Cancel")}</button>
                   </div>
                 </Show>
                 <div class="detail-page-image" title={c().image}>
-                  <button class="image-ref" onClick={() => props.onNavigate?.(`image:${c().image.split("@")[0]}`)} title={`${c().image}\nShow it on the Images page`}>
+                  <button class="image-ref" onClick={() => props.onNavigate?.(`image:${c().image.split("@")[0]}`)} title={t("{image}\nShow it on the Images page", { image: c().image })}>
                     <Show when={splitImage(c().image).from}><span class="image-ref-from">{splitImage(c().image).from}/</span></Show>
                     <span class="image-ref-name">{splitImage(c().image).name}</span>
                     <Show when={splitImage(c().image).digest}><span class="image-ref-from">@{splitImage(c().image).digest}</span></Show>
@@ -585,28 +591,28 @@ export default function ContainerDetailPage(props: ContainerDetailPageProps) {
                 </Show>
                 <Show when={c().state !== "Running"}>
                   <button class="btn btn-sm btn-primary btn-iconed" onClick={() => doAction("start_container")} disabled={actionInProgress()}>
-                    <svg viewBox="0 0 24 24"><path d="M7 4l13 8-13 8z" /></svg>Start
+                    <svg viewBox="0 0 24 24"><path d="M7 4l13 8-13 8z" /></svg>{t("Start")}
                   </button>
                 </Show>
                 <Show when={c().state === "Running"}>
                   <button class="btn btn-sm btn-iconed" onClick={() => doAction("stop_container")} disabled={actionInProgress()}>
-                    <svg viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="1.5" /></svg>Stop
+                    <svg viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="1.5" /></svg>{t("Stop")}
                   </button>
                   <button class="btn btn-sm btn-iconed" onClick={doRestart} disabled={actionInProgress()}>
-                    <svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-3-6.2M20 4v5h-5" /></svg>Restart
+                    <svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-3-6.2M20 4v5h-5" /></svg>{t("Restart")}
                   </button>
                 </Show>
                 <button class="btn btn-sm btn-iconed" onClick={openExposeDialog} disabled={actionInProgress()}
-                  title="Give this container an https://….localhost address through the gateway">
-                  <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" /><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18" /></svg>Expose via gateway
+                  title={t("Give this container an https://….localhost address through the gateway")}>
+                  <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" /><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18" /></svg>{t("Expose via gateway")}
                 </button>
                 <button class="btn btn-sm btn-iconed" onClick={() => setShowCommitDialog(true)} disabled={actionInProgress()}
-                  title="Save the container's current file system as a new image">
-                  <svg viewBox="0 0 24 24"><path d="M12 3v12M7 10l5 5 5-5M4 21h16" /></svg>Save as image
+                  title={t("Save the container's current file system as a new image")}>
+                  <svg viewBox="0 0 24 24"><path d="M12 3v12M7 10l5 5 5-5M4 21h16" /></svg>{t("Save as image")}
                 </button>
                 <Show when={c().state !== "Running"}>
                   <button class="btn btn-sm btn-danger-outline" onClick={doRemove} disabled={actionInProgress()}>
-                    Remove
+                    {t("Remove")}
                   </button>
                 </Show>
               </div>
@@ -621,20 +627,20 @@ export default function ContainerDetailPage(props: ContainerDetailPageProps) {
           class={`detail-tab-item ${activeTab() === "overview" ? "active" : ""}`}
           onClick={() => switchTab("overview")}
         >
-          Overview
+          {t("Overview")}
         </button>
         <button
           class={`detail-tab-item ${activeTab() === "logs" ? "active" : ""}`}
           onClick={() => switchTab("logs")}
         >
-          Logs
+          {t("Logs")}
         </button>
         <Show when={container()?.state === "Running"}>
           <button
             class={`detail-tab-item ${activeTab() === "terminal" ? "active" : ""}`}
             onClick={() => switchTab("terminal")}
           >
-            Terminal
+            {t("Terminal")}
           </button>
         </Show>
         <Show when={container()?.state === "Running"}>
@@ -642,32 +648,32 @@ export default function ContainerDetailPage(props: ContainerDetailPageProps) {
             class={`detail-tab-item ${activeTab() === "files" ? "active" : ""}`}
             onClick={() => switchTab("files")}
           >
-            Files
+            {t("Files")}
           </button>
         </Show>
         <button
           class={`detail-tab-item ${activeTab() === "inspect" ? "active" : ""}`}
           onClick={() => switchTab("inspect")}
         >
-          Inspect
+          {t("Inspect")}
         </button>
         <button
           class={`detail-tab-item ${activeTab() === "volumes" ? "active" : ""}`}
           onClick={() => switchTab("volumes")}
         >
-          Volumes
+          {t("Volumes")}
         </button>
         <button
           class={`detail-tab-item ${activeTab() === "resources" ? "active" : ""}`}
           onClick={() => switchTab("resources")}
         >
-          Resources
+          {t("Resources")}
         </button>
         <button
           class={`detail-tab-item ${activeTab() === "export" ? "active" : ""}`}
           onClick={() => switchTab("export")}
         >
-          Export
+          {t("Export")}
         </button>
       </div>
 
@@ -716,9 +722,9 @@ export default function ContainerDetailPage(props: ContainerDetailPageProps) {
               {(c) => (
                 <div class="detail-info-section">
                   {/* Environment variables */}
-                  <h3 class="detail-section-title">Environment variables</h3>
+                  <h3 class="detail-section-title">{t("Environment variables")}</h3>
                   <Show when={getContainerEnv().length > 0} fallback={
-                    <div style={{ color: "#8b949e", padding: "8px 0" }}>Not available</div>
+                    <div style={{ color: "#8b949e", padding: "8px 0" }}>{t("Not available")}</div>
                   }>
                     <div class="detail-env-list">
                       <For each={getContainerEnv()}>
@@ -737,9 +743,9 @@ export default function ContainerDetailPage(props: ContainerDetailPageProps) {
                   </Show>
 
                   {/* Ports */}
-                  <h3 class="detail-section-title" style={{ "margin-top": "24px" }}>Port mappings</h3>
+                  <h3 class="detail-section-title" style={{ "margin-top": "24px" }}>{t("Port mappings")}</h3>
                   <Show when={c().ports.length > 0} fallback={
-                    <div style={{ color: "#8b949e", padding: "8px 0" }}>No ports exposed</div>
+                    <div style={{ color: "#8b949e", padding: "8px 0" }}>{t("No ports exposed")}</div>
                   }>
                     <div style={{ "margin-top": "8px" }}>
                       <PortMappings groups={portGroups(c().image, c().ports)} cards />
@@ -747,9 +753,9 @@ export default function ContainerDetailPage(props: ContainerDetailPageProps) {
                   </Show>
 
                   {/* Mounts */}
-                  <h3 class="detail-section-title" style={{ "margin-top": "24px" }}>Mounts</h3>
+                  <h3 class="detail-section-title" style={{ "margin-top": "24px" }}>{t("Mounts")}</h3>
                   <Show when={getContainerMounts().length > 0} fallback={
-                    <div style={{ color: "#8b949e", padding: "8px 0" }}>None</div>
+                    <div style={{ color: "#8b949e", padding: "8px 0" }}>{t("None")}</div>
                   }>
                     <For each={getContainerMounts()}>
                       {(m: any) => {
@@ -778,9 +784,9 @@ export default function ContainerDetailPage(props: ContainerDetailPageProps) {
                   </Show>
 
                   {/* Labels */}
-                  <h3 class="detail-section-title" style={{ "margin-top": "24px" }}>Labels</h3>
+                  <h3 class="detail-section-title" style={{ "margin-top": "24px" }}>{t("Labels")}</h3>
                   <Show when={Object.keys(c().labels).length > 0} fallback={
-                    <div style={{ color: "#8b949e", padding: "8px 0" }}>None</div>
+                    <div style={{ color: "#8b949e", padding: "8px 0" }}>{t("None")}</div>
                   }>
                     <For each={Object.entries(c().labels)}>
                       {([k, v]) => (
@@ -793,11 +799,11 @@ export default function ContainerDetailPage(props: ContainerDetailPageProps) {
 
                   {/* Diagnostics */}
                   <Show when={inspectData() && (c().state === "Exited" || c().state === "Dead" || c().state === "Created")}>
-                    <h3 class="detail-section-title" style={{ "margin-top": "24px", color: "#f85149" }}>Diagnostics</h3>
+                    <h3 class="detail-section-title" style={{ "margin-top": "24px", color: "#f85149" }}>{t("Diagnostics")}</h3>
                     <div style={{ background: "#da363311", border: "1px solid #da363333", "border-radius": "8px", padding: "14px", "font-size": "13px" }}>
                       <Show when={inspectData()?.exit_code !== undefined && inspectData()?.exit_code !== null}>
                         <div>
-                          <span style={{ color: "#8b949e" }}>Exit code:</span>{" "}
+                          <span style={{ color: "#8b949e" }}>{t("Exit code:")}</span>{" "}
                           <span class="mono" style={{ color: inspectData()?.exit_code === 0 ? "#3fb950" : "#f85149" }}>
                             {inspectData()?.exit_code}
                           </span>
@@ -805,30 +811,30 @@ export default function ContainerDetailPage(props: ContainerDetailPageProps) {
                       </Show>
                       <Show when={inspectData()?.error}>
                         <div style={{ "margin-top": "6px" }}>
-                          <span style={{ color: "#8b949e" }}>Error:</span>{" "}
+                          <span style={{ color: "#8b949e" }}>{t("Error:")}</span>{" "}
                           <span class="mono" style={{ color: "#f85149" }}>{inspectData()?.error}</span>
                         </div>
                       </Show>
                       <Show when={inspectData()?.oom_killed}>
                         <div style={{ "margin-top": "6px", color: "#f85149", "font-weight": "600" }}>
-                          Container was killed due to out-of-memory (OOM)
+                          {t("Container was killed due to out-of-memory (OOM)")}
                         </div>
                       </Show>
                       <Show when={inspectData()?.started_at}>
                         <div style={{ "margin-top": "6px" }}>
-                          <span style={{ color: "#8b949e" }}>Started:</span>{" "}
+                          <span style={{ color: "#8b949e" }}>{t("Started:")}</span>{" "}
                           <span class="mono">{inspectData()?.started_at}</span>
                         </div>
                       </Show>
                       <Show when={inspectData()?.finished_at}>
                         <div style={{ "margin-top": "6px" }}>
-                          <span style={{ color: "#8b949e" }}>Finished:</span>{" "}
+                          <span style={{ color: "#8b949e" }}>{t("Finished:")}</span>{" "}
                           <span class="mono">{inspectData()?.finished_at}</span>
                         </div>
                       </Show>
                       <Show when={!inspectData()?.error && inspectData()?.exit_code !== 0 && inspectData()?.exit_code !== undefined}>
                         <div style={{ "margin-top": "10px", color: "#8b949e", "font-style": "italic" }}>
-                          Tip: Check the Logs tab for more details about why this container exited.
+                          {t("Tip: Check the Logs tab for more details about why this container exited.")}
                         </div>
                       </Show>
                     </div>
@@ -843,9 +849,9 @@ export default function ContainerDetailPage(props: ContainerDetailPageProps) {
         <Show when={activeTab() === "volumes"}>
           <div class="detail-overview">
             <div class="detail-info-section">
-              <h3 class="detail-section-title">Mounts & volumes</h3>
+              <h3 class="detail-section-title">{t("Mounts & volumes")}</h3>
               <Show when={getContainerMounts().length > 0} fallback={
-                <div style={{ color: "#8b949e", padding: "8px 0" }}>No mounts configured for this container.</div>
+                <div style={{ color: "#8b949e", padding: "8px 0" }}>{t("No mounts configured for this container.")}</div>
               }>
                 <div style={{ display: "flex", "flex-direction": "column", gap: "12px" }}>
                   <For each={getContainerMounts()}>
@@ -887,9 +893,9 @@ export default function ContainerDetailPage(props: ContainerDetailPageProps) {
                             </span>
                           </div>
                           <div class="card-grid">
-                            <div class="card-label">Source</div>
+                            <div class="card-label">{t("Source")}</div>
                             <div class="card-value mono" style={{ "font-size": "12px", "word-break": "break-all" }}>{mountSource}</div>
-                            <div class="card-label">Destination</div>
+                            <div class="card-label">{t("Destination")}</div>
                             <div class="card-value mono" style={{ "font-size": "12px", "word-break": "break-all" }}>{mountDest}</div>
                           </div>
                           <Show when={volumeName && props.onNavigate}>
@@ -900,7 +906,7 @@ export default function ContainerDetailPage(props: ContainerDetailPageProps) {
                                 style={{ "font-size": "12px" }}
                               >
                                 <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5V19A9 3 0 0021 19V5"/><path d="M3 12A9 3 0 0021 12"/></svg>
-                                View volume
+                                {t("View volume")}
                               </button>
                               <button
                                 class="btn btn-sm"
@@ -908,7 +914,7 @@ export default function ContainerDetailPage(props: ContainerDetailPageProps) {
                                 style={{ "font-size": "12px" }}
                               >
                                 <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7v10c0 1.1.9 2 2 2h12a2 2 0 002-2V7"/><path d="M7 4h10a2 2 0 012 2v1H5V6a2 2 0 012-2z"/><line x1="9" y1="11" x2="15" y2="11"/></svg>
-                                Browse files
+                                {t("Browse files")}
                               </button>
                             </div>
                           </Show>
@@ -926,9 +932,9 @@ export default function ContainerDetailPage(props: ContainerDetailPageProps) {
         <Show when={activeTab() === "resources"}>
           <div class="detail-overview">
             <div class="detail-info-section">
-              <h3 class="detail-section-title">Resource limits</h3>
+              <h3 class="detail-section-title">{t("Resource limits")}</h3>
               <p style={{ color: "#8b949e", "font-size": "13px", "margin-bottom": "16px" }}>
-                Changes apply to the running container right away.{" "}
+                {t("Changes apply to the running container right away.")}{" "}
                 <HelpLink path="/docs/containers/#change-resource-limits-live" />
               </p>
 
@@ -941,10 +947,10 @@ export default function ContainerDetailPage(props: ContainerDetailPageProps) {
                   padding: "16px",
                 }}>
                   <div style={{ display: "flex", "align-items": "center", "justify-content": "space-between", "margin-bottom": "8px" }}>
-                    <label style={{ color: "#e6edf3", "font-size": "13px", "font-weight": "500" }}>Memory limit</label>
+                    <label style={{ color: "#e6edf3", "font-size": "13px", "font-weight": "500" }}>{t("Memory limit")}</label>
                     <Show when={inspectData()?.memory_limit}>
                       <span style={{ color: "#8b949e", "font-size": "12px" }}>
-                        Current: {formatBytes(inspectData()?.memory_limit || 0)}
+                        {t("Current: {value}", { value: formatBytes(inspectData()?.memory_limit || 0) })}
                       </span>
                     </Show>
                   </div>
@@ -952,15 +958,15 @@ export default function ContainerDetailPage(props: ContainerDetailPageProps) {
                     <input
                       type="text"
                       class="form-input"
-                      placeholder="e.g. 512 (MB)"
+                      placeholder={t("e.g. 512 (MB)")}
                       value={editMemory()}
                       onInput={(e) => setEditMemory(e.currentTarget.value)}
                       style={{ flex: "1" }}
                     />
-                    <span style={{ color: "#8b949e", "font-size": "13px", "min-width": "24px" }}>MB</span>
+                    <span style={{ color: "#8b949e", "font-size": "13px", "min-width": "24px" }}>{t("MB")}</span>
                   </div>
                   <div style={{ color: "#484f58", "font-size": "11px", "margin-top": "6px" }}>
-                    Leave empty for no limit. Supports values like 512, 1024, or 2048.
+                    {t("Leave empty for no limit. Supports values like 512, 1024, or 2048.")}
                   </div>
                 </div>
 
@@ -972,10 +978,10 @@ export default function ContainerDetailPage(props: ContainerDetailPageProps) {
                   padding: "16px",
                 }}>
                   <div style={{ display: "flex", "align-items": "center", "justify-content": "space-between", "margin-bottom": "8px" }}>
-                    <label style={{ color: "#e6edf3", "font-size": "13px", "font-weight": "500" }}>CPU limit</label>
+                    <label style={{ color: "#e6edf3", "font-size": "13px", "font-weight": "500" }}>{t("CPU limit")}</label>
                     <Show when={inspectData()?.cpu_limit}>
                       <span style={{ color: "#8b949e", "font-size": "12px" }}>
-                        Current: {inspectData()?.cpu_limit?.toFixed(2)} cores
+                        {t("Current: {cores} cores", { cores: inspectData()?.cpu_limit?.toFixed(2) })}
                       </span>
                     </Show>
                   </div>
@@ -983,15 +989,15 @@ export default function ContainerDetailPage(props: ContainerDetailPageProps) {
                     <input
                       type="text"
                       class="form-input"
-                      placeholder="e.g. 0.5, 1.0, 2.0"
+                      placeholder={t("e.g. 0.5, 1.0, 2.0")}
                       value={editCpu()}
                       onInput={(e) => setEditCpu(e.currentTarget.value)}
                       style={{ flex: "1" }}
                     />
-                    <span style={{ color: "#8b949e", "font-size": "13px", "min-width": "40px" }}>cores</span>
+                    <span style={{ color: "#8b949e", "font-size": "13px", "min-width": "40px" }}>{t("cores")}</span>
                   </div>
                   <div style={{ color: "#484f58", "font-size": "11px", "margin-top": "6px" }}>
-                    Leave empty for no limit. Use decimal values: 0.5 = half a core, 2.0 = two cores.
+                    {t("Leave empty for no limit. Use decimal values: 0.5 = half a core, 2.0 = two cores.")}
                   </div>
                 </div>
 
@@ -1003,25 +1009,25 @@ export default function ContainerDetailPage(props: ContainerDetailPageProps) {
                   padding: "16px",
                 }}>
                   <div style={{ display: "flex", "align-items": "center", "justify-content": "space-between", "margin-bottom": "8px" }}>
-                    <label style={{ color: "#e6edf3", "font-size": "13px", "font-weight": "500" }}>Restart policy</label>
+                    <label style={{ color: "#e6edf3", "font-size": "13px", "font-weight": "500" }}>{t("Restart policy")}</label>
                     <Show when={inspectData()?.restart_policy}>
                       <span style={{ color: "#8b949e", "font-size": "12px" }}>
-                        Current: {inspectData()?.restart_policy}
+                        {t("Current: {value}", { value: inspectData()?.restart_policy })}
                       </span>
                     </Show>
                   </div>
                   <Dropdown
                     value={editRestart()}
                     options={[
-                      { value: "no", label: "No" },
-                      { value: "always", label: "Always" },
-                      { value: "unless-stopped", label: "Unless stopped" },
-                      { value: "on-failure", label: "On failure" },
+                      { value: "no", label: t("No") },
+                      { value: "always", label: t("Always") },
+                      { value: "unless-stopped", label: t("Unless stopped") },
+                      { value: "on-failure", label: t("On failure") },
                     ]}
                     onChange={(v) => setEditRestart(v)}
                   />
                   <div style={{ color: "#484f58", "font-size": "11px", "margin-top": "6px" }}>
-                    Controls whether the container restarts automatically after exiting or on system reboot.
+                    {t("Controls whether the container restarts automatically after exiting or on system reboot.")}
                   </div>
                 </div>
 
@@ -1032,14 +1038,14 @@ export default function ContainerDetailPage(props: ContainerDetailPageProps) {
                     onClick={saveResources}
                     disabled={resourceSaving()}
                   >
-                    {resourceSaving() ? "Saving..." : "Apply changes"}
+                    {resourceSaving() ? t("Saving...") : t("Apply changes")}
                   </button>
                   <button
                     class="btn"
                     onClick={initResourceFields}
                     disabled={resourceSaving()}
                   >
-                    Reset
+                    {t("Reset")}
                   </button>
                 </div>
               </div>
@@ -1051,7 +1057,7 @@ export default function ContainerDetailPage(props: ContainerDetailPageProps) {
         <Show when={activeTab() === "files"}>
           <Show when={container()?.state === "Running"} fallback={
             <div style={{ padding: "24px", "text-align": "center", color: "#8b949e" }}>
-              File browser is only available for running containers.
+              {t("File browser is only available for running containers.")}
             </div>
           }>
             <div style={{ display: "flex", "flex-direction": "column", height: "100%" }}>
@@ -1060,7 +1066,7 @@ export default function ContainerDetailPage(props: ContainerDetailPageProps) {
                 <button
                   style={{ background: "none", border: "none", color: fileBrowserPath() === "/" || fileBrowserPath() === "" ? "#e6edf3" : "#58a6ff", cursor: "pointer", padding: "2px 6px", "font-size": "12px", "border-radius": "4px" }}
                   onClick={() => fetchContainerFiles("/")}
-                  title="Root"
+                  title={t("Root")}
                 >
                   <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style={{ "vertical-align": "middle" }}><path d="M4 20h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.93a2 2 0 0 1-1.66-.9l-.82-1.2A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13c0 1.1.9 2 2 2Z"/></svg>
                 </button>
@@ -1089,14 +1095,14 @@ export default function ContainerDetailPage(props: ContainerDetailPageProps) {
               <div style={{ flex: "1", overflow: "auto" }}>
                 <Show when={fileContent() !== null} fallback={
                   <Show when={!filesLoading()} fallback={
-                    <div style={{ padding: "20px", "text-align": "center", color: "#8b949e" }}><Spinner size={14} /> Loading files...</div>
+                    <div style={{ padding: "20px", "text-align": "center", color: "#8b949e" }}><Spinner size={14} /> {t("Loading files...")}</div>
                   }>
                     <Show when={files().length > 0} fallback={
                       <Show when={fileError()} fallback={
-                        <div style={{ padding: "20px", "text-align": "center", color: "#8b949e" }}>Empty directory</div>
+                        <div style={{ padding: "20px", "text-align": "center", color: "#8b949e" }}>{t("Empty directory")}</div>
                       }>
                         <div style={{ padding: "16px 20px", color: "#f85149", background: "rgba(248, 81, 73, 0.1)", "border-radius": "6px", margin: "12px 16px", "font-size": "13px" }}>
-                          <strong>Error:</strong> {fileError()}
+                          <strong>{t("Error:")}</strong> {fileError()}
                         </div>
                       </Show>
                     }>
@@ -1108,7 +1114,7 @@ export default function ContainerDetailPage(props: ContainerDetailPageProps) {
                           onClick={navigateUp}
                         >
                           <span style={{ color: "#8b949e", width: "16px", "text-align": "center", "flex-shrink": "0", "font-size": "10px" }}>{"\u25C0"}</span>
-                          <span>.. (parent)</span>
+                          <span>{t(".. (parent)")}</span>
                         </div>
                       </Show>
                       <For each={files()}>
@@ -1138,7 +1144,7 @@ export default function ContainerDetailPage(props: ContainerDetailPageProps) {
                   <div style={{ display: "flex", "flex-direction": "column", height: "100%" }}>
                     <div style={{ padding: "8px 16px", background: "#161b22", "border-bottom": "1px solid #21262d", display: "flex", "align-items": "center", "justify-content": "space-between" }}>
                       <span style={{ "font-size": "12px", color: "#e6edf3" }}>{fileContentPath()}</span>
-                      <button class="btn btn-sm" onClick={() => setFileContent(null)} style={{ "font-size": "11px", padding: "2px 8px" }}>Back</button>
+                      <button class="btn btn-sm" onClick={() => setFileContent(null)} style={{ "font-size": "11px", padding: "2px 8px" }}>{t("Back")}</button>
                     </div>
                     <pre style={{
                       padding: "12px 16px",
@@ -1163,9 +1169,9 @@ export default function ContainerDetailPage(props: ContainerDetailPageProps) {
         <Show when={activeTab() === "export"}>
           <div class="detail-export">
             <div class="detail-info-section">
-              <h3 class="detail-section-title">Docker run command</h3>
+              <h3 class="detail-section-title">{t("Docker run command")}</h3>
               <Show when={dockerRunCmd()} fallback={
-                <div style={{ color: "#8b949e", padding: "8px 0" }}>Loading...</div>
+                <div style={{ color: "#8b949e", padding: "8px 0" }}>{t("Loading...")}</div>
               }>
                 {(cmd) => (
                   <div class="detail-export-block">
@@ -1174,15 +1180,15 @@ export default function ContainerDetailPage(props: ContainerDetailPageProps) {
                       class="btn btn-sm detail-export-copy"
                       onClick={() => copyToClipboard(cmd())}
                     >
-                      Copy
+                      {t("Copy")}
                     </button>
                   </div>
                 )}
               </Show>
 
-              <h3 class="detail-section-title" style={{ "margin-top": "24px" }}>Compose YAML</h3>
+              <h3 class="detail-section-title" style={{ "margin-top": "24px" }}>{t("Compose YAML")}</h3>
               <Show when={composeYaml()} fallback={
-                <div style={{ color: "#8b949e", padding: "8px 0" }}>Loading...</div>
+                <div style={{ color: "#8b949e", padding: "8px 0" }}>{t("Loading...")}</div>
               }>
                 {(yaml) => (
                   <div class="detail-export-block">
@@ -1191,14 +1197,14 @@ export default function ContainerDetailPage(props: ContainerDetailPageProps) {
                       class="btn btn-sm detail-export-copy"
                       onClick={() => copyToClipboard(yaml())}
                     >
-                      Copy
+                      {t("Copy")}
                     </button>
                   </div>
                 )}
               </Show>
-              <h3 class="detail-section-title" style={{ "margin-top": "24px" }}>Export filesystem to tar</h3>
+              <h3 class="detail-section-title" style={{ "margin-top": "24px" }}>{t("Export filesystem to tar")}</h3>
               <p style={{ color: "#8b949e", "font-size": "13px", "margin-bottom": "12px" }}>
-                Saves the container's files, as they are now, to a tar archive.{" "}
+                {t("Saves the container's files, as they are now, to a tar archive.")}{" "}
                 <HelpLink path="/docs/containers/#export-a-container" />
               </p>
               <div style={{ display: "flex", gap: "8px", "align-items": "center" }}>
@@ -1217,7 +1223,7 @@ export default function ContainerDetailPage(props: ContainerDetailPageProps) {
                   onClick={doExportTar}
                   disabled={exportingTar() || !exportTarPath().trim()}
                 >
-                  {exportingTar() ? (<><Spinner size={12} />{" Exporting..."}</>) : "Export"}
+                  {exportingTar() ? (<><Spinner size={12} />{" "}{t("Exporting...")}</>) : t("Export")}
                 </button>
               </div>
             </div>
@@ -1236,8 +1242,8 @@ export default function ContainerDetailPage(props: ContainerDetailPageProps) {
               <div class="modal-head-main">
                 <span class="modal-icon"><svg viewBox="0 0 24 24"><path d="M12 3v12M7 10l5 5 5-5M4 21h16" /></svg></span>
                 <div>
-                  <h2 class="modal-title">Save as image</h2>
-                  <div class="modal-subtitle">A new image with this container's files as they are now.</div>
+                  <h2 class="modal-title">{t("Save as image")}</h2>
+                  <div class="modal-subtitle">{t("A new image with this container's files as they are now.")}</div>
                 </div>
               </div>
               <button class="modal-close" onClick={() => setShowCommitDialog(false)}>{"\u00d7"}</button>
@@ -1246,35 +1252,35 @@ export default function ContainerDetailPage(props: ContainerDetailPageProps) {
               <div class="modal-body">
                 <div class="form-row">
                   <div class="form-group" style={{ flex: 2 }}>
-                    <label class="form-label">Repository</label>
+                    <label class="form-label">{t("Repository")}</label>
                     <input
                       class="form-input mono"
                       type="text"
-                      placeholder="myapp"
+                      placeholder={EXAMPLE_NAME}
                       value={commitRepo()}
                       onInput={(e) => setCommitRepo(e.currentTarget.value)}
                       autofocus
                     />
                   </div>
                   <div class="form-group" style={{ flex: 1 }}>
-                    <label class="form-label">Tag</label>
+                    <label class="form-label">{t("Tag")}</label>
                     <input
                       class="form-input mono"
                       type="text"
-                      placeholder="latest"
+                      placeholder={DEFAULT_TAG}
                       value={commitTag()}
                       onInput={(e) => setCommitTag(e.currentTarget.value)}
                     />
                   </div>
                 </div>
                 <span class="form-hint">
-                  It appears on the Images page as <span class="mono">{commitRepo().trim() || "myapp"}:{commitTag().trim() || "latest"}</span>.
+                  <T text="It appears on the Images page as {image}." image={<span class="mono">{commitRepo().trim() || "myapp"}:{commitTag().trim() || "latest"}</span>} />
                 </span>
               </div>
               <div class="modal-footer">
-                <button type="button" class="btn" onClick={() => setShowCommitDialog(false)} disabled={committing()}>Cancel</button>
+                <button type="button" class="btn" onClick={() => setShowCommitDialog(false)} disabled={committing()}>{t("Cancel")}</button>
                 <button type="submit" class="btn btn-primary" disabled={committing() || !commitRepo().trim()}>
-                  {committing() ? "Saving..." : "Save as image"}
+                  {committing() ? t("Saving...") : t("Save as image")}
                 </button>
               </div>
             </form>
@@ -1289,19 +1295,19 @@ export default function ContainerDetailPage(props: ContainerDetailPageProps) {
           onClick={(e) => { if ((e.currentTarget as any).__mdTarget === e.target && (e.target as HTMLElement).classList.contains("modal-overlay")) setShowExposeDialog(false); }}>
           <div class="modal-dialog">
             <div class="modal-header">
-              <h2 class="modal-title">{existingRoute() ? "Gateway route" : "Expose via gateway"}</h2>
+              <h2 class="modal-title">{existingRoute() ? t("Gateway route") : t("Expose via gateway")}</h2>
               <button class="modal-close" onClick={() => setShowExposeDialog(false)}>{"\u00d7"}</button>
             </div>
             <Show when={existingRoute()} fallback={
               <form onSubmit={handleExpose}>
                 <div class="modal-body">
                   <div class="form-group">
-                    <label class="form-label">Hostname <span style={{ color: "#f85149" }}>*</span></label>
+                    <label class="form-label">{t("Hostname")} <span style={{ color: "#f85149" }}>*</span></label>
                     <div style={{ display: "flex", "align-items": "center", gap: "4px" }}>
                       <input
                         class="form-input"
                         type="text"
-                        placeholder="myapp"
+                        placeholder={EXAMPLE_NAME}
                         value={exposeHostname()}
                         onInput={(e) => setExposeHostname(e.currentTarget.value)}
                         autofocus
@@ -1311,7 +1317,7 @@ export default function ContainerDetailPage(props: ContainerDetailPageProps) {
                     </div>
                   </div>
                   <div class="form-group">
-                    <label class="form-label">Port <span style={{ color: "#f85149" }}>*</span></label>
+                    <label class="form-label">{t("Port")} <span style={{ color: "#f85149" }}>*</span></label>
                     <input
                       class="form-input"
                       type="number"
@@ -1323,14 +1329,14 @@ export default function ContainerDetailPage(props: ContainerDetailPageProps) {
                   </div>
                   <Show when={exposeHostname().trim()}>
                     <div style={{ "font-size": "12px", color: "#8b949e", "margin-top": "8px" }}>
-                      URL: <span class="mono" style={{ color: "#58a6ff" }}>https://{exposeHostname().includes(".") ? exposeHostname() : `${exposeHostname()}.${exposeDomain()}`}</span>
+                      <T text="URL: {url}" url={<span class="mono" style={{ color: "#58a6ff" }}>https://{exposeHostname().includes(".") ? exposeHostname() : `${exposeHostname()}.${exposeDomain()}`}</span>} />
                     </div>
                   </Show>
                 </div>
                 <div class="modal-footer">
-                  <button type="button" class="btn" onClick={() => setShowExposeDialog(false)} disabled={exposing()}>Cancel</button>
+                  <button type="button" class="btn" onClick={() => setShowExposeDialog(false)} disabled={exposing()}>{t("Cancel")}</button>
                   <button type="submit" class="btn btn-primary" disabled={exposing() || !exposeHostname().trim()}>
-                    {exposing() ? "Exposing..." : "Expose"}
+                    {exposing() ? t("Exposing...") : t("Expose")}
                   </button>
                 </div>
               </form>
@@ -1338,23 +1344,23 @@ export default function ContainerDetailPage(props: ContainerDetailPageProps) {
               {(route) => (
                 <div class="modal-body">
                   <p style={{ color: "#c9d1d9", "font-size": "13px", "margin-bottom": "12px" }}>
-                    This container is exposed via the gateway.
+                    {t("This container is exposed via the gateway.")}
                   </p>
                   <div class="card" style={{ "margin-bottom": "16px" }}>
                     <div class="card-grid">
-                      <span class="card-label">Hostname</span>
+                      <span class="card-label">{t("Hostname")}</span>
                       <span class="card-value mono">{route().hostname}</span>
-                      <span class="card-label">URL</span>
-                      <a href={route().url} class="card-value mono" style={{ color: "#58a6ff", "text-decoration": "none" }} title={`Open ${route().url}`}
+                      <span class="card-label">{t("URL")}</span>
+                      <a href={route().url} class="card-value mono" style={{ color: "#58a6ff", "text-decoration": "none" }} title={t("Open {url}", { url: route().url })}
                         onClick={(e) => { e.preventDefault(); void shellOpen(route().url); }}>{route().url}</a>
                     </div>
                   </div>
                   <div style={{ display: "flex", gap: "8px", "justify-content": "flex-end" }}>
-                    <button class="btn" onClick={() => setShowExposeDialog(false)}>Close</button>
+                    <button class="btn" onClick={() => setShowExposeDialog(false)}>{t("Close")}</button>
                     <button class="btn" style={{ color: "#f85149", "border-color": "#f85149" }} onClick={handleUnexpose}>
-                      Remove route
+                      {t("Remove route")}
                     </button>
-                    <button class="btn btn-primary" onClick={() => void shellOpen(route().url)}>Open</button>
+                    <button class="btn btn-primary" onClick={() => void shellOpen(route().url)}>{t("Open")}</button>
                   </div>
                 </div>
               )}

@@ -1,6 +1,7 @@
 import { createEffect, createSignal, For, Show, onCleanup } from "solid-js";
 import { open as shellOpen } from "@tauri-apps/plugin-shell";
 import type { PortGroup } from "../lib/ports";
+import { t, tn } from "../lib/i18n";
 
 /** How many ports a row shows before "+N". */
 const INLINE = 2;
@@ -20,7 +21,9 @@ const isLink = (g: PortGroup) => !!g.hostPort && !g.to && !g.protocol.startsWith
 const url = (g: PortGroup) => `${[443, 8443, 9443].includes(g.hostPort!) ? "https" : "http"}://localhost:${g.hostPort}`;
 
 function describe(g: PortGroup): string {
-  const where = g.hostPort ? `localhost:${hostText(g)} → container ${containerText(g)}` : `container ${containerText(g)}, not published`;
+  const where = g.hostPort
+    ? t("localhost:{host} → container {port}", { host: hostText(g), port: containerText(g) })
+    : t("container {port}, not published", { port: containerText(g) });
   return [where, g.label, g.protocol.toUpperCase()].filter(Boolean).join(" · ");
 }
 
@@ -31,7 +34,7 @@ function Chip(props: { g: PortGroup }) {
         class="port-chip port-chip-web"
         href={url(props.g)}
         onClick={(e) => { e.preventDefault(); e.stopPropagation(); void shellOpen(url(props.g)); }}
-        title={`Open ${url(props.g)}\n${describe(props.g)}`}
+        title={`${t("Open {url}", { url: url(props.g) })}\n${describe(props.g)}`}
       >
         {hostText(props.g)}
       </a>
@@ -74,12 +77,12 @@ export default function PortLinks(props: { groups: PortGroup[] }) {
       <For each={inline()}>{(g) => <Chip g={g} />}</For>
       <Show when={hidden() > 0}>
         <span class="port-more-wrap" ref={wrapper} onClick={(e) => e.stopPropagation()}>
-          <button type="button" class={`port-chip port-more ${open() ? "open" : ""}`} onClick={toggle} title={`${sorted().length} ports`}>
+          <button type="button" class={`port-chip port-more ${open() ? "open" : ""}`} onClick={toggle} title={tn(sorted().length, "{count} port", "{count} ports")}>
             +{hidden()}
           </button>
           <Show when={open()}>
             <div class="port-pop">
-              <div class="port-pop-title">{sorted().length} ports</div>
+              <div class="port-pop-title">{tn(sorted().length, "{count} port", "{count} ports")}</div>
               <For each={sorted()}>
                 {(g) => (
                   <div class={`port-pop-row ${isLink(g) ? "port-pop-row-web" : ""}`} title={describe(g)} onClick={() => isLink(g) && void shellOpen(url(g))}>

@@ -7,6 +7,10 @@ import { confirm } from "./ConfirmDialog";
 import { getOllamaSetupState, getOllamaSetupStatus, isOllamaSetupRunning } from "../lib/ollamaSetup";
 import { useHealth } from "../lib/healthStore";
 import { onOrcaEvent } from "../lib/events";
+import { t, tn } from "../lib/i18n";
+
+/** A product name, never translated. */
+const DOCKER = "Docker";
 
 interface StatusBarProps {
   onNavigate?: (page: string) => void;
@@ -51,11 +55,11 @@ export default function StatusBar(props: StatusBarProps) {
     if (!info) return;
 
     const confirmed = await confirm({
-      title: "Update available",
-      message: `Update to Orca Desktop v${info.version}? The app will download the update and restart.`,
+      title: t("Update available"),
+      message: t("Update to Orca Desktop v{version}? The app will download the update and restart.", { version: info.version }),
       details: info.body,
       width: info.body ? "min(720px, 90vw)" : undefined,
-      confirmLabel: "Update",
+      confirmLabel: t("Update"),
     });
     if (!confirmed) return;
 
@@ -64,7 +68,7 @@ export default function StatusBar(props: StatusBarProps) {
       const { check } = await import("@tauri-apps/plugin-updater");
       const update = await check();
       if (update) {
-        showToast("Downloading update...", "info");
+        showToast(t("Downloading update..."), "info");
         // Stop the daemon before installing so the installer can replace the binary
         try { await invoke("stop_daemon"); } catch { /* ignore */ }
         await update.downloadAndInstall();
@@ -72,7 +76,7 @@ export default function StatusBar(props: StatusBarProps) {
         await relaunch();
       }
     } catch (e) {
-      showToast(`Update failed: ${e}`, "error");
+      showToast(t("Update failed: {error}", { error: String(e) }), "error");
       setInstalling(false);
     }
   };
@@ -82,7 +86,7 @@ export default function StatusBar(props: StatusBarProps) {
     // Check for updates after 5 seconds, then every hour. The initial
     // setTimeout handle must be captured so we can cancel it if the
     // component unmounts before the 5s elapses.
-    const t = setTimeout(checkUpdate, 5000);
+    const firstCheck = setTimeout(checkUpdate, 5000);
     const updateInterval = setInterval(checkUpdate, 3600000);
     getVersion().then((v) => { if (!disposed) setAppVersion(v); }).catch(() => {});
     // The active host only changes through a host switch.
@@ -107,7 +111,7 @@ export default function StatusBar(props: StatusBarProps) {
     onCleanup(() => {
       offFromAi();
       disposed = true;
-      clearTimeout(t);
+      clearTimeout(firstCheck);
       clearInterval(updateInterval);
       document.removeEventListener("orca-host-switch", pollActiveHost);
     });
@@ -136,41 +140,41 @@ export default function StatusBar(props: StatusBarProps) {
     <div class="status-bar">
       <div class="status-bar-left">
         <Show when={activeHost()}>
-          <span class="status-bar-item" title={activeHost()!.is_remote ? `Connected to ${activeHost()!.url}` : "Local daemon"}>
+          <span class="status-bar-item" title={activeHost()!.is_remote ? t("Connected to {url}", { url: activeHost()!.url }) : t("Local daemon")}>
             <span class="status-bar-dot" style={{ background: activeHost()!.is_remote ? "#58a6ff" : "#3fb950" }} />
-            {activeHost()!.name}
+            {activeHost()!.is_remote ? activeHost()!.name : t("Local")}
           </span>
           <span class="status-bar-separator" />
         </Show>
         <Show when={health()?.docker_connected}>
           <span class="status-bar-item">
             <span class="status-bar-dot" style={{ background: "#3fb950" }} />
-            Docker
+            {DOCKER}
           </span>
         </Show>
         <Show when={health()?.docker_connected === false}>
           <span class="status-bar-item">
             <span class="status-bar-dot" style={{ background: "#f85149" }} />
-            Disconnected
+            {t("Disconnected")}
           </span>
         </Show>
 
         <Show when={health()?.system_resources}>
           <span class="status-bar-separator" />
-          <span class="status-bar-item" title={`CPU: ${health()!.system_resources!.cpu_count} cores`}>
-            CPU {health()!.system_resources!.cpu_count}
+          <span class="status-bar-item" title={tn(health()!.system_resources!.cpu_count, "CPU: {count} core", "CPU: {count} cores")}>
+            {t("CPU {count}", { count: health()!.system_resources!.cpu_count })}
           </span>
           <span class="status-bar-separator" />
-          <span class="status-bar-item" title={`Memory: ${memPercent().toFixed(0)}% used`}>
-            RAM
+          <span class="status-bar-item" title={t("Memory: {percent}% used", { percent: memPercent().toFixed(0) })}>
+            {t("RAM")}
             <span class="status-bar-mini-bar">
               <span class="status-bar-mini-fill" style={{ width: `${memPercent()}%`, background: barColor(memPercent()) }} />
             </span>
             {memPercent().toFixed(0)}%
           </span>
           <span class="status-bar-separator" />
-          <span class="status-bar-item" title={`Disk: ${diskPercent().toFixed(0)}% used`}>
-            Disk
+          <span class="status-bar-item" title={t("Disk: {percent}% used", { percent: diskPercent().toFixed(0) })}>
+            {t("Disk")}
             <span class="status-bar-mini-bar">
               <span class="status-bar-mini-fill" style={{ width: `${diskPercent()}%`, background: barColor(diskPercent()) }} />
             </span>
@@ -180,8 +184,8 @@ export default function StatusBar(props: StatusBarProps) {
 
         <Show when={health()?.gpu}>
           <span class="status-bar-separator" />
-          <span class="status-bar-item" title={`GPU: ${health()!.gpu!.name}`}>
-            GPU
+          <span class="status-bar-item" title={t("GPU: {name}", { name: health()!.gpu!.name })}>
+            {t("GPU")}
             <span class="status-bar-mini-bar">
               <span class="status-bar-mini-fill" style={{ width: `${Math.round(health()!.gpu!.memory_used_mb / health()!.gpu!.memory_total_mb * 100)}%`, background: barColor(Math.round(health()!.gpu!.memory_used_mb / health()!.gpu!.memory_total_mb * 100)) }} />
             </span>
@@ -195,7 +199,7 @@ export default function StatusBar(props: StatusBarProps) {
             class="status-bar-item status-bar-warning status-bar-clickable"
             onClick={() => props.onNavigate?.("environment")}
           >
-            ⚠ {health()!.warnings.length} warning{health()!.warnings.length > 1 ? "s" : ""}
+            ⚠ {tn(health()!.warnings.length, "{count} warning", "{count} warnings")}
           </span>
         </Show>
 
@@ -231,8 +235,8 @@ export default function StatusBar(props: StatusBarProps) {
             disabled={installing()}
           >
             {installing()
-              ? "Installing..."
-              : `Update available: v${updateAvailable()!.version}`}
+              ? t("Installing...")
+              : t("Update available: v{version}", { version: updateAvailable()!.version })}
           </button>
         </Show>
         <Show when={appVersion()}>

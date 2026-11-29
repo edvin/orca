@@ -11,6 +11,7 @@ import CopyButton from "../components/CopyButton";
 import Breadcrumb from "../components/Breadcrumb";
 import Spinner from "../components/Spinner";
 import { logError } from "../lib/activityStore";
+import { t, tn } from "../lib/i18n";
 
 interface VolumeDetailPageProps {
   volumeName: string;
@@ -90,7 +91,7 @@ export default function VolumeDetailPage(props: VolumeDetailPageProps) {
       setFileContentPath(path);
     } catch (e) {
       logError(`Failed to read volume file: ${e}`, `Volume "${props.volumeName}", path "${path}"`);
-      showToast(`Failed to read file: ${e}`, "error");
+      showToast(t("Failed to read file: {error}", { error: String(e) }), "error");
     }
     setFileContentLoading(false);
   };
@@ -113,15 +114,15 @@ export default function VolumeDetailPage(props: VolumeDetailPageProps) {
   const [removing, setRemoving] = createSignal(false);
   const doRemove = async () => {
     if (removing()) return;
-    if (!await confirmDanger("Remove volume", `Remove volume "${props.volumeName}"? This will permanently delete the volume data.`)) return;
+    if (!await confirmDanger(t("Remove volume"), t("Remove volume \"{name}\"? This will permanently delete the volume data.", { name: props.volumeName }))) return;
     setRemoving(true);
     try {
       await invoke("remove_volume", { name: props.volumeName });
-      showToast(`Volume "${props.volumeName}" removed`, "success");
+      showToast(t("Volume \"{name}\" removed", { name: props.volumeName }), "success");
       props.onBack();
     } catch (err) {
       logError(`Failed to remove volume: ${err}`, `Volume "${props.volumeName}"`);
-      showToast(`Failed to remove volume: ${err}`, "error");
+      showToast(t("Failed to remove volume: {error}", { error: String(err) }), "error");
       setRemoving(false);
     }
   };
@@ -178,9 +179,9 @@ export default function VolumeDetailPage(props: VolumeDetailPageProps) {
       a.download = `volume-${props.volumeName}-listing.txt`;
       a.click();
       URL.revokeObjectURL(url);
-      showToast("File listing exported", "success");
+      showToast(t("File listing exported"), "success");
     } catch (e) {
-      showToast(`Failed to export listing: ${e}`, "error");
+      showToast(t("Failed to export listing: {error}", { error: String(e) }), "error");
     }
   };
 
@@ -191,7 +192,7 @@ export default function VolumeDetailPage(props: VolumeDetailPageProps) {
       {/* Breadcrumb */}
       <Breadcrumb
         items={[
-          { label: "Volumes", onClick: () => props.onBack() },
+          { label: t("Volumes"), onClick: () => props.onBack() },
           { label: volume() ? volumeTitle(volume()!) : props.volumeName.slice(0, 24) },
         ]}
       />
@@ -200,7 +201,7 @@ export default function VolumeDetailPage(props: VolumeDetailPageProps) {
       <div class="detail-page-header">
         <Show when={volume()} fallback={
           <div class="detail-page-info">
-            <div class="detail-page-name">Loading...</div>
+            <div class="detail-page-name">{t("Loading...")}</div>
           </div>
         }>
           {(v) => (
@@ -210,26 +211,26 @@ export default function VolumeDetailPage(props: VolumeDetailPageProps) {
                   {volumeTitle(v())}
                   <Show when={volumeStack(v())}><span class="nl-tag nl-tag-compose">{volumeStack(v())}</span></Show>
                   <span class={`state-badge detail-state ${users().length ? "state-running" : "vl-tag-unused"}`}>
-                    {users().length ? `In use by ${users().length}` : "Unused"}
+                    {users().length ? tn(users().length, "In use by {count}", "In use by {count}") : t("Unused")}
                   </span>
                 </div>
                 <div class="detail-page-image selectable">{v().name}</div>
               </div>
               <div class="detail-page-actions">
                 <button class="btn btn-sm btn-iconed" onClick={() => switchTab("files")}>
-                  <svg viewBox="0 0 24 24"><path d="M3 7h6l2 2h10v10H3z" /></svg>Browse files
+                  <svg viewBox="0 0 24 24"><path d="M3 7h6l2 2h10v10H3z" /></svg>{t("Browse files")}
                 </button>
-                <button class="btn btn-sm btn-iconed" onClick={exportFileListing} title="Save a list of the volume's files as text">
-                  <svg viewBox="0 0 24 24"><path d="M12 3v12M7 10l5 5 5-5M4 21h16" /></svg>Export listing
+                <button class="btn btn-sm btn-iconed" onClick={exportFileListing} title={t("Save a list of the volume's files as text")}>
+                  <svg viewBox="0 0 24 24"><path d="M12 3v12M7 10l5 5 5-5M4 21h16" /></svg>{t("Export listing")}
                 </button>
                 <button
                   class="btn btn-sm btn-danger-outline btn-iconed"
                   onClick={doRemove}
                   disabled={removing() || users().length > 0}
-                  title={users().length ? "Containers use this volume; remove them first" : "Delete the volume and its data"}
+                  title={users().length ? t("Containers use this volume; remove them first") : t("Delete the volume and its data")}
                 >
                   <Show when={removing()} fallback={<svg viewBox="0 0 24 24"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 01-2 2H7a2 2 0 01-2-2V6m3 0V4a2 2 0 012-2h4a2 2 0 012 2v2"/></svg>}><Spinner size={12} /></Show>
-                  {removing() ? "Removing..." : "Remove"}
+                  {removing() ? t("Removing...") : t("Remove")}
                 </button>
               </div>
             </>
@@ -243,13 +244,13 @@ export default function VolumeDetailPage(props: VolumeDetailPageProps) {
           class={`detail-tab-item ${activeTab() === "overview" ? "active" : ""}`}
           onClick={() => switchTab("overview")}
         >
-          Overview
+          {t("Overview")}
         </button>
         <button
           class={`detail-tab-item ${activeTab() === "files" ? "active" : ""}`}
           onClick={() => switchTab("files")}
         >
-          Files
+          {t("Files")}
         </button>
       </div>
 
@@ -266,48 +267,48 @@ export default function VolumeDetailPage(props: VolumeDetailPageProps) {
                       <svg viewBox="0 0 24 24"><ellipse cx="12" cy="6" rx="8" ry="3"/><path d="M4 6v12c0 1.7 3.6 3 8 3s8-1.3 8-3V6M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/></svg>
                     </div>
                     <div class="cov-min">
-                      <div class="cov-lbl">{volumeStack(v()) ? "Stack" : "Volume"}</div>
+                      <div class="cov-lbl">{volumeStack(v()) ? t("Stack") : t("Volume")}</div>
                       <Show when={volumeStack(v())} fallback={
-                        <div class="cov-big">{isAnonymous(v().name) ? "Anonymous" : "Named volume"}</div>
+                        <div class="cov-big">{isAnonymous(v().name) ? t("Anonymous") : t("Named volume")}</div>
                       }>
                         <button class="cov-big cov-link" onClick={() => props.onNavigate?.(`stack:${volumeStack(v())}`)}>{volumeStack(v())}</button>
                       </Show>
                       <div class="cov-sub">
                         {volumeStack(v())
-                          ? `Compose volume "${v().labels["com.docker.compose.volume"] ?? volumeTitle(v())}"`
-                          : isAnonymous(v().name) ? "Made by Docker for a container's VOLUME" : `Driver ${v().driver}`}
+                          ? t("Compose volume \"{name}\"", { name: v().labels["com.docker.compose.volume"] ?? volumeTitle(v()) })
+                          : isAnonymous(v().name) ? t("Made by Docker for a container's VOLUME") : t("Driver {driver}", { driver: v().driver })}
                       </div>
                     </div>
                   </div>
                   <div class="cov-ctx-cell">
                     <div class="cov-min">
-                      <div class="cov-lbl">Mount point <span class="cov-lbl-note">inside Docker's VM</span></div>
+                      <div class="cov-lbl">{t("Mount point")} <span class="cov-lbl-note">{t("inside Docker's VM")}</span></div>
                       <div class="cov-row" style={{ gap: "6px" }}>
                         <span class="cov-big mono selectable cov-ellipsis" title={v().mountpoint}>{v().mountpoint}</span>
                         <CopyButton text={v().mountpoint} />
                       </div>
-                      <div class="cov-sub">Driver {v().driver}</div>
+                      <div class="cov-sub">{t("Driver {driver}", { driver: v().driver })}</div>
                     </div>
                   </div>
                   <div class="cov-ctx-cell">
                     <div class="cov-min">
-                      <div class="cov-lbl">Size</div>
+                      <div class="cov-lbl">{t("Size")}</div>
                       <div class="cov-big">{size() !== undefined ? formatBytes(size()!) : "–"}</div>
-                      <div class="cov-sub">Created {formatTimestamp(v().created_at)}</div>
+                      <div class="cov-sub">{t("Created {time}", { time: formatTimestamp(v().created_at) })}</div>
                     </div>
                   </div>
                 </div>
 
                 <div class="vd-body">
                   <div class="cov-row cov-between" style={{ "margin-bottom": "10px" }}>
-                    <span class="cov-lbl">Used by</span>
-                    <Show when={users().length}><span class="cov-sub">{users().length} {users().length === 1 ? "container" : "containers"}</span></Show>
+                    <span class="cov-lbl">{t("Used by")}</span>
+                    <Show when={users().length}><span class="cov-sub">{tn(users().length, "{count} container", "{count} containers")}</span></Show>
                   </div>
                   <Show when={users().length > 0} fallback={
                     <div class="vd-empty">
-                      <b>No container mounts this volume.</b>
-                      <span>Its data stays until you remove it. Browse its files to see what it holds.</span>
-                      <button class="btn btn-sm" onClick={() => switchTab("files")}>Browse files</button>
+                      <b>{t("No container mounts this volume.")}</b>
+                      <span>{t("Its data stays until you remove it. Browse its files to see what it holds.")}</span>
+                      <button class="btn btn-sm" onClick={() => switchTab("files")}>{t("Browse files")}</button>
                     </div>
                   }>
                     <div class="vd-users">
@@ -321,7 +322,7 @@ export default function VolumeDetailPage(props: VolumeDetailPageProps) {
                             </span>
                             <span class="vd-user-path">
                               <span class="mono">{u.destination}</span>
-                              <span class={u.rw ? "vd-rw" : "vd-ro"}>{u.rw ? "read-write" : "read-only"}</span>
+                              <span class={u.rw ? "vd-rw" : "vd-ro"}>{u.rw ? t("read-write") : t("read-only")}</span>
                             </span>
                           </button>
                         )}
@@ -330,7 +331,7 @@ export default function VolumeDetailPage(props: VolumeDetailPageProps) {
                   </Show>
 
                   <Show when={Object.keys(v().labels).length > 0}>
-                    <div class="cov-lbl" style={{ margin: "18px 0 8px" }}>Labels</div>
+                    <div class="cov-lbl" style={{ margin: "18px 0 8px" }}>{t("Labels")}</div>
                     <div class="nl-labels" style={{ "margin-top": "0" }}>
                       <For each={Object.entries(v().labels)}>{([k, val]) => <span class="nl-label mono selectable">{k}={val}</span>}</For>
                     </div>
@@ -346,10 +347,10 @@ export default function VolumeDetailPage(props: VolumeDetailPageProps) {
           <div class="detail-section">
             <Show when={!fileBrowsingStarted()}>
               <div class="empty" style={{ padding: "40px 0" }}>
-                <p class="empty-title">Browse volume files</p>
-                <p style={{ "margin-bottom": "16px" }}>File browsing uses a temporary Alpine container to read volume contents</p>
+                <p class="empty-title">{t("Browse volume files")}</p>
+                <p style={{ "margin-bottom": "16px" }}>{t("File browsing uses a temporary Alpine container to read volume contents")}</p>
                 <button class="btn btn-primary" onClick={startBrowsing}>
-                  Browse files
+                  {t("Browse files")}
                 </button>
               </div>
             </Show>
@@ -359,25 +360,25 @@ export default function VolumeDetailPage(props: VolumeDetailPageProps) {
                 <button
                   class="btn btn-sm"
                   onClick={() => { setFileContent(null); setFileContentPath(null); fetchFiles(); }}
-                  title="Root"
+                  title={t("Root")}
                 >
                   /
                 </button>
                 <Show when={currentPath() && !fileContent()}>
-                  <button class="btn btn-sm" onClick={navigateUp} title="Go up">
+                  <button class="btn btn-sm" onClick={navigateUp} title={t("Go up")}>
                     ..
                   </button>
                 </Show>
                 <Show when={fileContent()}>
-                  <button class="btn btn-sm" onClick={() => { setFileContent(null); setFileContentPath(null); }} title="Back to listing">
-                    Back
+                  <button class="btn btn-sm" onClick={() => { setFileContent(null); setFileContentPath(null); }} title={t("Back to listing")}>
+                    {t("Back")}
                   </button>
                 </Show>
                 <div style={{ display: "flex", "align-items": "center", gap: "2px", color: "#8b949e", "font-size": "13px", "flex-wrap": "wrap" }}>
                   <span
                     style={{ cursor: "pointer", color: currentPath() ? "#58a6ff" : "#e6edf3", padding: "2px 4px" }}
                     onClick={() => fetchFiles()}
-                    title="Root"
+                    title={t("Root")}
                   >
                     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style={{ "vertical-align": "middle" }}><path d="M4 20h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.93a2 2 0 0 1-1.66-.9l-.82-1.2A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13c0 1.1.9 2 2 2Z"/></svg>
                   </span>
@@ -439,11 +440,11 @@ export default function VolumeDetailPage(props: VolumeDetailPageProps) {
                   <Show when={files().length > 0} fallback={
                     <Show when={fileError()} fallback={
                       <div class="empty" style={{ padding: "20px 0" }}>
-                        <p>Empty directory</p>
+                        <p>{t("Empty directory")}</p>
                       </div>
                     }>
                       <div style={{ padding: "16px 20px", color: "#f85149", background: "rgba(248, 81, 73, 0.1)", "border-radius": "6px", margin: "12px 0", "font-size": "13px" }}>
-                        <strong>Error:</strong> {fileError()}
+                        <strong>{t("Error:")}</strong> {fileError()}
                       </div>
                     </Show>
                   }>

@@ -56,11 +56,15 @@ function files(dir) {
   });
 }
 
-/** Names this file imports from lib/i18n, as local name -> exported name. */
+/** Names this file imports from lib/i18n, as local name -> exported name; `<T>` as "T". */
 function i18nImports(sf) {
   const out = new Map();
   for (const st of sf.statements) {
     if (!ts.isImportDeclaration(st) || !ts.isStringLiteral(st.moduleSpecifier)) continue;
+    if (/(^|\/)components\/T$|^\.\/T$/.test(st.moduleSpecifier.text) && st.importClause?.name) {
+      out.set(st.importClause.name.text, "T");
+      continue;
+    }
     if (!/(^|\/)i18n$/.test(st.moduleSpecifier.text)) continue;
     const named = st.importClause?.namedBindings;
     if (named && ts.isNamedImports(named)) {
@@ -99,6 +103,25 @@ for (const file of files(SRC)) {
   if (!imports.size) continue;
   const rel = path.relative(root, file);
   const visit = (node) => {
+    if ((ts.isJsxSelfClosingElement(node) || ts.isJsxOpeningElement(node)) && ts.isIdentifier(node.tagName) &&
+        imports.get(node.tagName.text) === "T") {
+      const where = `${rel}:${sf.getLineAndCharacterOfPosition(node.getStart()).line + 1}`;
+      const attrs = node.attributes.properties;
+      const textAttr = attrs.find((a) => ts.isJsxAttribute(a) && a.name.getText() === "text");
+      const init = textAttr && ts.isJsxAttribute(textAttr) ? textAttr.initializer : undefined;
+      const text = init && ts.isStringLiteral(init) ? init.text
+        : init && ts.isJsxExpression(init) ? literal(init.expression) : null;
+      if (text === null) error(where, '<T> needs text="…" as a plain string');
+      else {
+        addKey(text, where, false);
+        if (!attrs.some((a) => ts.isJsxSpreadAttribute(a))) {
+          const given = new Set(attrs.filter(ts.isJsxAttribute).map((a) => a.name.getText()).filter((n) => n !== "text"));
+          const want = placeholders(text);
+          for (const p of want) if (!given.has(p)) error(where, `"${text}" needs {${p}}, which <T> doesn't give`);
+          for (const p of given) if (!want.has(p)) error(where, `"${text}" has no {${p}}, which <T> gives`);
+        }
+      }
+    }
     if (ts.isCallExpression(node) && ts.isIdentifier(node.expression) && imports.has(node.expression.text)) {
       const fn = imports.get(node.expression.text);
       const where = `${rel}:${sf.getLineAndCharacterOfPosition(node.getStart()).line + 1}`;

@@ -6,6 +6,7 @@ import { addEvent } from "./lib/activityStore";
 import { lazy } from "solid-js";
 import { openFolderDialog, openFolderTarget } from "./lib/openFolder";
 import { requestWorkspaceJoin, requestWorkspaceSetup } from "./lib/workspace";
+import { t, msg } from "./lib/i18n";
 const AiWindow = lazy(() => import("./components/AiWindow"));
 // Pages load on first visit: together with xterm and CodeMirror they made
 // one 1.6 MB bundle that was parsed before the first paint.
@@ -44,6 +45,9 @@ import type { EnvironmentStatus } from "./lib/types";
 import KeyboardShortcuts from "./components/KeyboardShortcuts";
 import { startPoller, type Poller } from "./lib/poller";
 
+/** The product name, never translated. */
+const PRODUCT = "Orca";
+
 export type Page = "fleet" | "dashboard" | "workspace" | "projects" | "templates" | "containers" | "container-detail" | "stack-detail" | "images" | "builds" | "volumes" | "volume-detail" | "databases" | "networks" | "gateway" | "kubernetes" | "environment" | "activity" | "settings";
 
 export default function App() {
@@ -63,7 +67,7 @@ export default function App() {
   const [showShortcuts, setShowShortcuts] = createSignal(false);
   const [showComposeWizard, setShowComposeWizard] = createSignal(false);
   const [environmentChecked, setEnvironmentChecked] = createSignal(false);
-  const [startupStep, setStartupStep] = createSignal("Starting Orca...");
+  const [startupStep, setStartupStep] = createSignal<string>(msg("Starting Orca..."));
   let aiApi: AiAssistantApi | undefined;
 
   // Fleet health polling state
@@ -90,9 +94,9 @@ export default function App() {
           fleetStatusCount[key] = (fleetStatusCount[key] || 0) + 1;
           if (fleetStatusCount[key] >= 2) {
             if (host.online) {
-              showToast(`${host.name} is back online`, "success");
+              showToast(t("{host} is back online", { host: host.name }), "success");
             } else {
-              showToast(`${host.name} is offline`, "error");
+              showToast(t("{host} is offline", { host: host.name }), "error");
             }
             fleetStatusCount[key] = 0;
             lastFleetStatus[key] = host.online;
@@ -194,12 +198,12 @@ export default function App() {
       setEnvironmentChecked(true);
       return;
     }
-    setStartupStep("Checking environment...");
+    setStartupStep(msg("Checking environment..."));
 
     // Timeout: if env check takes >15s, show the environment page anyway
     const timeout = setTimeout(() => {
       if (!environmentChecked()) {
-        setStartupStep("Taking longer than expected...");
+        setStartupStep(msg("Taking longer than expected..."));
         setTimeout(() => {
           if (!environmentChecked()) {
             setEnvironmentChecked(true);
@@ -217,7 +221,7 @@ export default function App() {
         setPage("environment");
       } else {
         // Environment says ready, but check if daemon can actually reach Docker
-        setStartupStep("Verifying Docker connection...");
+        setStartupStep(msg("Verifying Docker connection..."));
         try {
           const health = (await invoke("system_health")) as any;
           if (!health?.docker_connected) {
@@ -313,23 +317,23 @@ export default function App() {
           if (!target || !["start", "stop", "open"].includes(action)) break;
           let appHost = target;
           try { appHost = new URL(target).hostname || target; } catch { /* shown as given */ }
-          const verb = action === "start" ? "Starting" : action === "stop" ? "Stopping" : "";
+          const verb = action === "start" || action === "stop";
           const key = `${action}:${target}`;
           if (verb && appActionsInFlight.has(key)) {
-            showToast(`Already ${verb.toLowerCase()} ${appHost}…`, "info");
+            showToast(action === "start" ? t("Already starting {host}…", { host: appHost }) : t("Already stopping {host}…", { host: appHost }), "info");
             break;
           }
           if (verb) appActionsInFlight.add(key);
           try {
             if (action === "stop" && !await confirm({
-              title: `Stop ${appHost}'s project?`,
-              message: `A link asked Orca to stop the project that serves ${appHost}.`,
-              confirmLabel: "Stop project",
+              title: t("Stop {host}'s project?", { host: appHost }),
+              message: t("A link asked Orca to stop the project that serves {host}.", { host: appHost }),
+              confirmLabel: t("Stop project"),
             })) break;
-            if (verb) showToast(`${verb} ${appHost}…`, "info");
+            if (verb) showToast(action === "start" ? t("Starting {host}…", { host: appHost }) : t("Stopping {host}…", { host: appHost }), "info");
             const res = await invoke("gateway_app_action", { url: target, action }) as { stack: string };
             navigate(`stack:${res.stack}`);
-            if (verb) showToast(`${res.stack} ${action === "start" ? "started" : "stopped"}`, "success");
+            if (verb) showToast(action === "start" ? t("{stack} started", { stack: res.stack }) : t("{stack} stopped", { stack: res.stack }), "success");
           } catch (e) {
             showToast(String(e), "error");
           } finally {
@@ -509,8 +513,10 @@ export default function App() {
           ? "Docker reported OOMKilled. Check the container memory limit or, on macOS, increase the Docker VM memory in Settings."
           : Number.isFinite(exitCode) ? `Exit code: ${exitCode}` : undefined;
         addEvent({ type: "container.died", title, detail, severity: "error" });
-        showToast(oomKilled ? `${title}. Check memory settings.` : title, "error", {
-          label: oomKilled && id ? "View Container" : "View Logs",
+        showToast(oomKilled
+          ? t("Container '{name}' ran out of memory. Check memory settings.", { name: containerLabel })
+          : t("Container '{name}' exited", { name: containerLabel }), "error", {
+          label: oomKilled && id ? t("View Container") : t("View Logs"),
           onClick: () => {
             if (oomKilled && id) {
               setDetailId(id);
@@ -524,7 +530,7 @@ export default function App() {
         addEvent({ type: "container.started", title: `Container '${containerLabel}' started`, severity: "success" });
       } else if (eventType === "image.pulled" || eventType === "pull" || eventType === "ImagePulled") {
         addEvent({ type: "image.pulled", title: `Image pulled: ${reference}`, severity: "success" });
-        showToast(`Image pulled: ${reference}`, "success");
+        showToast(t("Image pulled: {image}", { image: reference }), "success");
       } else if (eventType === "DevInstance" || eventType === "dev.instance") {
         const who =
           data.source === "mcp" ? "An agent" :
@@ -539,12 +545,30 @@ export default function App() {
           data_reset: "reset the database of",
         };
         const title = `${who} ${what[data.action] ?? data.action} ${data.instance} (${data.project})`;
+        // The same, translated, for the toast: whole sentences, one per outcome.
+        const whoShown =
+          data.source === "mcp" ? t("An agent") :
+          data.source === "cli" ? t("The CLI") :
+          data.source === "wake" ? t("A request") :
+          data.source === "orca" ? "Orca" : t("You");
+        const sentences: Record<string, string> = {
+          up: data.source === "wake"
+            ? (data.succeeded ? msg("{who} woke up {instance} ({project})") : msg("{who} couldn't wake {instance} ({project})"))
+            : data.succeeded ? msg("{who} started {instance} ({project})") : msg("{who} couldn't start {instance} ({project})"),
+          down: data.succeeded ? msg("{who} stopped {instance} ({project})") : msg("{who} couldn't stop {instance} ({project})"),
+          remove: data.succeeded ? msg("{who} removed {instance} ({project})") : msg("{who} couldn't remove {instance} ({project})"),
+          idle_stop: msg("{who} stopped idle instance {instance} ({project})"),
+          data_reset: msg("{who} reset the database of {instance} ({project})"),
+        };
+        const toastTitle = sentences[data.action]
+          ? t(sentences[data.action], { who: whoShown, instance: data.instance, project: data.project })
+          : title;
         const detail = [data.url, data.message?.split("\n")[0]].filter(Boolean).join(" · ") || undefined;
         addEvent({ type: "dev.instance", title, detail, severity: data.succeeded ? "info" : "error" });
         // The Worktrees page already reports what the user did there.
         if (data.source !== "ui" || !data.succeeded) {
-          showToast(title, data.succeeded ? "info" : "error", {
-            label: "Open Projects",
+          showToast(toastTitle, data.succeeded ? "info" : "error", {
+            label: t("Open Projects"),
             onClick: () => navigate("projects"),
           });
         }
@@ -553,18 +577,18 @@ export default function App() {
 
     // Auto-start daemon with progress feedback
     const startAndWait = async () => {
-      setStartupStep("Starting daemon...");
+      setStartupStep(msg("Starting daemon..."));
       try {
         await invoke("start_daemon");
       } catch {}
 
       // Poll for readiness
-      setStartupStep("Waiting for daemon...");
+      setStartupStep(msg("Waiting for daemon..."));
       for (let i = 0; i < 10; i++) {
         try {
           const status = (await invoke("get_status")) as any;
           if (status.daemon_running) {
-            setStartupStep("Connecting to Docker...");
+            setStartupStep(msg("Connecting to Docker..."));
             // Reconnect only if the daemon has no working connection (e.g.
             // Docker in WSL on Windows came up after it). A reconnect swaps
             // the runtime, which restarts its event stream and empties its
@@ -578,7 +602,7 @@ export default function App() {
             return;
           }
         } catch {}
-        if (i >= 3) setStartupStep("Starting daemon... (this may take a moment)");
+        if (i >= 3) setStartupStep(msg("Starting daemon... (this may take a moment)"));
         await new Promise(r => setTimeout(r, 500));
       }
       setDaemonStatus("stopped");
@@ -624,15 +648,15 @@ export default function App() {
       <Titlebar daemonStatus={daemonStatus()} onNavigate={(p) => navigate(p)} />
       {daemonStatus() === "connecting" ? (
         <div style={{ display: "flex", "flex-direction": "column", "align-items": "center", "justify-content": "center", height: "calc(100vh - 40px)", gap: "16px" }}>
-          <img src="/orca-logo-full.png" alt="Orca" style={{ width: "80px", height: "80px", "border-radius": "18px", opacity: "0.8" }} />
-          <div style={{ color: "#8b949e", "font-size": "14px" }}>{startupStep()}</div>
+          <img src="/orca-logo-full.png" alt={PRODUCT} style={{ width: "80px", height: "80px", "border-radius": "18px", opacity: "0.8" }} />
+          <div style={{ color: "#8b949e", "font-size": "14px" }}>{t(startupStep())}</div>
         </div>
       ) : daemonStatus() !== "running" && daemonStatus() !== "reconnecting" ? (
         <ConnectionScreen status={daemonStatus()} onRetry={checkDaemon} />
       ) : !environmentChecked() ? (
         <div style={{ display: "flex", "flex-direction": "column", "align-items": "center", "justify-content": "center", height: "calc(100vh - 40px)", gap: "16px" }}>
-          <img src="/orca-logo-full.png" alt="Orca" style={{ width: "80px", height: "80px", "border-radius": "18px", opacity: "0.8" }} />
-          <div style={{ color: "#8b949e", "font-size": "14px" }}>{startupStep()}</div>
+          <img src="/orca-logo-full.png" alt={PRODUCT} style={{ width: "80px", height: "80px", "border-radius": "18px", opacity: "0.8" }} />
+          <div style={{ color: "#8b949e", "font-size": "14px" }}>{t(startupStep())}</div>
         </div>
       ) : (
         <>

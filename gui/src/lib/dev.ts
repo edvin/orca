@@ -1,5 +1,6 @@
 // Worktree dev instances: types and a thin client for the daemon's /dev API.
 import { invoke } from "@tauri-apps/api/core";
+import { msg, t, tn } from "./i18n";
 
 export type InstanceStatus =
   | "not_deployed"
@@ -334,20 +335,20 @@ export async function followJob(id: string, onUpdate: (job: DevJob) => void): Pr
   }
 }
 
-/** Human labels and colors per instance status. */
+/** Human labels and colors per instance status. Label and hint are English, marked with msg(): shown through t(). */
 export const STATUS_META: Record<InstanceStatus, { label: string; color: string; hint: string }> = {
-  not_deployed: { label: "Not started", color: "#6e7681", hint: "This worktree has never been started." },
-  starting: { label: "Starting", color: "#58a6ff", hint: "Orca is starting this instance." },
-  stopping: { label: "Stopping", color: "#58a6ff", hint: "Orca is stopping this instance." },
-  running: { label: "Running", color: "#3fb950", hint: "All services are up." },
-  partial: { label: "Partly running", color: "#d29922", hint: "Some services are up, some are not." },
-  stopped: { label: "Stopped", color: "#8b949e", hint: "Stopped. Its settings and host ports are kept." },
-  failed: { label: "Failed", color: "#f85149", hint: "The last start failed. Open it to see why." },
-  orphaned: { label: "Worktree gone", color: "#f85149", hint: "The worktree folder no longer exists." },
+  not_deployed: { label: msg("Not started"), color: "#6e7681", hint: msg("This worktree has never been started.") },
+  starting: { label: msg("Starting"), color: "#58a6ff", hint: msg("Orca is starting this instance.") },
+  stopping: { label: msg("Stopping"), color: "#58a6ff", hint: msg("Orca is stopping this instance.") },
+  running: { label: msg("Running"), color: "#3fb950", hint: msg("All services are up.") },
+  partial: { label: msg("Partly running"), color: "#d29922", hint: msg("Some services are up, some are not.") },
+  stopped: { label: msg("Stopped"), color: "#8b949e", hint: msg("Stopped. Its settings and host ports are kept.") },
+  failed: { label: msg("Failed"), color: "#f85149", hint: msg("The last start failed. Open it to see why.") },
+  orphaned: { label: msg("Worktree gone"), color: "#f85149", hint: msg("The worktree folder no longer exists.") },
   idle_stopped: {
-    label: "Idle-stopped",
+    label: msg("Idle-stopped"),
     color: "#d29922",
-    hint: "Orca stopped it after it went unused. Opening its URL or starting it brings it back with the same URLs, ports and data.",
+    hint: msg("Orca stopped it after it went unused. Opening its URL or starting it brings it back with the same URLs, ports and data."),
   },
 };
 
@@ -369,10 +370,10 @@ export function instanceUrls(routes: DevRoute[]): { service: string; url: string
 export function ago(iso: string | null | undefined): string {
   if (!iso) return "";
   const s = Math.max(0, (Date.now() - new Date(iso).getTime()) / 1000);
-  if (s < 60) return "just now";
-  if (s < 3600) return `${Math.floor(s / 60)} min ago`;
-  if (s < 86400) return `${Math.floor(s / 3600)} h ago`;
-  return `${Math.floor(s / 86400)} d ago`;
+  if (s < 60) return t("just now");
+  if (s < 3600) return tn(Math.floor(s / 60), "{count} min ago", "{count} min ago");
+  if (s < 86400) return tn(Math.floor(s / 3600), "{count} h ago", "{count} h ago");
+  return tn(Math.floor(s / 86400), "{count} d ago", "{count} d ago");
 }
 
 /** Shorten a path under the home folder to ~/… */
@@ -380,10 +381,11 @@ export function tildify(path: string): string {
   return path.replace(/^\/(home|Users)\/[^/]+/, "~");
 }
 
+/** English, marked with msg(): shown through t(). */
 export const DATA_MODE_LABEL: Record<DataMode, string> = {
-  shared: "Shared data",
-  "own-database": "Own database",
-  "own-server": "Own server",
+  shared: msg("Shared data"),
+  "own-database": msg("Own database"),
+  "own-server": msg("Own server"),
 };
 
 /** One line saying what a data mode means for this service. */
@@ -391,13 +393,19 @@ export function dataModeDescription(mode: DataMode, c: Pick<DataChoice, "service
   const db = c.kind === "redis" ? "DB 0" : c.kind === "rabbitmq" ? `vhost ${c.shared_db ?? "/"}` : c.shared_db ?? c.service;
   switch (mode) {
     case "shared":
-      return `Same ${db} as every other worktree. Nothing to copy.`;
+      return t("Same {database} as every other worktree. Nothing to copy.", { database: db });
     case "own-database":
-      if (c.kind === "redis") return `A separate Redis DB number in the shared server${c.tenant ? ` (DB ${c.tenant})` : ""}. Starts empty.`;
-      if (c.kind === "rabbitmq") return `Its own vhost${c.tenant ? ` (${c.tenant})` : ""} in the shared broker, so its queues don't mix with others. Starts empty.`;
-      return `${c.tenant ? c.tenant : "A copy of " + db} in the shared server, copied when it starts. For branches that change data.`;
+      if (c.kind === "redis") return c.tenant
+        ? t("A separate Redis DB number in the shared server (DB {number}). Starts empty.", { number: c.tenant })
+        : t("A separate Redis DB number in the shared server. Starts empty.");
+      if (c.kind === "rabbitmq") return c.tenant
+        ? t("Its own vhost ({vhost}) in the shared broker, so its queues don't mix with others. Starts empty.", { vhost: c.tenant })
+        : t("Its own vhost in the shared broker, so its queues don't mix with others. Starts empty.");
+      return c.tenant
+        ? t("{database} in the shared server, copied when it starts. For branches that change data.", { database: c.tenant })
+        : t("A copy of {database} in the shared server, copied when it starts. For branches that change data.", { database: db });
     case "own-server":
-      return `A private ${c.service} inside this instance. Starts empty. For branches that change the server itself.`;
+      return t("A private {service} inside this instance. Starts empty. For branches that change the server itself.", { service: c.service });
   }
 }
 
@@ -466,7 +474,12 @@ export function renderHostname(pattern: string, vars: Record<string, string>): {
   const v: Record<string, string> = { ...vars, service: slug(vars.service ?? "") };
   let host = fill(pattern, v, unknown);
   if (unknown.length > 0) {
-    return { host, error: `Unknown variable {${unknown[0]}}; use {service}, {instance}, {project} or {domain}.` };
+    return {
+      host,
+      error: t("Unknown variable {variable}; use {service}, {instance}, {project} or {domain}.", {
+        variable: `{${unknown[0]}}`, service: "{service}", instance: "{instance}", project: "{project}", domain: "{domain}",
+      }),
+    };
   }
   const over = Math.max(...host.split(".").map((l) => l.length)) - 63;
   if (over > 0 && pattern.includes("{instance}")) {
@@ -483,7 +496,7 @@ export function renderHostname(pattern: string, vars: Record<string, string>): {
     host.length > 0 &&
     host.length <= 253 &&
     host.split(".").every((l) => l.length > 0 && !l.startsWith("-") && !l.endsWith("-") && /^[a-z0-9-]+$/.test(l));
-  return { host, error: valid ? null : `"${host}" isn't a valid hostname: use lowercase letters, digits, "-" and ".".` };
+  return { host, error: valid ? null : t("\"{host}\" isn't a valid hostname: use lowercase letters, digits, \"-\" and \".\".", { host }) };
 }
 
 /** Back-compat helper for previews that only need the string. */
@@ -495,9 +508,9 @@ export function previewHostname(pattern: string, vars: Record<string, string>): 
 export function hostnamePatternWarnings(pattern: string): string[] {
   const out: string[] = [];
   if (!pattern.includes("{instance}"))
-    out.push("No {instance} in the pattern: every worktree gets the same hostnames, so only one can be reached at a time.");
+    out.push(t("No {variable} in the pattern: every worktree gets the same hostnames, so only one can be reached at a time.", { variable: "{instance}" }));
   if (!pattern.includes("{service}"))
-    out.push("No {service} in the pattern: services with a URL share one hostname unless you give them paths.");
+    out.push(t("No {variable} in the pattern: services with a URL share one hostname unless you give them paths.", { variable: "{service}" }));
   return out;
 }
 

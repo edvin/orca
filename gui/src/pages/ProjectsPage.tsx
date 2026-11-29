@@ -17,6 +17,13 @@ import SetupWizard from "../components/dev/SetupWizard";
 import OrcaYamlEditor from "../components/dev/OrcaYamlEditor";
 import { StatusDot } from "../components/dev/DevBits";
 import Topology from "../components/dev/Topology";
+import T from "../components/T";
+import { t, tn } from "../lib/i18n";
+
+// Commands and names shown as written, not translated.
+const ORCA_UP = "orca up";
+const ILLUSTRATION_SHARED = "postgres · redis";
+const worktreeAddExample = (project: string) => `git worktree add ../${project}-feature`;
 
 interface Props {
   onNavigate?: (target: string) => void;
@@ -114,15 +121,22 @@ export default function ProjectsPage(props: Props) {
       if (!announce) return;
       if (done.status === "succeeded") {
         const url = done.result?.urls?.[0]?.url;
-        const verb = done.action === "up" ? "is running" : done.action === "remove" ? "was removed" : "stopped";
-        showToast(`${instance} ${verb}${url && done.action === "up" ? ` at ${url}` : ""}`, "success");
+        const message =
+          done.action === "up"
+            ? url
+              ? t("{instance} is running at {url}", { instance, url })
+              : t("{instance} is running", { instance })
+            : done.action === "remove"
+              ? t("{instance} was removed", { instance })
+              : t("{instance} stopped", { instance });
+        showToast(message, "success");
         // Keep a finished start on the card only while it failed.
         const next = { ...jobs() };
         delete next[jobKey(project, instance)];
         setJobs(next);
       } else {
-        showToast(`${instance}: ${(done.error ?? "failed").split("\n")[0]}`, "error", {
-          label: "Details",
+        showToast(t("{instance}: {error}", { instance, error: (done.error ?? t("failed")).split("\n")[0] }), "error", {
+          label: t("Details"),
           onClick: () => setDrawer(instance),
         });
       }
@@ -166,11 +180,11 @@ export default function ProjectsPage(props: Props) {
 
   const onRemove = async (inst: DevInstance) => {
     const ok = await confirmDanger({
-      title: `Remove ${inst.name}?`,
-      message:
-        "This deletes the instance's containers, volumes, images, gateway routes, host ports and its .orca folder. " +
-        "Your code and the shared services are not touched.",
-      confirmLabel: "Remove",
+      title: t("Remove {name}?", { name: inst.name }),
+      message: t(
+        "This deletes the instance's containers, volumes, images, gateway routes, host ports and its .orca folder. Your code and the shared services are not touched.",
+      ),
+      confirmLabel: t("Remove"),
     });
     if (ok) run(inst, "remove");
   };
@@ -182,7 +196,7 @@ export default function ProjectsPage(props: Props) {
       const r = await devApi.addProject(path.trim());
       setSelectedId(r.id);
       localStorage.setItem(SELECTED_KEY, r.id);
-      showToast(r.existing ? `${r.id} was already registered` : `Added ${r.id}`, "success");
+      showToast(r.existing ? t("{project} was already registered", { project: r.id }) : t("Added {project}", { project: r.id }), "success");
       setPathInput("");
       setAddOpen(false);
       await refresh();
@@ -198,7 +212,7 @@ export default function ProjectsPage(props: Props) {
 
   const pickAndAdd = async () => {
     try {
-      const path = await invoke<string | null>("pick_folder", { title: "Choose a git repository or one of its worktrees" });
+      const path = await invoke<string | null>("pick_folder", { title: t("Choose a git repository or one of its worktrees") });
       if (path) addProject(path);
     } catch (e) {
       showToast(String(e), "error");
@@ -207,15 +221,15 @@ export default function ProjectsPage(props: Props) {
 
   const removeProject = async (p: DevProject) => {
     const ok = await confirm({
-      title: `Unregister ${p.id}?`,
-      message: "Orca forgets this project and its instance settings. Your repository is not touched. Stop its instances and shared services first.",
-      confirmLabel: "Unregister",
+      title: t("Unregister {project}?", { project: p.id }),
+      message: t("Orca forgets this project and its instance settings. Your repository is not touched. Stop its instances and shared services first."),
+      confirmLabel: t("Unregister"),
       danger: true,
     });
     if (!ok) return;
     try {
       await devApi.removeProject(p.id);
-      showToast(`Unregistered ${p.id}`, "success");
+      showToast(t("Unregistered {project}", { project: p.id }), "success");
       setSelectedId(null);
       refresh();
     } catch (e) {
@@ -232,7 +246,7 @@ export default function ProjectsPage(props: Props) {
       delete next[jobKey(p.id, "__shared__")];
       setJobs(next);
       refresh();
-      if (done.status === "failed") showToast(done.error ?? "Failed", "error");
+      if (done.status === "failed") showToast(done.error ?? t("Failed"), "error");
     } catch (e) {
       showToast(String(e), "error");
     }
@@ -245,9 +259,9 @@ export default function ProjectsPage(props: Props) {
   const stopAll = async () => {
     const running = (selected()?.instances ?? []).filter(live);
     const ok = await confirm({
-      title: `Stop ${running.length} instance${running.length === 1 ? "" : "s"}?`,
-      message: `${running.map((i) => i.name).join(", ")} will stop. Settings, ports and data are kept. Shared services keep running.`,
-      confirmLabel: "Stop all",
+      title: tn(running.length, "Stop {count} instance?", "Stop {count} instances?"),
+      message: t("{names} will stop. Settings, ports and data are kept. Shared services keep running.", { names: running.map((i) => i.name).join(", ") }),
+      confirmLabel: t("Stop all"),
     });
     if (ok) for (const i of running) run(i, "down");
   };
@@ -255,11 +269,20 @@ export default function ProjectsPage(props: Props) {
   const cleanUp = async () => {
     const list = cleanupCandidates();
     const ok = await confirmDanger({
-      title: `Remove ${list.length} instance${list.length === 1 ? "" : "s"}?`,
-      message:
-        `${list.map((i) => `${i.name} (${i.status === "orphaned" ? "worktree gone" : "remote branch deleted"})`).join(", ")}. ` +
-        "Their containers, volumes, images, own databases, ports and .orca folders are deleted. Worktree folders and branches are not touched.",
-      confirmLabel: "Remove",
+      title: tn(list.length, "Remove {count} instance?", "Remove {count} instances?"),
+      message: t(
+        "{instances}. Their containers, volumes, images, own databases, ports and .orca folders are deleted. Worktree folders and branches are not touched.",
+        {
+          instances: list
+            .map((i) =>
+              i.status === "orphaned"
+                ? t("{name} (worktree gone)", { name: i.name })
+                : t("{name} (remote branch deleted)", { name: i.name }),
+            )
+            .join(", "),
+        },
+      ),
+      confirmLabel: t("Remove"),
     });
     if (ok) for (const i of list) run(i, "remove");
   };
@@ -276,9 +299,9 @@ export default function ProjectsPage(props: Props) {
     <div>
       <div class="page-header">
         <div>
-          <h1 class="page-title">Worktrees</h1>
+          <h1 class="page-title">{t("Worktrees")}</h1>
           <div class="dev-subtitle">
-            Every git worktree of a project, running side by side.{" "}
+            {t("Every git worktree of a project, running side by side.")}{" "}
             <HelpLink path="/docs/worktrees/" />
           </div>
         </div>
@@ -291,7 +314,7 @@ export default function ProjectsPage(props: Props) {
                 setAddOpen(true);
               }}
             >
-              Add project
+              {t("Add project")}
             </button>
           </div>
         </Show>
@@ -305,11 +328,11 @@ export default function ProjectsPage(props: Props) {
               <div class="dev-candidate">
                 <div style={{ flex: 1, "min-width": 0 }}>
                   <div style={{ color: "#e6edf3", "font-weight": 500, "font-size": "13px" }}>
-                    {c.name ?? c.root} has an orca.yaml set up for worktrees
+                    {t("{project} has an orca.yaml set up for worktrees", { project: c.name ?? c.root })}
                   </div>
                   <div class="mono" style={{ color: "#8b949e", "font-size": "11px" }}>{tildify(c.root)}</div>
                 </div>
-                <button class="btn btn-sm btn-primary" disabled={adding()} onClick={() => addProject(c.root)}>Add</button>
+                <button class="btn btn-sm btn-primary" disabled={adding()} onClick={() => addProject(c.root)}>{t("Add")}</button>
               </div>
             )}
           </For>
@@ -335,7 +358,7 @@ export default function ProjectsPage(props: Props) {
         <div class="modal-overlay" onClick={() => setAddOpen(false)}>
           <div class="modal-dialog" style={{ width: "640px" }} onClick={(e) => e.stopPropagation()}>
             <div class="modal-header">
-              <div class="modal-title">Add a project</div>
+              <div class="modal-title">{t("Add a project")}</div>
               <button class="modal-close" onClick={() => setAddOpen(false)}>×</button>
             </div>
             <div class="modal-body">
@@ -366,7 +389,7 @@ export default function ProjectsPage(props: Props) {
               >
                 {p.id}
                 <Show when={runningCount(p) > 0}>
-                  <span class="dev-count">{runningCount(p)} running</span>
+                  <span class="dev-count">{tn(runningCount(p), "{count} running", "{count} running")}</span>
                 </Show>
               </button>
             )}
@@ -382,26 +405,26 @@ export default function ProjectsPage(props: Props) {
                 <div class="dev-header-name">{p().id}</div>
                 <div class="dev-header-path">
                   <span class="mono dev-path" style={{ "max-width": "640px" }} title={p().root}><span>{tildify(p().root)}</span></span>
-                  <button class="dev-icon-btn" title="Open folder" onClick={() => invoke("reveal_path", { path: p().root }).catch((e) => showToast(String(e), "error"))}>
+                  <button class="dev-icon-btn" title={t("Open folder")} onClick={() => invoke("reveal_path", { path: p().root }).catch((e) => showToast(String(e), "error"))}>
                     <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z" /></svg>
                   </button>
                 </div>
                 <div class="dev-chips">
-                  <span class="dev-chip">{(p().instances ?? []).length} worktree{(p().instances ?? []).length === 1 ? "" : "s"}</span>
+                  <span class="dev-chip">{tn((p().instances ?? []).length, "{count} worktree", "{count} worktrees")}</span>
                   <Show when={p().orca_yaml}>
                     <Show
                       when={p().orca_yaml!.has_dev}
-                      fallback={<span class="dev-chip dev-chip-warn" title="orca.yaml has no dev: section; Orca guessed the setup">Suggested setup</span>}
+                      fallback={<span class="dev-chip dev-chip-warn" title={t("orca.yaml has no dev: section; Orca guessed the setup")}>{t("Suggested setup")}</span>}
                     >
-                      <span class="dev-chip dev-chip-ok" title="Setup comes from the dev: section of orca.yaml">orca.yaml</span>
+                      <span class="dev-chip dev-chip-ok" title={t("Setup comes from the dev: section of orca.yaml")}>orca.yaml</span>
                     </Show>
                   </Show>
                   <Show when={p().gateway}>
                     <span
                       class={`dev-chip ${p().gateway!.running ? "dev-chip-ok" : ""}`}
-                      title="The gateway gives each instance its own HTTPS hostname. Orca starts it when an instance needs it."
+                      title={t("The gateway gives each instance its own HTTPS hostname. Orca starts it when an instance needs it.")}
                     >
-                      Gateway {p().gateway!.running ? "running" : "starts on demand"}
+                      {p().gateway!.running ? t("Gateway running") : t("Gateway starts on demand")}
                       {p().gateway!.https_port !== 443 ? ` · :${p().gateway!.https_port}` : ""}
                     </span>
                   </Show>
@@ -409,10 +432,10 @@ export default function ProjectsPage(props: Props) {
               </div>
               <div style={{ display: "flex", gap: "6px" }}>
                 <Show when={p().orca_yaml && !p().orca_yaml!.has_dev}>
-                  <button class="btn btn-sm btn-primary" onClick={() => setWizard(true)}>Set up worktrees…</button>
+                  <button class="btn btn-sm btn-primary" onClick={() => setWizard(true)}>{t("Set up worktrees…")}</button>
                 </Show>
-                <button class="btn btn-sm" onClick={() => setYamlEditor(true)} title="Edit the dev: section as a form or as YAML">orca.yaml</button>
-                <button class="btn btn-sm btn-outline" onClick={() => removeProject(p())}>Unregister</button>
+                <button class="btn btn-sm" onClick={() => setYamlEditor(true)} title={t("Edit the dev: section as a form or as YAML")}>orca.yaml</button>
+                <button class="btn btn-sm btn-outline" onClick={() => removeProject(p())}>{t("Unregister")}</button>
               </div>
             </div>
 
@@ -425,9 +448,9 @@ export default function ProjectsPage(props: Props) {
               <div class="dev-warning" style={{ "margin-bottom": "12px", display: "flex", gap: "10px", "align-items": "flex-start" }}>
                 <div style={{ flex: 1 }}>
                   {p().gateway!.dns!.problem}{" "}
-                  <a class="dev-action-link" onClick={() => props.onNavigate?.("gateway")}>Change the gateway domain</a>
+                  <a class="dev-action-link" onClick={() => props.onNavigate?.("gateway")}>{t("Change the gateway domain")}</a>
                 </div>
-                <button class="modal-close" style={{ "font-size": "16px" }} title="Hide for this domain" onClick={() => dismissDns(p().gateway!.dns!.host)}>×</button>
+                <button class="modal-close" style={{ "font-size": "16px" }} title={t("Hide for this domain")} onClick={() => dismissDns(p().gateway!.dns!.host)}>×</button>
               </div>
             </Show>
 
@@ -435,13 +458,32 @@ export default function ProjectsPage(props: Props) {
               <div class="dev-explainer">
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#58a6ff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style={{ "flex-shrink": 0, "margin-top": "1px" }}><circle cx="12" cy="12" r="10" /><path d="M12 16v-4" /><path d="M12 8h.01" /></svg>
                 <div>
-                  Orca picked <b>{p().shared.map((s) => s.name).join(", ")}</b> to run once and be shared by every worktree,
-                  because {p().shared.length === 1 ? "it is" : "they are"} infrastructure images not built from your repo.
-                  Everything else runs once per worktree.{" "}
-                  <a href="#" style={{ color: "#58a6ff" }} onClick={(e) => { e.preventDefault(); setWizard(true); }}>
-                    Review and save this setup
-                  </a>{" "}
-                  to change it and share it with your team through <span class="mono">orca.yaml</span>.
+                  <Show
+                    when={p().shared.length === 1}
+                    fallback={
+                      <T
+                        text="Orca picked {services} to run once and be shared by every worktree, because they are infrastructure images not built from your repo. Everything else runs once per worktree. {review} to change it and share it with your team through {file}."
+                        services={<b>{p().shared.map((s) => s.name).join(", ")}</b>}
+                        review={
+                          <a href="#" style={{ color: "#58a6ff" }} onClick={(e) => { e.preventDefault(); setWizard(true); }}>
+                            {t("Review and save this setup")}
+                          </a>
+                        }
+                        file={<span class="mono">orca.yaml</span>}
+                      />
+                    }
+                  >
+                    <T
+                      text="Orca picked {services} to run once and be shared by every worktree, because it is an infrastructure image not built from your repo. Everything else runs once per worktree. {review} to change it and share it with your team through {file}."
+                      services={<b>{p().shared.map((s) => s.name).join(", ")}</b>}
+                      review={
+                        <a href="#" style={{ color: "#58a6ff" }} onClick={(e) => { e.preventDefault(); setWizard(true); }}>
+                          {t("Review and save this setup")}
+                        </a>
+                      }
+                      file={<span class="mono">orca.yaml</span>}
+                    />
+                  </Show>
                 </div>
               </div>
             </Show>
@@ -449,15 +491,15 @@ export default function ProjectsPage(props: Props) {
             <Show when={p().shared.length > 0}>
               <div class="dev-lane">
                 <div class="dev-lane-label">
-                  Shared services
-                  <span class="dev-lane-hint">run once, used by every worktree</span>
+                  {t("Shared services")}
+                  <span class="dev-lane-hint">{t("run once, used by every worktree")}</span>
                   <div class="dev-lane-actions">
                     <Show
                       when={p().shared.some((s) => s.status === "running")}
-                      fallback={<button class="btn btn-sm" disabled={sharedBusy()} onClick={() => sharedAction(p(), true)}>Start shared</button>}
+                      fallback={<button class="btn btn-sm" disabled={sharedBusy()} onClick={() => sharedAction(p(), true)}>{t("Start shared")}</button>}
                     >
-                      <button class="btn btn-sm btn-outline" disabled={sharedBusy()} onClick={() => sharedAction(p(), false)} title="Instances lose their database until it starts again">
-                        Stop shared
+                      <button class="btn btn-sm btn-outline" disabled={sharedBusy()} onClick={() => sharedAction(p(), false)} title={t("Instances lose their database until it starts again")}>
+                        {t("Stop shared")}
                       </button>
                     </Show>
                   </div>
@@ -474,7 +516,7 @@ export default function ProjectsPage(props: Props) {
                           {s.name}
                         </div>
                         <div class="dev-shared-meta">
-                          {s.status === "running" ? "Running" : s.status === "stopped" ? "Stopped" : "Starts with the first instance"}
+                          {s.status === "running" ? t("Running") : s.status === "stopped" ? t("Stopped") : t("Starts with the first instance")}
                           <Show when={s.ports.some((x) => x.host_port)}>
                             {" · "}
                             <span class="mono">
@@ -485,8 +527,8 @@ export default function ProjectsPage(props: Props) {
                         <div class="dev-shared-meta">
                           {(() => {
                             const own = (p().instances ?? []).filter((i) => i.data_modes?.[s.name]);
-                            if (own.length === 0) return "Data: shared by every worktree";
-                            return `${own.map((i) => `${i.name}: ${DATA_MODE_LABEL[i.data_modes[s.name]].toLowerCase()}`).join(" · ")}`;
+                            if (own.length === 0) return t("Data: shared by every worktree");
+                            return own.map((i) => `${i.name}: ${t(DATA_MODE_LABEL[i.data_modes[s.name]]).toLowerCase()}`).join(" · ");
                           })()}
                         </div>
                       </div>
@@ -498,20 +540,20 @@ export default function ProjectsPage(props: Props) {
 
             <div class="dev-lane">
               <div class="dev-lane-label">
-                Instances
-                <span class="dev-lane-hint">one per worktree · nothing starts until you (or an agent) start it</span>
+                {t("Instances")}
+                <span class="dev-lane-hint">{t("one per worktree · nothing starts until you (or an agent) start it")}</span>
                 <div class="dev-lane-actions">
                   <div class="dev-seg">
-                    <button classList={{ active: view() === "board" }} onClick={() => setViewPersist("board")}>Cards</button>
-                    <button classList={{ active: view() === "topology" }} onClick={() => setViewPersist("topology")}>Topology</button>
+                    <button classList={{ active: view() === "board" }} onClick={() => setViewPersist("board")}>{t("Cards")}</button>
+                    <button classList={{ active: view() === "topology" }} onClick={() => setViewPersist("topology")}>{t("Topology")}</button>
                   </div>
                   <Show when={cleanupCandidates().length > 0}>
-                    <button class="btn btn-sm" onClick={cleanUp} title="Instances whose worktree is gone or whose remote branch was deleted">
-                      Clean up {cleanupCandidates().length}
+                    <button class="btn btn-sm" onClick={cleanUp} title={t("Instances whose worktree is gone or whose remote branch was deleted")}>
+                      {tn(cleanupCandidates().length, "Clean up {count}", "Clean up {count}")}
                     </button>
                   </Show>
                   <Show when={(p().instances ?? []).filter(live).length > 1}>
-                    <button class="btn btn-sm btn-outline" onClick={stopAll}>Stop all</button>
+                    <button class="btn btn-sm btn-outline" onClick={stopAll}>{t("Stop all")}</button>
                   </Show>
                 </div>
               </div>
@@ -533,8 +575,11 @@ export default function ProjectsPage(props: Props) {
                 </For>
               </div>
               <div class="form-hint" style={{ "margin-top": "10px" }}>
-                New worktrees show up here automatically (<span class="mono">git worktree add ../{p().id}-feature</span>). From a
-                worktree, <span class="mono">orca up</span> starts its instance.
+                <T
+                  text="New worktrees show up here automatically ({example}). From a worktree, {command} starts its instance."
+                  example={<span class="mono">{worktreeAddExample(p().id)}</span>}
+                  command={<span class="mono">{ORCA_UP}</span>}
+                />
               </div>
             </div>
 
@@ -602,16 +647,15 @@ function EmptyState(props: {
         <div class="dev-empty-intro">
           <Illustration />
           <div>
-            <h2>One running copy of your app per worktree</h2>
+            <h2>{t("One running copy of your app per worktree")}</h2>
             <p>
-              Each worktree gets its own URLs and ports; databases run once and are shared. Your compose files stay as
-              they are.
+              {t("Each worktree gets its own URLs and ports; databases run once and are shared. Your compose files stay as they are.")}
             </p>
           </div>
         </div>
       </Show>
       <Show when={props.compact}>
-        <p style={{ "margin-bottom": "14px" }}>Pick any folder inside a git repository; Orca finds the main checkout and all its worktrees.</p>
+        <p style={{ "margin-bottom": "14px" }}>{t("Pick any folder inside a git repository; Orca finds the main checkout and all its worktrees.")}</p>
       </Show>
       <form
         class="dev-path-input"
@@ -621,20 +665,20 @@ function EmptyState(props: {
         }}
       >
         <button class="btn btn-primary" type="button" disabled={props.adding} onClick={props.onPick}>
-          Choose a repository…
+          {t("Choose a repository…")}
         </button>
         <input
           class="form-input mono"
           style={{ flex: 1 }}
-          placeholder="or paste a path: ~/code/myapp"
+          placeholder={t("or paste a path: {example}", { example: "~/code/myapp" })}
           value={props.pathInput}
           onInput={(e) => props.setPathInput(e.currentTarget.value)}
         />
-        <button class="btn" type="submit" disabled={props.adding || !props.pathInput.trim()}>Add</button>
+        <button class="btn" type="submit" disabled={props.adding || !props.pathInput.trim()}>{t("Add")}</button>
       </form>
       <Show when={props.candidates.length > 0}>
         <div class="dev-candidates">
-          <div class="dev-section-title">Found on this machine</div>
+          <div class="dev-section-title">{t("Found on this machine")}</div>
           <For each={[...props.candidates].sort((a, b) => Number(!!b.has_dev) - Number(!!a.has_dev))}>
             {(c) => (
               <div class="dev-candidate">
@@ -642,14 +686,14 @@ function EmptyState(props: {
                   <div style={{ color: "#e6edf3", "font-weight": 500, "font-size": "13px" }}>
                     {c.name ?? c.root}
                     <Show when={c.has_dev}>
-                      <span title="Its orca.yaml already has a dev: section" style={{ "margin-left": "8px", "font-size": "10px", "font-weight": 600, "text-transform": "uppercase", "letter-spacing": "0.04em", color: "#3fb950", border: "1px solid #238636", "border-radius": "4px", padding: "1px 5px" }}>orca.yaml ready</span>
+                      <span title={t("Its orca.yaml already has a dev: section")} style={{ "margin-left": "8px", "font-size": "10px", "font-weight": 600, "text-transform": "uppercase", "letter-spacing": "0.04em", color: "#3fb950", border: "1px solid #238636", "border-radius": "4px", padding: "1px 5px" }}>{t("orca.yaml ready")}</span>
                     </Show>
                   </div>
                   <div class="mono" style={{ color: "#8b949e", "font-size": "11px" }}>
-                    {tildify(c.root)} · running as {c.stacks.join(", ")}
+                    {tildify(c.root)} · {t("running as {stacks}", { stacks: c.stacks.join(", ") })}
                   </div>
                 </div>
-                <button class="btn btn-sm btn-primary" disabled={props.adding} onClick={() => props.onAdd(c.root)}>Add</button>
+                <button class="btn btn-sm btn-primary" disabled={props.adding} onClick={() => props.onAdd(c.root)}>{t("Add")}</button>
               </div>
             )}
           </For>
@@ -665,7 +709,7 @@ function Illustration() {
     <svg width="300" height="132" viewBox="0 0 300 132" fill="none" style={{ display: "block", margin: "0 auto" }}>
       <rect x="70" y="6" width="160" height="34" rx="8" fill="rgba(63,185,80,0.08)" stroke="rgba(63,185,80,0.45)" />
       <circle cx="90" cy="23" r="4" fill="#3fb950" />
-      <text x="102" y="27" fill="#c9d1d9" font-size="11" font-family="sans-serif">postgres · redis</text>
+      <text x="102" y="27" fill="#c9d1d9" font-size="11" font-family="sans-serif">{ILLUSTRATION_SHARED}</text>
       <path d="M150 40v14M60 54h180M60 54v14M150 54v14M240 54v14" stroke="#30363d" stroke-width="1.5" />
       <For each={[0, 1, 2]}>
         {(i) => (

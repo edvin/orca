@@ -6,6 +6,8 @@ import { confirm } from "./ConfirmDialog";
 import { showToast } from "./Toast";
 import { JobSteps } from "./dev/DevBits";
 import HelpLink from "./HelpLink";
+import { t, tn, intlLocale } from "../lib/i18n";
+import T from "./T";
 
 /**
  * Docker Desktop on the System Health page: Orca runs its own engine, so
@@ -17,7 +19,7 @@ import HelpLink from "./HelpLink";
 export default function DockerDesktopMove(props: { from?: MoveFrom; onSetup: () => void; onMoved?: () => void }) {
   const from = () => props.from ?? "desktop";
   /** How the source is named: "Docker Desktop", "Docker in Ubuntu". */
-  const src = () => (from() === "desktop" ? "Docker Desktop" : status()?.name ?? "the earlier Docker");
+  const src = () => (from() === "desktop" ? "Docker Desktop" : status()?.name ?? t("the earlier Docker"));
   const [status, setStatus] = createSignal<DesktopStatus | null>(null);
   // Hidden when Orca runs on an engine picked in Settings.
   const [otherEngine, setOtherEngine] = createSignal(false);
@@ -88,12 +90,12 @@ export default function DockerDesktopMove(props: { from?: MoveFrom; onSetup: () 
 
   const startFresh = async () => {
     const ok = await confirm({
-      title: "Start fresh in Orca?",
-      message:
-        "Orca's engine starts empty: projects are created again when you start them, images are pulled " +
-        `again, and volumes start empty. Everything stays in ${src()}, and you can still bring it ` +
-        "over later from System Health.",
-      confirmLabel: "Start fresh",
+      title: t("Start fresh in Orca?"),
+      message: t(
+        "Orca's engine starts empty: projects are created again when you start them, images are pulled again, and volumes start empty. Everything stays in {source}, and you can still bring it over later from System Health.",
+        { source: src() },
+      ),
+      confirmLabel: t("Start fresh"),
     });
     if (!ok) return;
     try {
@@ -128,7 +130,7 @@ export default function DockerDesktopMove(props: { from?: MoveFrom; onSetup: () 
   const quit = async () => {
     try {
       await desktopApi.quit(from());
-      showToast(`${src()} stopped`, "success");
+      showToast(t("{source} stopped", { source: src() }), "success");
       await refresh();
     } catch (e) {
       showToast(String(e), "error");
@@ -165,7 +167,12 @@ export default function DockerDesktopMove(props: { from?: MoveFrom; onSetup: () 
   const outcome = () => job()?.result as unknown as MoveOutcome | undefined;
   const toggleSkip = (name: string, on: boolean) =>
     setSkip(on ? skip().filter((s) => s !== name) : [...skip(), name]);
-  const when = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString() : "");
+  const when = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString(intlLocale()) : "");
+  /** A counted text with its number in bold, as the chips show it. */
+  const bold = (text: string, n: number) => {
+    const i = text.indexOf(String(n));
+    return i < 0 ? text : <>{text.slice(0, i)}<b>{n}</b>{text.slice(i + String(n).length)}</>;
+  };
 
   return (
     <Show when={status()?.installed && !otherEngine()}>
@@ -174,13 +181,13 @@ export default function DockerDesktopMove(props: { from?: MoveFrom; onSetup: () 
         <div class="ddm-note">
           <Show
             when={status()!.outcome === "moved"}
-            fallback={<>What's in {src()} was left there.</>}
+            fallback={<>{t("What's in {source} was left there.", { source: src() })}</>}
           >
-            Brought over from {src()} on {when(status()!.moved_at)}.
+            {t("Brought over from {source} on {date}.", { source: src(), date: when(status()!.moved_at) })}
           </Show>{" "}
-          {from() === "desktop" ? "Orca never uses Docker Desktop's engine." : ""}
+          {from() === "desktop" ? t("Orca never uses Docker Desktop's engine.") : ""}
           <button class="btn btn-sm" onClick={() => (status()!.running ? loadPlan() : setOpen(true))}>
-            {status()!.outcome === "moved" ? "Check for more" : "Bring it over"}
+            {status()!.outcome === "moved" ? t("Check for more") : t("Bring it over")}
           </button>
         </div>
       </Show>
@@ -191,43 +198,42 @@ export default function DockerDesktopMove(props: { from?: MoveFrom; onSetup: () 
           <div class="ddm-lead">
             <Show
               when={from() === "desktop"}
-              fallback={<>An earlier Orca ran Docker in your own WSL distro; Orca now runs it {ownEngine()}. </>}
+              fallback={<>{t("An earlier Orca ran Docker in your own WSL distro; Orca now runs it {where}.", { where: t(ownEngine()) })} </>}
             >
-              Orca runs Docker {ownEngine()}, not in Docker Desktop's.{" "}
+              {t("Orca runs Docker {where}, not in Docker Desktop's.", { where: t(ownEngine()) })}{" "}
             </Show>
-            What's in {src()} stays there until you bring it over: images, volumes and compose projects,
-            copied once and checked.{" "}
+            {t("What's in {source} stays there until you bring it over: images, volumes and compose projects, copied once and checked.", { source: src() })}{" "}
             <HelpLink path="/docs/docker-desktop/" />
           </div>
 
           {/* 1. Orca's engine first. */}
           <Show when={!status()!.orca_ready && !job()}>
             <div class="ddm-step">
-              Set up Orca's engine first (a few minutes). {src()} isn't touched.
+              {t("Set up Orca's engine first (a few minutes). {source} isn't touched.", { source: src() })}
             </div>
             <div class="ddm-actions">
-              <button class="btn btn-primary" onClick={() => props.onSetup()}>Set up Orca's engine</button>
+              <button class="btn btn-primary" onClick={() => props.onSetup()}>{t("Set up Orca's engine")}</button>
               <Show
                 when={!status()!.outcome}
-                fallback={<button class="btn" onClick={() => setOpen(false)}>Close</button>}
+                fallback={<button class="btn" onClick={() => setOpen(false)}>{t("Close")}</button>}
               >
-                <button class="btn" onClick={startFresh}>Start fresh, don't bring anything</button>
+                <button class="btn" onClick={startFresh}>{t("Start fresh, don't bring anything")}</button>
               </Show>
             </div>
           </Show>
 
           {/* 2. The source has to run to read what's in it. */}
           <Show when={status()!.orca_ready && !status()!.running && !job()}>
-            <div class="ddm-step">{src()} isn't running. Start it to see what can come over.</div>
+            <div class="ddm-step">{t("{source} isn't running. Start it to see what can come over.", { source: src() })}</div>
             <div class="ddm-actions">
               <button class="btn btn-primary" disabled={busy() === "start"} onClick={startDesktop}>
-                {busy() === "start" ? `Starting ${src()}...` : `Start ${src()}`}
+                {busy() === "start" ? t("Starting {source}...", { source: src() }) : t("Start {source}", { source: src() })}
               </button>
               <Show
                 when={!status()!.outcome}
-                fallback={<button class="btn" onClick={() => setOpen(false)}>Close</button>}
+                fallback={<button class="btn" onClick={() => setOpen(false)}>{t("Close")}</button>}
               >
-                <button class="btn" onClick={startFresh}>Start fresh, don't bring anything</button>
+                <button class="btn" onClick={startFresh}>{t("Start fresh, don't bring anything")}</button>
               </Show>
             </div>
           </Show>
@@ -237,7 +243,12 @@ export default function DockerDesktopMove(props: { from?: MoveFrom; onSetup: () 
             <Show when={status()!.counts}>
               {(c) => (
                 <div class="ddm-step">
-                  {src()} has {c().containers} containers, {c().images} images and {c().volumes} volumes.
+                  {t("{source} has {containers}, {images} and {volumes}.", {
+                    source: src(),
+                    containers: tn(c().containers, "{count} container", "{count} containers"),
+                    images: tn(c().images, "{count} image", "{count} images"),
+                    volumes: tn(c().volumes, "{count} volume", "{count} volumes"),
+                  })}
                 </div>
               )}
             </Show>
@@ -246,13 +257,13 @@ export default function DockerDesktopMove(props: { from?: MoveFrom; onSetup: () 
             </Show>
             <div class="ddm-actions">
               <button class="btn btn-primary" disabled={busy() === "plan"} onClick={loadPlan}>
-                {busy() === "plan" ? "Looking..." : "See what comes over"}
+                {busy() === "plan" ? t("Looking...") : t("See what comes over")}
               </button>
               <Show
                 when={!status()!.outcome}
-                fallback={<button class="btn" onClick={() => setOpen(false)}>Close</button>}
+                fallback={<button class="btn" onClick={() => setOpen(false)}>{t("Close")}</button>}
               >
-                <button class="btn" onClick={startFresh}>Start fresh, don't bring anything</button>
+                <button class="btn" onClick={startFresh}>{t("Start fresh, don't bring anything")}</button>
               </Show>
             </div>
           </Show>
@@ -265,57 +276,62 @@ export default function DockerDesktopMove(props: { from?: MoveFrom; onSetup: () 
                 <div>
                   <div class="ddm-chips">
                     <span class="ddm-chip">
-                      <b>{toCopy().images.length}</b> images · {formatBytes(total(toCopy().images.map((i) => i.size)))}
+                      {bold(tn(toCopy().images.length, "{count} image · {size}", "{count} images · {size}", { size: formatBytes(total(toCopy().images.map((i) => i.size))) }), toCopy().images.length)}
                     </span>
                     <span class="ddm-chip">
-                      <b>{toCopy().volumes.length}</b> volumes · {formatBytes(total(toCopy().volumes.map((v) => v.size)))}
+                      {bold(tn(toCopy().volumes.length, "{count} volume · {size}", "{count} volumes · {size}", { size: formatBytes(total(toCopy().volumes.map((v) => v.size))) }), toCopy().volumes.length)}
                     </span>
-                    <span class="ddm-chip"><b>{toCopy().projects.length}</b> compose projects</span>
+                    <span class="ddm-chip">{bold(tn(toCopy().projects.length, "{count} compose project", "{count} compose projects"), toCopy().projects.length)}</span>
                     <Show when={p.networks.length > 0}>
-                      <span class="ddm-chip"><b>{p.networks.length}</b> networks</span>
+                      <span class="ddm-chip">{bold(tn(p.networks.length, "{count} network", "{count} networks"), p.networks.length)}</span>
                     </Show>
                   </div>
                   <div class={shortSpace() ? "ddm-error" : "ddm-muted"}>
-                    Needs about {formatBytes(needed())}
-                    <Show when={p.bytes_free !== null}>; Orca's engine has {formatBytes(p.bytes_free!)} free</Show>.
-                    <Show when={shortSpace()}> Free some space, or leave the images out: they can be pulled again.</Show>
+                    {p.bytes_free !== null
+                      ? t("Needs about {size}; Orca's engine has {free} free.", { size: formatBytes(needed()), free: formatBytes(p.bytes_free!) })
+                      : t("Needs about {size}.", { size: formatBytes(needed()) })}
+                    <Show when={shortSpace()}> {t("Free some space, or leave the images out: they can be pulled again.")}</Show>
                   </div>
 
                   <details class="ddm-list">
-                    <summary>Images ({p.images.length})</summary>
+                    <summary>{t("Images ({count})", { count: p.images.length })}</summary>
                     <For each={p.images}>
                       {(i) => (
                         <div class="ddm-row">
                           <span class="ddm-mono">{i.tags[0] ?? i.digests[0]}</span>
-                          <Show when={i.tags.length > 1}><span class="ddm-muted">+{i.tags.length - 1} tags</span></Show>
+                          <Show when={i.tags.length > 1}><span class="ddm-muted">{tn(i.tags.length - 1, "+{count} tag", "+{count} tags")}</span></Show>
                           <span class="ddm-muted">{formatBytes(i.size)}</span>
-                          <Show when={i.in_orca}><span class="ddm-badge">in Orca already</span></Show>
+                          <Show when={i.in_orca}><span class="ddm-badge">{t("in Orca already")}</span></Show>
                         </div>
                       )}
                     </For>
                   </details>
                   <details class="ddm-list">
-                    <summary>Volumes ({p.volumes.length})</summary>
+                    <summary>{t("Volumes ({count})", { count: p.volumes.length })}</summary>
                     <For each={p.volumes}>
                       {(v) => (
                         <div class="ddm-row">
                           <span class="ddm-mono">{v.name}</span>
                           <Show when={v.size !== null}><span class="ddm-muted">{formatBytes(v.size!)}</span></Show>
-                          <Show when={v.in_orca === "done"}><span class="ddm-badge">copied before</span></Show>
-                          <Show when={v.in_orca === "theirs"}><span class="ddm-badge">in Orca already: left as it is</span></Show>
-                          <Show when={v.in_orca === "partial"}><span class="ddm-badge">half copied: copied again</span></Show>
+                          <Show when={v.in_orca === "done"}><span class="ddm-badge">{t("copied before")}</span></Show>
+                          <Show when={v.in_orca === "theirs"}><span class="ddm-badge">{t("in Orca already: left as it is")}</span></Show>
+                          <Show when={v.in_orca === "partial"}><span class="ddm-badge">{t("half copied: copied again")}</span></Show>
                           <Show when={v.note}><span class="ddm-muted">{v.note}</span></Show>
                         </div>
                       )}
                     </For>
                     <Show when={p.anonymous_volumes > 0}>
                       <div class="ddm-muted">
-                        {p.anonymous_volumes} anonymous volumes (made by containers for themselves) stay: compose makes new ones.
+                        {tn(
+                          p.anonymous_volumes,
+                          "{count} anonymous volume (made by containers for themselves) stays: compose makes new ones.",
+                          "{count} anonymous volumes (made by containers for themselves) stay: compose makes new ones.",
+                        )}
                       </div>
                     </Show>
                   </details>
                   <details class="ddm-list" open>
-                    <summary>Compose projects ({p.projects.length})</summary>
+                    <summary>{t("Compose projects ({count})", { count: p.projects.length })}</summary>
                     <For each={p.projects}>
                       {(x) => (
                         <label class="ddm-row ddm-project">
@@ -328,10 +344,10 @@ export default function DockerDesktopMove(props: { from?: MoveFrom; onSetup: () 
                           <span class="ddm-name">{x.name}</span>
                           <span class="ddm-muted ddm-mono" title={x.dir}>{x.dir}</span>
                           <span class="ddm-muted">
-                            {x.services.filter((s) => s.running).length}/{x.services.length} running
+                            {t("{running}/{total} running", { running: x.services.filter((s) => s.running).length, total: x.services.length })}
                           </span>
-                          <Show when={x.in_orca}><span class="ddm-badge">in Orca already</span></Show>
-                          <Show when={x.problem}><span class="ddm-warn">{x.problem}: not recreated</span></Show>
+                          <Show when={x.in_orca}><span class="ddm-badge">{t("in Orca already")}</span></Show>
+                          <Show when={x.problem}><span class="ddm-warn">{t("{problem}: not recreated", { problem: x.problem! })}</span></Show>
                         </label>
                       )}
                     </For>
@@ -339,25 +355,28 @@ export default function DockerDesktopMove(props: { from?: MoveFrom; onSetup: () 
 
                   <Show when={p.to_stop.length > 0}>
                     <div class="ddm-muted">
-                      First stops {p.to_stop.length} running containers in {src()}, so databases are copied at
-                      rest: {p.to_stop.join(", ")}. Its images and volumes aren't changed.
+                      {tn(
+                        p.to_stop.length,
+                        "First stops {count} running container in {source}, so databases are copied at rest: {names}. Its images and volumes aren't changed.",
+                        "First stops {count} running containers in {source}, so databases are copied at rest: {names}. Its images and volumes aren't changed.",
+                        { source: src(), names: p.to_stop.join(", ") },
+                      )}
                     </div>
                   </Show>
                   <Show when={p.standalone.length > 0}>
                     <div class="ddm-muted">
-                      Containers outside compose aren't recreated ({p.standalone.join(", ")}); their images and
-                      volumes still come over.
+                      {t("Containers outside compose aren't recreated ({names}); their images and volumes still come over.", { names: p.standalone.join(", ") })}
                     </div>
                   </Show>
 
                   <div class="ddm-options">
-                    <label><input type="checkbox" checked={images()} onChange={(e) => setImages(e.currentTarget.checked)} /> Images</label>
-                    <label><input type="checkbox" checked={volumes()} onChange={(e) => setVolumes(e.currentTarget.checked)} /> Volumes</label>
-                    <label><input type="checkbox" checked={projects()} onChange={(e) => setProjects(e.currentTarget.checked)} /> Compose projects</label>
+                    <label><input type="checkbox" checked={images()} onChange={(e) => setImages(e.currentTarget.checked)} /> {t("Images")}</label>
+                    <label><input type="checkbox" checked={volumes()} onChange={(e) => setVolumes(e.currentTarget.checked)} /> {t("Volumes")}</label>
+                    <label><input type="checkbox" checked={projects()} onChange={(e) => setProjects(e.currentTarget.checked)} /> {t("Compose projects")}</label>
                     <Show when={!navigator.platform.includes("Win")}>
-                      <label><input type="checkbox" checked={switchCli()} onChange={(e) => setSwitchCli(e.currentTarget.checked)} /> Point the <code>docker</code> command at Orca's engine</label>
+                      <label><input type="checkbox" checked={switchCli()} onChange={(e) => setSwitchCli(e.currentTarget.checked)} /> <T text="Point the {command} command at Orca's engine" command={<code>docker</code>} /></label>
                     </Show>
-                    <label><input type="checkbox" checked={quitDesktop()} onChange={(e) => setQuitDesktop(e.currentTarget.checked)} /> {from() === "desktop" ? "Quit Docker Desktop" : `Stop ${src()}`} when done</label>
+                    <label><input type="checkbox" checked={quitDesktop()} onChange={(e) => setQuitDesktop(e.currentTarget.checked)} /> {from() === "desktop" ? t("Quit Docker Desktop when done") : t("Stop {source} when done", { source: src() })}</label>
                   </div>
 
                   <div class="ddm-actions">
@@ -366,12 +385,12 @@ export default function DockerDesktopMove(props: { from?: MoveFrom; onSetup: () 
                       disabled={busy() === "move" || nothingToMove() || shortSpace() || !(images() || volumes() || projects())}
                       onClick={bringOver}
                     >
-                      {nothingToMove() ? "Everything is in Orca already" : "Bring them over"}
+                      {nothingToMove() ? t("Everything is in Orca already") : t("Bring them over")}
                     </button>
                     <Show when={!status()!.outcome}>
-                      <button class="btn" onClick={startFresh}>Start fresh instead</button>
+                      <button class="btn" onClick={startFresh}>{t("Start fresh instead")}</button>
                     </Show>
-                    <button class="btn" onClick={() => { setPlan(null); setOpen(false); }}>Cancel</button>
+                    <button class="btn" onClick={() => { setPlan(null); setOpen(false); }}>{t("Cancel")}</button>
                   </div>
                 </div>
               );
@@ -388,24 +407,28 @@ export default function DockerDesktopMove(props: { from?: MoveFrom; onSetup: () 
                 </Show>
                 <Show when={j().status === "failed"}>
                   <div class="ddm-error">{j().error}</div>
-                  <div class="ddm-muted">Nothing in {src()} was removed. Fix the cause and try again: what came over already is kept.</div>
+                  <div class="ddm-muted">{t("Nothing in {source} was removed. Fix the cause and try again: what came over already is kept.", { source: src() })}</div>
                 </Show>
                 <Show when={j().status === "succeeded" && outcome()}>
                   {(o) => (
                     <div>
                       <div class="ddm-done">
-                        Brought over {o().images + o().images_pulled} images, {o().volumes} volumes and {o().projects} compose projects.
+                        {t("Brought over {images}, {volumes} and {projects}.", {
+                          images: tn(o().images + o().images_pulled, "{count} image", "{count} images"),
+                          volumes: tn(o().volumes, "{count} volume", "{count} volumes"),
+                          projects: tn(o().projects, "{count} compose project", "{count} compose projects"),
+                        })}
                       </div>
                       <Show when={o().problems.length > 0}>
                         <div class="ddm-error">
-                          These didn't come over and are still only in {src()}:
+                          {t("These didn't come over and are still only in {source}:", { source: src() })}
                           <ul><For each={o().problems}>{(m) => <li>{m}</li>}</For></ul>
-                          Try again to retry them.
+                          {t("Try again to retry them.")}
                         </div>
                       </Show>
                       <Show when={o().left.length > 0}>
                         <details class="ddm-list">
-                          <summary>Not recreated ({o().left.length})</summary>
+                          <summary>{t("Not recreated ({count})", { count: o().left.length })}</summary>
                           <For each={o().left}>{(m) => <div class="ddm-row ddm-muted">{m}</div>}</For>
                         </details>
                       </Show>
@@ -414,12 +437,12 @@ export default function DockerDesktopMove(props: { from?: MoveFrom; onSetup: () 
                 </Show>
                 <Show when={j().status !== "running"}>
                   <div class="ddm-actions">
-                    <button class="btn btn-primary" onClick={() => { setJob(null); setPlan(null); setOpen(false); void refresh(); }}>Done</button>
+                    <button class="btn btn-primary" onClick={() => { setJob(null); setPlan(null); setOpen(false); void refresh(); }}>{t("Done")}</button>
                     <Show when={j().status !== "succeeded" || (outcome()?.problems.length ?? 0) > 0}>
-                      <button class="btn" onClick={() => { setJob(null); void loadPlan(); }}>Try again</button>
+                      <button class="btn" onClick={() => { setJob(null); void loadPlan(); }}>{t("Try again")}</button>
                     </Show>
                     <Show when={status()?.running}>
-                      <button class="btn" onClick={quit}>{from() === "desktop" ? "Quit Docker Desktop" : `Stop ${src()}`}</button>
+                      <button class="btn" onClick={quit}>{from() === "desktop" ? t("Quit Docker Desktop") : t("Stop {source}", { source: src() })}</button>
                     </Show>
                   </div>
                 </Show>

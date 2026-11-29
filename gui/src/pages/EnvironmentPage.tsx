@@ -10,6 +10,7 @@ import { logError } from "../lib/activityStore";
 import DockerDesktopMove from "../components/DockerDesktopMove";
 import EngineHelp from "../components/EngineHelp";
 import { engineApi, isWindows, setupAction } from "../lib/engine";
+import { msg, t, tn } from "../lib/i18n";
 
 export default function EnvironmentPage() {
   const [status, setStatus] = createSignal<EnvironmentStatus | null>(null);
@@ -64,14 +65,14 @@ export default function EnvironmentPage() {
         setStatus(envRes.value as EnvironmentStatus);
         setStatusError(null);
       } else {
-        setStatusError(String(envRes.reason) || "The environment checks did not load.");
+        setStatusError(String(envRes.reason) || t("The environment checks did not load."));
       }
       if (machineRes.status === "fulfilled") setMachine(machineRes.value as MachineInfo);
       if (healthRes.status === "fulfilled") setHealth(healthRes.value as SystemHealth);
       if (ddRes.status === "fulfilled" && ddRes.value) setEngineName(ddRes.value.name);
       // If all three failed, show a fallback state so the page isn't stuck on loading
       if (envRes.status === "rejected" && machineRes.status === "rejected" && healthRes.status === "rejected") {
-        setHealth({ docker_connected: false, docker_version: null, disk_usage: null, system_resources: null, warnings: ["Could not reach Docker. The setup wizard below will help you get started."] } as SystemHealth);
+        setHealth({ docker_connected: false, docker_version: null, disk_usage: null, system_resources: null, warnings: [t("Could not reach Docker. The setup wizard below will help you get started.")] } as SystemHealth);
       }
     } catch {
       // Don't show toast for expected failures during first setup
@@ -88,32 +89,31 @@ export default function EnvironmentPage() {
     // straight to runFix — gets the same guard.
     if (action === "recreate_lima_orca") {
       const ok = await confirmDanger({
-        title: "Recreate Docker VM?",
-        message:
-          "This permanently deletes the existing Lima VM and rebuilds it on " +
-          "Ubuntu 26.04 with vsock networking. Containers, images, and volumes " +
-          "inside it will be lost — you'll re-pull and re-run them.",
-        confirmLabel: "Recreate VM",
+        title: t("Recreate Docker VM?"),
+        message: t(
+          "This permanently deletes the existing Lima VM and rebuilds it on Ubuntu 26.04 with vsock networking. Containers, images, and volumes inside it will be lost — you'll re-pull and re-run them.",
+        ),
+        confirmLabel: t("Recreate VM"),
       });
       if (!ok) return;
     }
     if (action === "recreate_wsl_engine") {
       const ok = await confirmDanger({
-        title: "Rebuild Orca's engine?",
-        message:
-          "This deletes Orca's WSL distro and makes it again from Ubuntu's newest WSL image. " +
-          "Containers, images and volumes inside it will be lost. Your own distros aren't touched.",
-        confirmLabel: "Rebuild",
+        title: t("Rebuild Orca's engine?"),
+        message: t(
+          "This deletes Orca's WSL distro and makes it again from Ubuntu's newest WSL image. Containers, images and volumes inside it will be lost. Your own distros aren't touched.",
+        ),
+        confirmLabel: t("Rebuild"),
       });
       if (!ok) return;
     }
     if (action === "update_docker_engine") {
       const ok = await confirm({
-        title: "Update Docker Engine?",
-        message:
-          "Docker restarts inside the VM. Running containers stop for a moment " +
-          "and are started again. Containers, images and volumes are kept.",
-        confirmLabel: "Update",
+        title: t("Update Docker Engine?"),
+        message: t(
+          "Docker restarts inside the VM. Running containers stop for a moment and are started again. Containers, images and volumes are kept.",
+        ),
+        confirmLabel: t("Update"),
       });
       if (!ok) return;
     }
@@ -159,13 +159,13 @@ export default function EnvironmentPage() {
       logError(`Environment fix stream error for ${checkName}: ${e}`);
       try {
         setActionLog((prev) => prev || "");
-        setActionLog((prev) => prev + (prev ? "\nFalling back to direct method...\n\n" : "Setting up...\n\n"));
+        setActionLog((prev) => prev + (prev ? `\n${t("Falling back to direct method...")}\n\n` : `${t("Setting up...")}\n\n`));
         const result = (await invoke("env_fix", { action })) as { output: string };
-        setActionLog((prev) => prev + (result.output || "Setup completed.\n"));
+        setActionLog((prev) => prev + (result.output || `${t("Setup completed.")}\n`));
         setActionSuccess(true);
       } catch (e2) {
         logError(`Environment fix failed for ${checkName}: ${e2}`);
-        setActionLog((prev) => prev + `\nError: ${e2}\n`);
+        setActionLog((prev) => prev + `\n${t("Error: {error}", { error: String(e2) })}\n`);
         setActionSuccess(false);
       }
     } finally {
@@ -173,15 +173,15 @@ export default function EnvironmentPage() {
       setActionRunning(false);
       // Auto-restart daemon after successful fix (Docker may have been restarted)
       if (actionSuccess()) {
-        setActionLog((prev) => prev + "\n>>> Restarting Orca daemon...\n");
+        setActionLog((prev) => prev + `\n>>> ${t("Restarting Orca daemon...")}\n`);
         try {
           await invoke("stop_daemon");
           await new Promise(r => setTimeout(r, 2000));
           await invoke("start_daemon");
           await new Promise(r => setTimeout(r, 3000));
-          setActionLog((prev) => prev + ">>> Daemon restarted successfully.\n");
+          setActionLog((prev) => prev + `>>> ${t("Daemon restarted successfully.")}\n`);
         } catch {
-          setActionLog((prev) => prev + ">>> Daemon restart failed. Close and reopen Orca Desktop.\n");
+          setActionLog((prev) => prev + `>>> ${t("Daemon restart failed. Close and reopen Orca Desktop.")}\n`);
         }
         await refresh();
       }
@@ -191,14 +191,14 @@ export default function EnvironmentPage() {
   const closeActionDialog = async () => {
     setActionDialogOpen(false);
     if (actionSuccess()) {
-      showToast("Restarting Orca daemon to reconnect to Docker...", "info");
+      showToast(t("Restarting Orca daemon to reconnect to Docker..."), "info");
       try {
         await invoke("stop_daemon");
         await new Promise(r => setTimeout(r, 2000));
         await invoke("start_daemon");
         await new Promise(r => setTimeout(r, 3000));
       } catch {}
-      showToast("Daemon restarted", "success");
+      showToast(t("Daemon restarted"), "success");
     }
     await refresh();
   };
@@ -234,11 +234,11 @@ export default function EnvironmentPage() {
   // A fix button names what it does.
   const fixLabel = (action: string, fallback: string) =>
     ({
-      rescue_lima_orca: "Rescue",
-      repair_lima_orca: "Repair",
-      recreate_lima_orca: "Recreate",
-      update_docker_engine: "Update",
-      setup_docker_cli: "Set up",
+      rescue_lima_orca: t("Rescue"),
+      repair_lima_orca: t("Repair"),
+      recreate_lima_orca: t("Recreate"),
+      update_docker_engine: t("Update"),
+      setup_docker_cli: t("Set up"),
     })[action] ?? fallback;
   // The engine's own trouble (not "set it up"): System Health offers the
   // VM's console and AI help with it.
@@ -261,16 +261,16 @@ export default function EnvironmentPage() {
   const _restartOrcaDaemon = async () => {
     setRestartingOrca(true);
     try {
-      showToast("Restarting Orca daemon...", "info");
+      showToast(t("Restarting Orca daemon..."), "info");
       await invoke("stop_daemon");
       await new Promise(r => setTimeout(r, 1500));
       await invoke("start_daemon");
       await new Promise(r => setTimeout(r, 2000));
-      showToast("Orca daemon restarted", "success");
+      showToast(t("Orca daemon restarted"), "success");
       await refresh();
     } catch (e) {
       logError(`Failed to restart Orca daemon: ${e}`);
-      showToast(`Restart failed: ${e}`, "error");
+      showToast(t("Restart failed: {error}", { error: String(e) }), "error");
     } finally {
       setRestartingOrca(false);
     }
@@ -279,7 +279,7 @@ export default function EnvironmentPage() {
   const restartDocker = async () => {
     setRestartingDocker(true);
     try {
-      showToast("Restarting Docker and Orca daemon...", "info");
+      showToast(t("Restarting Docker and Orca daemon..."), "info");
 
       // Restart Docker through the daemon while it still runs: the Lima VM
       // on macOS, Docker in WSL2 on Windows, the docker service on Linux.
@@ -293,18 +293,18 @@ export default function EnvironmentPage() {
       try { await invoke("start_daemon"); } catch {}
       await new Promise(r => setTimeout(r, 3000));
 
-      showToast("Docker and Orca daemon restarted", "success");
+      showToast(t("Docker and Orca daemon restarted"), "success");
       await refresh();
     } catch (e) {
       logError(`Failed to restart Docker: ${e}`);
-      showToast(`Docker restart failed: ${e}`, "error");
+      showToast(t("Docker restart failed: {error}", { error: String(e) }), "error");
     } finally {
       setRestartingDocker(false);
     }
   };
 
   const runDiagnose = async () => {
-    setDiagnoseLog("Testing connection methods...\n\n");
+    setDiagnoseLog(`${t("Testing connection methods...")}\n\n`);
     setDiagnoseRunning(true);
     setDiagnoseResult(null);
     setDiagnoseOpen(true);
@@ -324,7 +324,7 @@ export default function EnvironmentPage() {
       }
     } catch (e) {
       logError(`Connection diagnostics failed: ${e}`);
-      setDiagnoseLog(`Failed to run diagnostics: ${e}`);
+      setDiagnoseLog(t("Failed to run diagnostics: {error}", { error: String(e) }));
       setDiagnoseResult(false);
     } finally {
       setDiagnoseRunning(false);
@@ -334,50 +334,50 @@ export default function EnvironmentPage() {
   return (
     <div>
       <div class="page-header">
-        <h1 class="page-title">System Health</h1>
+        <h1 class="page-title">{t("System Health")}</h1>
         <div class="page-actions">
           <Show when={!health()?.docker_connected}>
             <button class="btn btn-primary" disabled={actionRunning()} onClick={() => {
-              runFix(setupAction(), "Docker Setup");
+              runFix(setupAction(), msg("Docker Setup"));
             }}>
-              Set up Docker
+              {t("Set up Docker")}
             </button>
           </Show>
           <Show when={navigator.platform.includes("Mac")}>
             <button
               class="btn"
               disabled={actionRunning()}
-              onClick={() => runFix("recreate_lima_orca", "Recreate Docker VM")}
+              onClick={() => runFix("recreate_lima_orca", msg("Recreate Docker VM"))}
             >
-              Recreate VM
+              {t("Recreate VM")}
             </button>
           </Show>
           <Show when={isWindows()}>
             <button
               class="btn"
               disabled={actionRunning()}
-              onClick={() => runFix("recreate_wsl_engine", "Rebuild Orca's engine")}
+              onClick={() => runFix("recreate_wsl_engine", msg("Rebuild Orca's engine"))}
             >
-              Rebuild engine
+              {t("Rebuild engine")}
             </button>
           </Show>
           <button class="btn" onClick={restartDocker} disabled={restartingDocker() || restartingOrca()}>
-            {restartingDocker() ? "Restarting..." : "Restart Docker & Orca"}
+            {restartingDocker() ? t("Restarting...") : t("Restart Docker & Orca")}
           </button>
           <button class="btn" onClick={runDiagnose}>
-            Diagnose
+            {t("Diagnose")}
           </button>
           <button class="btn" onClick={refresh} disabled={loading()}>
-            {loading() ? "Checking..." : "Re-check"}
+            {loading() ? t("Checking...") : t("Re-check")}
           </button>
         </div>
       </div>
 
       <Show when={!status() && statusError()}>
         <div class="card" style={{ "max-width": "800px", "margin-bottom": "16px", "border-color": "rgba(248,81,73,0.4)" }}>
-          <div style={{ color: "#f85149", "font-weight": "600", "font-size": "14px", "margin-bottom": "6px" }}>System Health could not load</div>
+          <div style={{ color: "#f85149", "font-weight": "600", "font-size": "14px", "margin-bottom": "6px" }}>{t("System Health could not load")}</div>
           <div style={{ color: "#c9d1d9", "font-size": "13px" }}>{statusError()}</div>
-          <button class="btn btn-sm" style={{ "margin-top": "10px" }} onClick={() => void refresh()}>Try again</button>
+          <button class="btn btn-sm" style={{ "margin-top": "10px" }} onClick={() => void refresh()}>{t("Try again")}</button>
         </div>
       </Show>
       <Show
@@ -395,9 +395,9 @@ export default function EnvironmentPage() {
         {(s) => (
           <div>
             {/* Docker Desktop's things (and on Windows an earlier Orca's Docker), until brought over or left */}
-            <DockerDesktopMove onSetup={() => runFix(setupAction(), "Docker Setup")} onMoved={refresh} />
+            <DockerDesktopMove onSetup={() => runFix(setupAction(), msg("Docker Setup"))} onMoved={refresh} />
             <Show when={isWindows()}>
-              <DockerDesktopMove from="earlier" onSetup={() => runFix(setupAction(), "Docker Setup")} onMoved={refresh} />
+              <DockerDesktopMove from="earlier" onSetup={() => runFix(setupAction(), msg("Docker Setup"))} onMoved={refresh} />
             </Show>
 
             {/* === READY STATE — only show when daemon can actually reach Docker === */}
@@ -426,18 +426,18 @@ export default function EnvironmentPage() {
                 </div>
                 <div style={{ flex: "1" }}>
                   <div style={{ "font-size": "20px", "font-weight": "700", color: "#e6edf3", "margin-bottom": "4px" }}>
-                    All systems operational
+                    {t("All systems operational")}
                   </div>
                   <div style={{ "font-size": "14px", color: "#8b949e", "line-height": "1.5" }}>
-                    {platformLabel(s().platform)} {"\u2022"} Runtime: {
-                      isMacOS() || isWindows()
+                    {platformLabel(s().platform)} {"\u2022"} {t("Runtime: {runtime}", {
+                      runtime: isMacOS() || isWindows()
                         ? engineName() === "Orca" || !engineName()
                           ? isWindows() ? "Orca (WSL)" : "Orca (Lima)"
                           : engineName()
                         : s().platform === "linux"
-                        ? "Native Docker"
-                        : s().suggested_runtime
-                    } {"\u2022"} {passCount()}/{totalCount()} checks passed
+                        ? t("Native Docker")
+                        : s().suggested_runtime,
+                    })} {"\u2022"} {tn(totalCount(), "{passed}/{count} check passed", "{passed}/{count} checks passed", { passed: passCount() })}
                   </div>
                 </div>
               </div>
@@ -473,7 +473,7 @@ export default function EnvironmentPage() {
                             <button class="btn btn-sm" style={{ "font-size": "11px", padding: "2px 8px" }}
                               disabled={actionRunning()}
                               onClick={() => runFix(check.fix_action!, check.name)}
-                            >{fixLabel(check.fix_action!, "Fix")}</button>
+                            >{fixLabel(check.fix_action!, t("Fix"))}</button>
                           </Show>
                         </div>
                         <div style={{ "font-size": "12px", color: "#8b949e", "margin-top": "3px", "line-height": "1.4" }}>
@@ -523,21 +523,21 @@ export default function EnvironmentPage() {
             <Show when={s().ready && (machine() || health())}>
               <div style={{ "margin-top": "24px" }}>
                 <div style={{ "font-size": "13px", "font-weight": "600", color: "#8b949e", "text-transform": "uppercase", "letter-spacing": "0.5px", "margin-bottom": "12px" }}>
-                  System info
+                  {t("System info")}
                 </div>
                 <div style={{ display: "grid", "grid-template-columns": "repeat(auto-fill, minmax(320px, 1fr))", gap: "12px" }}>
                   <Show when={machine()}>
                     {(m) => (
                       <div style={{ background: "rgba(22, 27, 34, 0.5)", border: "1px solid rgba(255,255,255,0.06)", "border-radius": "10px", padding: "16px 18px" }}>
-                        <div style={{ "font-weight": "600", "font-size": "13px", "margin-bottom": "10px" }}>Runtime</div>
+                        <div style={{ "font-weight": "600", "font-size": "13px", "margin-bottom": "10px" }}>{t("Runtime")}</div>
                         <div class="card-grid" style={{ "font-size": "12px" }}>
-                          <span class="card-label">Backend</span>
+                          <span class="card-label">{t("Backend")}</span>
                           <span class="card-value">{m().backend} · {m().config.runtime}</span>
-                          <span class="card-label">State</span>
+                          <span class="card-label">{t("State")}</span>
                           <span class={`state-badge ${m().state === "Running" ? "state-running" : "state-stopped"}`}>{m().state}</span>
-                          <span class="card-label">CPUs</span>
+                          <span class="card-label">{t("CPUs")}</span>
                           <span class="card-value">{m().config.cpus}</span>
-                          <span class="card-label">Memory</span>
+                          <span class="card-label">{t("Memory")}</span>
                           <span class="card-value">{formatBytes(m().config.memory_mb * 1024 * 1024)}</span>
                         </div>
                       </div>
@@ -546,13 +546,13 @@ export default function EnvironmentPage() {
                   <Show when={health()?.system_resources}>
                     {(res) => (
                       <div style={{ background: "rgba(22, 27, 34, 0.5)", border: "1px solid rgba(255,255,255,0.06)", "border-radius": "10px", padding: "16px 18px" }}>
-                        <div style={{ "font-weight": "600", "font-size": "13px", "margin-bottom": "10px" }}>Resources</div>
+                        <div style={{ "font-weight": "600", "font-size": "13px", "margin-bottom": "10px" }}>{t("Resources")}</div>
                         <div class="card-grid" style={{ "font-size": "12px" }}>
-                          <span class="card-label">Memory</span>
+                          <span class="card-label">{t("Memory")}</span>
                           <span class="card-value">
                             {formatBytes(res().memory_total_bytes - res().memory_available_bytes)} / {formatBytes(res().memory_total_bytes)}
                           </span>
-                          <span class="card-label">Disk</span>
+                          <span class="card-label">{t("Disk")}</span>
                           <span class="card-value">
                             {formatBytes(res().disk_total_bytes - res().disk_free_bytes)} / {formatBytes(res().disk_total_bytes)}
                             <span style={{ color: "#6e7681", "margin-left": "4px" }}>({res().disk_usage_percent.toFixed(0)}%)</span>
@@ -579,18 +579,18 @@ export default function EnvironmentPage() {
                 padding: "32px",
               }}>
                 <div style={{ "font-size": "24px", "font-weight": "700", "margin-bottom": "8px", color: "var(--text-primary)" }}>
-                  {s().ready ? "Docker connection issue" : "Container runtime setup"}
+                  {s().ready ? t("Docker connection issue") : t("Container runtime setup")}
                 </div>
                 <div style={{ "font-size": "14px", color: "var(--text-muted)", "margin-bottom": "24px", "line-height": "1.5" }}>
                   {engineStarting()
-                    ? "Orca's engine is starting. After a restart its VM can take a few minutes; Orca connects by itself."
+                    ? t("Orca's engine is starting. After a restart its VM can take a few minutes; Orca connects by itself.")
                     : s().ready
-                    ? "Docker is installed but Orca can't connect to it. Try restarting the Orca daemon or Docker service."
+                    ? t("Docker is installed but Orca can't connect to it. Try restarting the Orca daemon or Docker service.")
                     : s().platform === "macos"
-                    ? "Set up a container runtime to get started. Orca uses a lightweight Linux VM via Lima on macOS."
+                    ? t("Set up a container runtime to get started. Orca uses a lightweight Linux VM via Lima on macOS.")
                     : s().platform === "windows"
-                    ? "Orca runs Docker in a WSL distro of its own, made from Ubuntu. Your own distros aren't changed."
-                    : "Set up a container runtime to get started. Install Docker or Podman on your system."}
+                    ? t("Orca runs Docker in a WSL distro of its own, made from Ubuntu. Your own distros aren't changed.")
+                    : t("Set up a container runtime to get started. Install Docker or Podman on your system.")}
                 </div>
 
                 <div style={{ display: "flex", "flex-direction": "column", gap: "12px" }}>
@@ -630,10 +630,10 @@ export default function EnvironmentPage() {
                           </Show>
                         </div>
                         <Show when={check.fix_action && check.status !== "Pass"}>
-                          <button class="btn btn-primary" disabled={actionRunning()} onClick={() => runFix(check.fix_action!, check.name)} style={{ "flex-shrink": "0" }}>{fixLabel(check.fix_action!, "Install")}</button>
+                          <button class="btn btn-primary" disabled={actionRunning()} onClick={() => runFix(check.fix_action!, check.name)} style={{ "flex-shrink": "0" }}>{fixLabel(check.fix_action!, t("Install"))}</button>
                         </Show>
                         <Show when={check.status === "Pass"}>
-                          <span style={{ color: "#3fb950", "font-size": "12px", "font-weight": "600", "flex-shrink": "0" }}>Done</span>
+                          <span style={{ color: "#3fb950", "font-size": "12px", "font-weight": "600", "flex-shrink": "0" }}>{t("Done")}</span>
                         </Show>
                       </div>
                     )}
@@ -642,13 +642,13 @@ export default function EnvironmentPage() {
 
                 <Show when={s().checks.filter(c => c.fix_action && c.status !== "Pass").length === 0 && !s().ready}>
                   <div style={{ "margin-top": "16px", "font-size": "13px", color: "var(--text-muted)", "text-align": "center" }}>
-                    Or install Docker manually, then click Re-check.
+                    {t("Or install Docker manually, then click Re-check.")}
                   </div>
                 </Show>
                 <Show when={engineTrouble() || (engineStarting() && isMacOS())}>
                   <EngineHelp problem={
                     s().checks.find((c) => c.status !== "Pass" && c.fix_action)?.description
-                      ?? "Orca's engine doesn't come up."
+                      ?? t("Orca's engine doesn't come up.")
                   } />
                 </Show>
               </div>
@@ -668,14 +668,14 @@ export default function EnvironmentPage() {
               <span class="modal-title">
                 <Show when={diagnoseRunning()} fallback={
                   <Show when={diagnoseResult()} fallback={
-                    <Show when={diagnoseResult() === false} fallback={<span>Connection diagnostics</span>}>
-                      <span style={{ color: "#f85149" }}>Connection failed</span>
+                    <Show when={diagnoseResult() === false} fallback={<span>{t("Connection diagnostics")}</span>}>
+                      <span style={{ color: "#f85149" }}>{t("Connection failed")}</span>
                     </Show>
                   }>
-                    <span style={{ color: "#3fb950" }}>Connection available</span>
+                    <span style={{ color: "#3fb950" }}>{t("Connection available")}</span>
                   </Show>
                 }>
-                  <span>Testing connections...</span>
+                  <span>{t("Testing connections...")}</span>
                 </Show>
               </span>
               <Show when={!diagnoseRunning()}>
@@ -699,8 +699,8 @@ export default function EnvironmentPage() {
             </div>
             <div class="modal-footer">
               <Show when={!diagnoseRunning()}>
-                <button class="btn" onClick={() => setDiagnoseOpen(false)}>Close</button>
-                <button class="btn btn-primary" onClick={runDiagnose}>Retry</button>
+                <button class="btn" onClick={() => setDiagnoseOpen(false)}>{t("Close")}</button>
+                <button class="btn btn-primary" onClick={runDiagnose}>{t("Retry")}</button>
               </Show>
             </div>
           </div>
@@ -715,12 +715,12 @@ export default function EnvironmentPage() {
               <span class="modal-title">
                 <Show when={actionRunning()} fallback={
                   <Show when={actionSuccess()} fallback={
-                    <span style={{ color: "#f85149" }}>{"\u2717"} {actionName()} failed</span>
+                    <span style={{ color: "#f85149" }}>{"\u2717"} {t("{action} failed", { action: t(actionName()) })}</span>
                   }>
-                    <span style={{ color: "#3fb950" }}>{"\u2713"} {actionName()} complete</span>
+                    <span style={{ color: "#3fb950" }}>{"\u2713"} {t("{action} complete", { action: t(actionName()) })}</span>
                   </Show>
                 }>
-                  <span>Installing {actionName()}...</span>
+                  <span>{t("Installing {action}...", { action: t(actionName()) })}</span>
                 </Show>
               </span>
               <Show when={!actionRunning()}>
@@ -744,16 +744,17 @@ export default function EnvironmentPage() {
             </div>
             <div class="modal-footer">
               <Show when={!actionRunning()}>
-                <button class="btn btn-primary" onClick={closeActionDialog}>Close</button>
+                <button class="btn btn-primary" onClick={closeActionDialog}>{t("Close")}</button>
               </Show>
               <Show when={actionRunning()}>
-                <span style={{ "font-size": "12px", color: "var(--text-muted)" }}>This may take several minutes...</span>
+                <span style={{ "font-size": "12px", color: "var(--text-muted)" }}>{t("This may take several minutes...")}</span>
               </Show>
             </div>
           </div>
         </div>
       </Show>
 
+      {/* eslint-disable-next-line orca/no-untranslated-text -- CSS */}
       <style>{`
         @keyframes progress-slide {
           0% { transform: translateX(-100%); }

@@ -1,5 +1,6 @@
 import { For, Show } from "solid-js";
 import { type PortGroup, portText } from "../lib/ports";
+import { t, tn } from "../lib/i18n";
 
 const DOT: Record<PortGroup["kind"], string> = {
   web: "#58a6ff",
@@ -8,16 +9,23 @@ const DOT: Record<PortGroup["kind"], string> = {
 };
 
 function describe(g: PortGroup): string {
-  const where = g.hostPort ? `localhost:${g.hostPort}` : "not published on this computer";
+  const count = g.to ? g.to - g.port + 1 : 0;
   const what = g.to
-    ? `${g.to - g.port + 1} ports${g.label ? ` (${g.label})` : ""}`
-    : g.label ?? `Port ${g.port}`;
+    ? g.label
+      ? tn(count, "{count} port ({label})", "{count} ports ({label})", { label: t(g.label) })
+      : tn(count, "{count} port", "{count} ports")
+    : (g.label && t(g.label)) || t("Port {port}", { port: g.port });
   const kind =
-    g.noAnswer ? "Didn't answer when checked"
-    : g.kind === "web" ? "A web page: the gateway can serve it"
-    : g.kind === "other" ? `Not a web page: reach it at ${where}`
-    : "Not known: Check asks the port";
-  return `${what}, ${g.protocol.toUpperCase().replace("+", " and ")}. ${kind}.`;
+    g.noAnswer ? t("Didn't answer when checked")
+    : g.kind === "web" ? t("A web page: the gateway can serve it")
+    : g.kind === "other"
+      ? t("Not a web page: reach it at {address}", {
+          address: g.hostPort ? `localhost:${g.hostPort}` : t("not published on this computer"),
+        })
+    : t("Not known: Check asks the port");
+  const [first, second] = g.protocol.toUpperCase().split("+");
+  const protocol = second ? t("{first} and {second}", { first, second }) : first;
+  return t("{what}, {protocol}. {kind}.", { what, protocol, kind });
 }
 
 /** A container's ports as chips: what each one is, and whether it's a web page. */
@@ -60,7 +68,7 @@ export default function PortChips(props: { groups: PortGroup[]; max?: number }) 
             </Show>
             <Show when={g.label}>
               <span style={{ color: g.kind === "web" ? "#e6edf3" : "#8b949e", "max-width": "160px", overflow: "hidden", "text-overflow": "ellipsis" }}>
-                {g.label}
+                {t(g.label!)}
               </span>
             </Show>
           </span>
@@ -68,10 +76,10 @@ export default function PortChips(props: { groups: PortGroup[]; max?: number }) 
       </For>
       <Show when={rest().length > 0}>
         <span
-          title={rest().map((g) => `${portText(g)}${g.label ? ` ${g.label}` : ""}`).join(", ")}
+          title={rest().map((g) => `${portText(g)}${g.label ? ` ${t(g.label)}` : ""}`).join(", ")}
           style={{ color: "#8b949e", "font-size": "11px", padding: "1px 6px", border: "1px solid #30363d", "border-radius": "4px", "white-space": "nowrap" }}
         >
-          +{rest().length} more
+          {tn(rest().length, "+{count} more", "+{count} more")}
         </span>
       </Show>
     </div>

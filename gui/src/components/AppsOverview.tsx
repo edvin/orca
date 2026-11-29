@@ -14,6 +14,7 @@ import { iconSrc, stackIcon } from "../lib/icons";
 import AppIcon from "./AppIcon";
 import { openFolderDialog } from "../lib/openFolder";
 import { showToast } from "./Toast";
+import { t, tn } from "../lib/i18n";
 
 const svg = (children: JSX.Element) => (
   <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">{children}</svg>
@@ -125,8 +126,8 @@ export default function AppsOverview(props: {
       }
       out.push({
         key: "workspace",
-        title: ws.name ?? "Workspace",
-        sub: "Workspace",
+        title: ws.name ?? t("Workspace"),
+        sub: t("Workspace"),
         apps,
         shared: shared || ws.shared || ws.shared_urls?.length
           ? {
@@ -145,13 +146,13 @@ export default function AppsOverview(props: {
       const apps: App[] = [];
       for (const i of p.instances ?? []) {
         const s = take(i.compose_project);
-        if (s) apps.push({ stack: s, title: i.branch ?? i.name, sub: i.is_main ? "main checkout" : null, icon: wsIcon(p.id) });
+        if (s) apps.push({ stack: s, title: i.branch ?? i.name, sub: i.is_main ? t("main checkout") : null, icon: wsIcon(p.id) });
       }
-      if (apps.length) out.push({ key: `project:${p.id}`, title: p.id, sub: "Worktrees", apps });
+      if (apps.length) out.push({ key: `project:${p.id}`, title: p.id, sub: t("Worktrees"), apps });
     }
 
     const rest = stacks().filter((s) => !placed.has(s.name)).map((s) => ({ stack: s, title: s.name }));
-    if (rest.length) out.push({ key: "other", title: out.length ? "Other stacks" : "", apps: rest });
+    if (rest.length) out.push({ key: "other", title: out.length ? t("Other stacks") : "", apps: rest });
 
     const all = out.flatMap((g) => g.apps);
     const pins = all.filter((a) => pinned.has(a.stack.name));
@@ -159,7 +160,7 @@ export default function AppsOverview(props: {
     const result = out
       .map((g) => ({ ...g, apps: g.apps.filter(visible).sort(byState) }))
       .filter((g) => g.apps.length || g.shared);
-    return pins.length ? [{ key: "pinned", title: "Pinned", apps: pins.sort(byState) }, ...result] : result;
+    return pins.length ? [{ key: "pinned", title: t("Pinned"), apps: pins.sort(byState) }, ...result] : result;
   });
   const hiddenCount = () => stacks().filter((s) => hidden.has(s.name) && !pinned.has(s.name)).length;
   const any = () => stacks().length > 0 || !!props.workspace?.joined;
@@ -168,9 +169,9 @@ export default function AppsOverview(props: {
     setStarting(name);
     try {
       await invoke("compose_up", { name });
-      showToast(`${name} is starting`, "success");
+      showToast(t("{name} is starting", { name }), "success");
     } catch (e) {
-      showToast(`Could not start ${name}: ${e}`, "error");
+      showToast(t("Could not start {name}: {error}", { name, error: String(e) }), "error");
     }
     setStarting(null);
   };
@@ -181,21 +182,21 @@ export default function AppsOverview(props: {
     const stopped = () => s.status === "Stopped" || s.status === "Empty";
     return (
       <div class="app-card" classList={{ stopped: stopped(), "is-hidden": hidden.has(s.name) }}
-        onClick={() => props.onNavigate?.(`stack:${s.name}`)} title={`${a.sub ? `${a.sub} · ` : ""}Open ${s.name} in Orca: its containers, logs and settings`}>
+        onClick={() => props.onNavigate?.(`stack:${s.name}`)} title={`${a.sub ? `${a.sub} · ` : ""}${t("Open {name} in Orca: its containers, logs and settings", { name: s.name })}`}>
         <div class="app-card-head">
           <AppIcon src={iconSrc(a.icon) || stackIcon(s, props.routes)} name={a.title} size={26} />
           <b title={a.title}>{a.title}</b>
-          <Show when={pinned.has(s.name)}><span class="app-card-pinned" title="Pinned to the top">{ICON.pin()}</span></Show>
+          <Show when={pinned.has(s.name)}><span class="app-card-pinned" title={t("Pinned to the top")}>{ICON.pin()}</span></Show>
           <span class={`app-dot ${s.status.toLowerCase()}`} />
           <span class="app-card-count">{running(s)}/{s.services.length}</span>
           {/* Over the top-right corner on hover, so the name keeps the whole row. */}
           <span class="app-card-hover">
-            <span class="app-card-open">Open →</span>
+            <span class="app-card-open">{t("Open")} →</span>
             <button class="app-card-act" classList={{ on: pinned.has(s.name) }}
-              title={pinned.has(s.name) ? "Unpin" : "Pin to the top"}
+              title={pinned.has(s.name) ? t("Unpin") : t("Pin to the top")}
               onClick={(e) => { e.stopPropagation(); pinned.toggle(s.name); }}>{ICON.pin()}</button>
             <button class="app-card-act" classList={{ on: hidden.has(s.name) }}
-              title={hidden.has(s.name) ? "Show on the dashboard" : "Hide from the dashboard"}
+              title={hidden.has(s.name) ? t("Show on the dashboard") : t("Hide from the dashboard")}
               onClick={(e) => { e.stopPropagation(); hidden.toggle(s.name); }}>{ICON.hide()}</button>
           </span>
         </div>
@@ -203,12 +204,12 @@ export default function AppsOverview(props: {
           <Show when={!stopped()} fallback={
             <button class="btn btn-sm btn-primary" disabled={starting() === s.name}
               onClick={(e) => { e.stopPropagation(); void start(s.name); }}>
-              {starting() === s.name ? "Starting…" : "Start"}
+              {starting() === s.name ? t("Starting…") : t("Start")}
             </button>
           }>
-            <For each={urls().slice(0, 2)} fallback={<span class="app-card-none">No HTTPS route yet</span>}>
+            <For each={urls().slice(0, 2)} fallback={<span class="app-card-none">{t("No HTTPS route yet")}</span>}>
               {(u) => (
-                <button class="app-url" title={`Open ${u.url} in your browser`} onClick={(e) => { e.stopPropagation(); void openUrl(u.url); }}>
+                <button class="app-url" title={t("Open {url} in your browser", { url: u.url })} onClick={(e) => { e.stopPropagation(); void openUrl(u.url); }}>
                   {u.url.replace(/^https:\/\//, "")} ↗
                 </button>
               )}
@@ -223,12 +224,12 @@ export default function AppsOverview(props: {
   const sharedRow = (sh: NonNullable<Group["shared"]>) => (
     <div class="apps-shared" onClick={() => sh.stack && props.onNavigate?.(`stack:${sh.stack.name}`)}>
       <span class={`app-dot ${sh.running === 0 ? "stopped" : sh.running < sh.total ? "partial" : "running"}`} />
-      <b>Shared services</b>
-      <span class="app-card-count">{sh.total ? `${sh.running}/${sh.total} running` : "not running"}</span>
+      <b>{t("Shared services")}</b>
+      <span class="app-card-count">{sh.total ? t("{running}/{total} running", { running: sh.running, total: sh.total }) : t("not running")}</span>
       <span class="apps-shared-links">
         <For each={sh.urls.slice(0, 8)}>
           {(u) => (
-            <button class="app-url app-url-icon" title={`Open ${u.url}`} onClick={(e) => { e.stopPropagation(); void openUrl(u.url); }}>
+            <button class="app-url app-url-icon" title={t("Open {url}", { url: u.url })} onClick={(e) => { e.stopPropagation(); void openUrl(u.url); }}>
               <Show when={iconSrc(u.icon)}>{(src) => <img src={src()} alt="" />}</Show>
               {u.title}
             </button>
@@ -244,28 +245,28 @@ export default function AppsOverview(props: {
       <Show when={any()} fallback={
         <Show when={!props.hasProjects}>
           <div class="get-started">
-            <div class="get-started-title">Get your first app running</div>
-            <div class="get-started-sub">Orca runs compose projects with real HTTPS URLs, a copy per git worktree, and lets your AI tools drive it.</div>
+            <div class="get-started-title">{t("Get your first app running")}</div>
+            <div class="get-started-sub">{t("Orca runs compose projects with real HTTPS URLs, a copy per git worktree, and lets your AI tools drive it.")}</div>
             <div class="get-started-grid">
               <button class="get-started-card primary" onClick={() => openFolderDialog()}>
                 <span class="get-started-icon">{ICON.folder()}</span>
-                <b>Open a project folder</b>
-                <span>A folder with a compose file. Orca starts it and shows its URLs.</span>
+                <b>{t("Open a project folder")}</b>
+                <span>{t("A folder with a compose file. Orca starts it and shows its URLs.")}</span>
               </button>
               <button class="get-started-card" onClick={() => props.onNavigate?.("projects")}>
                 <span class="get-started-icon">{ICON.branch()}</span>
-                <b>Add a git repository</b>
-                <span>Run every worktree of it side by side, each with its own URLs.</span>
+                <b>{t("Add a git repository")}</b>
+                <span>{t("Run every worktree of it side by side, each with its own URLs.")}</span>
               </button>
               <button class="get-started-card" onClick={() => props.onNavigate?.("workspace")}>
                 <span class="get-started-icon">{svg(<><path d="M3 10.5 12 3l9 7.5" /><path d="M5 9.5V20h5v-6h4v6h5V9.5" /></>)}</span>
-                <b>Join your team's workspace</b>
-                <span>One repo sets up shared services, the gateway and every project.</span>
+                <b>{t("Join your team's workspace")}</b>
+                <span>{t("One repo sets up shared services, the gateway and every project.")}</span>
               </button>
               <button class="get-started-card" onClick={() => props.onNavigate?.("templates")}>
                 <span class="get-started-icon">{ICON.grid()}</span>
-                <b>Start from the catalog</b>
-                <span>Postgres, Redis, Keycloak and more, in one click.</span>
+                <b>{t("Start from the catalog")}</b>
+                <span>{t("Postgres, Redis, Keycloak and more, in one click.")}</span>
               </button>
             </div>
           </div>
@@ -273,10 +274,10 @@ export default function AppsOverview(props: {
       }>
         <div class="apps-overview">
           <div class="apps-overview-head">
-            <span>Your apps</span>
+            <span>{t("Your apps")}</span>
             <Show when={hiddenCount() > 0}>
               <button class="apps-hidden-toggle" onClick={() => setShowHidden(!showHidden())}>
-                {showHidden() ? "Leave out hidden apps" : `${hiddenCount()} hidden`}
+                {showHidden() ? t("Leave out hidden apps") : tn(hiddenCount(), "{count} hidden", "{count} hidden")}
               </button>
             </Show>
           </div>
@@ -289,7 +290,7 @@ export default function AppsOverview(props: {
                     <b>{g.title}</b>
                     <Show when={g.sub}><span class="apps-group-sub">{g.sub}</span></Show>
                     <span class="apps-group-count">
-                      {g.apps.filter((a) => a.stack.status === "Running" || a.stack.status === "Partial").length}/{g.apps.length} running
+                      {t("{running}/{total} running", { running: g.apps.filter((a) => a.stack.status === "Running" || a.stack.status === "Partial").length, total: g.apps.length })}
                     </span>
                   </button>
                 </Show>
@@ -298,7 +299,7 @@ export default function AppsOverview(props: {
                   <Show when={g.apps.length} fallback={
                     <Show when={g.key === "workspace"}>
                       <button class="apps-group-empty" onClick={() => props.onNavigate?.("workspace")}>
-                        No projects running yet. Set one up on the Workspace page.
+                        {t("No projects running yet. Set one up on the Workspace page.")}
                       </button>
                     </Show>
                   }>

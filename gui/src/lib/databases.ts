@@ -2,6 +2,7 @@
 // Orca made, and what each project's orca.yaml requires.
 
 import { invoke } from "@tauri-apps/api/core";
+import { t } from "./i18n";
 
 export type Engine = "mysql" | "percona" | "mariadb" | "postgres";
 
@@ -42,8 +43,8 @@ export interface Requirement {
   user?: string;
   /** The server id; none when the project runs its own. */
   server?: string | null;
-  source?: { kind: "workspace" | "orca" | "own"; why?: string };
-  /** "the workspace's mysql (MySQL)", "Orca's PostgreSQL 17". */
+  source?: { kind: "workspace" | "orca" | "own"; why?: string; key?: string; engine?: Engine; version?: string; service?: string | null };
+  /** "the workspace's mysql (MySQL)", "Orca's PostgreSQL 17", in English: see serverPhrase(). */
   from?: string;
   replaces?: string | null;
   /** Why nothing can provide it. */
@@ -135,7 +136,7 @@ export const databasesApi = {
 export function shortFrom(r: Requirement): string {
   if (r.error) return r.error;
   const kind = r.source?.kind;
-  return kind === "workspace" ? "shared" : kind === "orca" ? "Orca's server" : `its own ${r.replaces ?? "database"}`;
+  return kind === "workspace" ? t("shared") : kind === "orca" ? t("Orca's server") : r.replaces ? t("its own {service}", { service: r.replaces }) : t("its own database");
 }
 
 export function bytes(n: number | null | undefined): string {
@@ -158,3 +159,18 @@ export const REQUIRE_SNIPPET = `requires:
       DB_DATABASE: "{name}"
       DB_USERNAME: "{user}"
       DB_PASSWORD: "{password}"`;
+
+/** Where a project's database lives, in the current language: "the workspace's mysql (MySQL)". */
+export function serverPhrase(r: Requirement): string {
+  const src = r.source;
+  const engine = ENGINE_NAME[(src?.engine ?? r.engine) as Engine] ?? "";
+  if (src?.kind === "workspace") {
+    const server = src.key ?? r.server?.replace(/^workspace:/, "");
+    if (server) return t("the workspace's {server} ({engine})", { server, engine });
+  }
+  if (src?.kind === "orca") return t("Orca's {engine} {version}", { engine, version: src.version ?? r.version ?? "" }).trim();
+  if (src?.kind === "own") {
+    return src.service ? t("the project's own {service}", { service: src.service }) : t("the project itself");
+  }
+  return r.from ?? "";
+}

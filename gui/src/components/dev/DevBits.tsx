@@ -3,6 +3,7 @@
 import { For, Show, JSX } from "solid-js";
 import type { JobStep, StepStatus } from "../../lib/dev";
 import { DATA_MODE_LABEL, dataModeDescription } from "../../lib/dev";
+import { t } from "../../lib/i18n";
 
 const Check = () => (
   <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#3fb950" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5" /></svg>
@@ -180,8 +181,8 @@ export function DataModePicker(props: {
               <span class="dev-radio" />
               <span>
                 <div class="dev-option-title">
-                  {DATA_MODE_LABEL[m]}
-                  {m === props.choice.default_mode ? <span style={{ color: "#6e7681", "font-weight": 400 }}> · default</span> : null}
+                  {t(DATA_MODE_LABEL[m])}
+                  {m === props.choice.default_mode ? <span style={{ color: "#6e7681", "font-weight": 400 }}> · {t("default")}</span> : null}
                 </div>
                 <div class="dev-option-desc">
                   {unavailable() ? props.choice.own_database_note : dataModeDescription(m, props.choice)}

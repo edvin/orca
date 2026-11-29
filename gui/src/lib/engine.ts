@@ -1,5 +1,6 @@
 import { invoke } from "@tauri-apps/api/core";
 import type { DevJob } from "./dev";
+import { msg } from "./i18n";
 
 /** The engine Orca uses on macOS: its own VM, or another one picked in Settings. */
 export type EngineChoice = { kind: "orca" } | { kind: "socket"; path: string; name?: string | null };
@@ -128,9 +129,9 @@ export const desktopApi = {
 export const isMac = () => navigator.platform.includes("Mac");
 export const isWindows = () => navigator.platform.includes("Win");
 
-/** Where Orca's own engine runs, for sentences: "in its own VM". */
+/** Where Orca's own engine runs, for sentences: "in its own VM". English, marked with msg(): shown through t(). */
 export const ownEngine = () =>
-  isMac() ? "in its own VM" : isWindows() ? "in a WSL distro of its own" : "on this computer's Docker";
+  isMac() ? msg("in its own VM") : isWindows() ? msg("in a WSL distro of its own") : msg("on this computer's Docker");
 
 /** The System Health fix that sets Orca's engine up. */
 export const setupAction = () =>

@@ -1,3 +1,5 @@
+import { intlLocale, msg, t, tn } from "./i18n";
+
 export function formatBytes(bytes: number): string {
   if (bytes === 0) return "0 B";
   const units = ["B", "KB", "MB", "GB", "TB"];
@@ -38,15 +40,15 @@ export function formatTimestamp(ts: string): string {
 
 function timeAgo(date: Date): string {
   const seconds = Math.floor((Date.now() - date.getTime()) / 1000);
-  if (seconds < 60) return "just now";
+  if (seconds < 60) return t("just now");
   const minutes = Math.floor(seconds / 60);
-  if (minutes < 60) return `${minutes}m ago`;
+  if (minutes < 60) return tn(minutes, "{count}m ago", "{count}m ago");
   const hours = Math.floor(minutes / 60);
-  if (hours < 24) return `${hours}h ago`;
+  if (hours < 24) return tn(hours, "{count}h ago", "{count}h ago");
   const days = Math.floor(hours / 24);
-  if (days < 30) return `${days}d ago`;
+  if (days < 30) return tn(days, "{count}d ago", "{count}d ago");
   const months = Math.floor(days / 30);
-  return `${months}mo ago`;
+  return tn(months, "{count}mo ago", "{count}mo ago");
 }
 
 export function shortId(id: string): string {
@@ -63,11 +65,11 @@ export function certExpiry(iso: string | null | undefined): { text: string; leve
   const at = new Date(iso);
   if (isNaN(at.getTime())) return null;
   const days = Math.floor((at.getTime() - Date.now()) / 86_400_000);
-  const date = at.toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
-  if (days < 0) return { text: `expired ${date}`, level: "bad" };
-  if (days === 0) return { text: "expires today", level: "bad" };
-  if (days <= 30) return { text: `expires in ${days} day${days === 1 ? "" : "s"} (${date})`, level: "warn" };
-  return { text: `until ${date}`, level: "ok" };
+  const date = at.toLocaleDateString(intlLocale(), { day: "numeric", month: "short", year: "numeric" });
+  if (days < 0) return { text: t("expired {date}", { date }), level: "bad" };
+  if (days === 0) return { text: t("expires today"), level: "bad" };
+  if (days <= 30) return { text: tn(days, "expires in {count} day ({date})", "expires in {count} days ({date})", { date }), level: "warn" };
+  return { text: t("until {date}", { date }), level: "ok" };
 }
 
 /**
@@ -82,4 +84,21 @@ export function splitImage(ref: string): { name: string; from: string | null; di
   // Docker Hub's official images: "docker.io/library/postgres" is just postgres.
   if (from === "library" || from === "docker.io/library" || from === "docker.io") from = null;
   return { name: name || ref, from, digest: digest ? digest.replace(/^sha256:/, "").slice(0, 12) : null };
+}
+
+/** Docker's container states, as shown: Docker reports them in English. */
+const CONTAINER_STATES: Record<string, string> = {
+  Running: msg("Running"),
+  Exited: msg("Exited"),
+  Created: msg("Created"),
+  Paused: msg("Paused"),
+  Restarting: msg("Restarting"),
+  Removing: msg("Removing"),
+  Dead: msg("Dead"),
+};
+
+/** A container's state in the current language; an unknown state as Docker gave it. */
+export function containerStateLabel(state: string): string {
+  const key = CONTAINER_STATES[state];
+  return key ? t(key) : state;
 }
