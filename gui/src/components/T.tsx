@@ -1,4 +1,4 @@
-import type { JSX } from "solid-js";
+import { For, type JSX } from "solid-js";
 import { t } from "../lib/i18n";
 
 /**
@@ -12,13 +12,11 @@ import { t } from "../lib/i18n";
  */
 export default function T(props: { text: string } & Record<string, JSX.Element>) {
   return (
-    <>
-      {t(props.text)
-        .split(/(\{\w+\})/)
-        .map((part) => {
-          const name = /^\{(\w+)\}$/.exec(part)?.[1];
-          return name && name !== "text" && name in props ? props[name] : part;
-        })}
-    </>
+    <For each={t(props.text).split(/(\{\w+\})/)}>
+      {(part) => {
+        const name = /^\{(\w+)\}$/.exec(part)?.[1];
+        return name && name !== "text" && name in props ? props[name] : part;
+      }}
+    </For>
   );
 }

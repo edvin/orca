@@ -5,7 +5,7 @@ import noUntranslatedText from "./eslint-rules/no-untranslated-text.js";
 
 // Files whose visible text has been put through t(). Here the lint rule is an
 // error, so new English can't creep back in. Add a file once it's translated.
-const TRANSLATED = [];
+const TRANSLATED = ["src/**/*.tsx"];
 
 export default [
   {

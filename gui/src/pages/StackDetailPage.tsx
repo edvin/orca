@@ -5,7 +5,7 @@ import { stacksStore } from "../lib/dockerStore";
 import { useRefresh } from "../lib/useRefresh";
 import { formatPorts } from "../lib/format";
 import { showToast } from "../components/Toast";
-import { t, tn } from "../lib/i18n";
+import { t, tn, msg } from "../lib/i18n";
 import LogViewer from "../components/LogViewer";
 import Spinner from "../components/Spinner";
 import Breadcrumb from "../components/Breadcrumb";
@@ -31,6 +31,14 @@ interface StackDetailPageProps {
 }
 
 type StackTab = "services" | "logs" | "compose" | "orca";
+
+/** What each stack action's toasts say. */
+const STACK_ACTION_TEXT = {
+  compose_up: { done: msg("Stack started"), failed: msg("Starting the stack failed: {error}") },
+  compose_down: { done: msg("Stack stopped"), failed: msg("Stopping the stack failed: {error}") },
+  restart_stack: { done: msg("Stack restarted"), failed: msg("Restarting the stack failed: {error}") },
+  compose_pull: { done: msg("Images pulled"), failed: msg("Pulling the images failed: {error}") },
+};
 
 export default function StackDetailPage(props: StackDetailPageProps) {
   const [activeTab, setActiveTab] = createSignal<StackTab>("services");
@@ -114,7 +122,8 @@ export default function StackDetailPage(props: StackDetailPageProps) {
     }
   };
 
-  const doStackAction = async (action: string): Promise<boolean> => {
+  const doStackAction = async (action: keyof typeof STACK_ACTION_TEXT): Promise<boolean> => {
+    const text = STACK_ACTION_TEXT[action];
     setActionInProgress(true);
     let ok = false;
     try {
@@ -124,22 +133,22 @@ export default function StackDetailPage(props: StackDetailPageProps) {
         const failedHooks = ((output.hooks ?? []) as Array<{ hook: string; success: boolean; output: string }>).filter((h) => !h.success);
         ok = output.success !== false;
         if (!output.success) {
-          showToast(t("{action} failed: {error}", { action: action.replace(/_/g, " "), error: output.stderr || t("Unknown error") }), "error");
+          showToast(t(text.failed, { error: output.stderr || t("Unknown error") }), "error");
         } else if (failedHooks.length > 0) {
           for (const h of failedHooks) logError(`Stack hook failed: ${h.hook}`, h.output);
           showToast(tn(failedHooks.length, "Stack is up, but {count} hook from orca.yaml failed. See Activity for the output.", "Stack is up, but {count} hooks from orca.yaml failed. See Activity for the output."), "error");
         } else {
-          showToast(t("{action} succeeded", { action: action.replace(/_/g, " ") }), "success");
+          showToast(t(text.done), "success");
         }
       } else {
         ok = true;
-        showToast(t("{action} succeeded", { action: action.replace(/_/g, " ") }), "success");
+        showToast(t(text.done), "success");
       }
       setTimeout(fetchStack, 500);
       if (action === "compose_up" || action === "compose_down") setTimeout(() => void refetchProfiles(), 600);
     } catch (err) {
       logError(`Failed to ${action.replace(/_/g, " ")} stack: ${err}`, `Stack "${props.stackName}"`);
-      showToast(t("{action} failed: {error}", { action, error: String(err) }), "error");
+      showToast(t(text.failed, { error: String(err) }), "error");
     }
     setActionInProgress(false);
     return ok;
