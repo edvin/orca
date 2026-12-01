@@ -19,6 +19,12 @@ The menu in the system tray follows the same choice. The daemon's logs and messa
 |----------|--------|
 | English | Orca's own language |
 | 简体中文 (Chinese, Simplified) | Machine-translated |
+| Français (French) | Machine-translated |
+| 日本語 (Japanese) | Machine-translated |
+| 한국어 (Korean) | Machine-translated |
+| Norsk bokmål (Norwegian) | Machine-translated |
+| Português do Brasil (Portuguese, Brazil) | Machine-translated |
+| Español (Spanish) | Machine-translated |
 
 ## Improve a translation
 
