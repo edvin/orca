@@ -92,7 +92,13 @@ async fn run_compose(
 
     tracing::info!("Running: {program} {} {}", base_args.join(" "), args.join(" "));
 
-    let output = cmd.output().await?;
+    let output = cmd.output().await.map_err(|e| {
+        if e.kind() == std::io::ErrorKind::NotFound {
+            anyhow::anyhow!("Couldn't run `{program} compose`: the {program} command wasn't found")
+        } else {
+            anyhow::anyhow!("Couldn't run `{program} compose`: {e}")
+        }
+    })?;
 
     let stdout = rewrite_docker_desktop_urls(&String::from_utf8_lossy(&output.stdout));
     let stderr = rewrite_docker_desktop_urls(&String::from_utf8_lossy(&output.stderr));

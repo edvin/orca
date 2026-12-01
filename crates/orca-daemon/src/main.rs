@@ -67,8 +67,35 @@ fn default_socket_path() -> PathBuf {
     runtime_dir.join("orca-daemon.sock")
 }
 
-#[tokio::main]
-async fn main() -> anyhow::Result<()> {
+fn main() -> anyhow::Result<()> {
+    #[cfg(target_os = "macos")]
+    find_homebrew_tools();
+    tokio::runtime::Builder::new_multi_thread()
+        .enable_all()
+        .build()?
+        .block_on(run())
+}
+
+/// An app opened from the Dock, or at login, gets launchd's PATH
+/// (`/usr/bin:/bin:/usr/sbin:/sbin`), which lacks Homebrew's `docker`,
+/// `limactl` and `kubectl`: every `docker compose` the daemon runs then fails
+/// with "No such file or directory". Started from a terminal it inherits the
+/// shell's PATH, and the folders are already there.
+#[cfg(target_os = "macos")]
+fn find_homebrew_tools() {
+    let current = std::env::var("PATH").unwrap_or_default();
+    let mut dirs: Vec<&str> = current.split(':').filter(|d| !d.is_empty()).collect();
+    for extra in ["/opt/homebrew/bin", "/opt/homebrew/sbin", "/usr/local/bin", "/usr/local/sbin"] {
+        if !dirs.contains(&extra) && std::path::Path::new(extra).is_dir() {
+            dirs.push(extra);
+        }
+    }
+    // SAFETY: called first thing in main, before the runtime or any other
+    // thread exists, so nothing reads the environment concurrently.
+    unsafe { std::env::set_var("PATH", dirs.join(":")) };
+}
+
+async fn run() -> anyhow::Result<()> {
     tracing_subscriber::fmt()
         .with_ansi(false) // No ANSI colors — output goes to a log file
         .with_env_filter(
