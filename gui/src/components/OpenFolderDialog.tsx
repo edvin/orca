@@ -100,10 +100,11 @@ export default function OpenFolderDialog(props: { onNavigate: (target: string) =
       if (f.git && addProject()) {
         await devApi.addProject(f.path).catch(() => {});
       }
-      await invoke("compose_deploy_path", { path: f.path });
-      showToast(t("{name} is starting", { name: f.name }), "success");
+      const r = await invoke<{ name?: string }>("compose_deploy_path", { path: f.path });
+      const name = r?.name ?? f.name;
+      showToast(t("{name} is starting", { name }), "success");
       closeFolderDialog();
-      props.onNavigate(`stack:${f.name}`);
+      props.onNavigate(`stack:${name}`);
     } catch (e) {
       setError(String(e));
     } finally {
