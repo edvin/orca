@@ -85,7 +85,12 @@ fn main() -> anyhow::Result<()> {
 fn find_homebrew_tools() {
     let current = std::env::var("PATH").unwrap_or_default();
     let mut dirs: Vec<&str> = current.split(':').filter(|d| !d.is_empty()).collect();
-    for extra in ["/opt/homebrew/bin", "/opt/homebrew/sbin", "/usr/local/bin", "/usr/local/sbin"] {
+    for extra in [
+        "/opt/homebrew/bin",
+        "/opt/homebrew/sbin",
+        "/usr/local/bin",
+        "/usr/local/sbin",
+    ] {
         if !dirs.contains(&extra) && std::path::Path::new(extra).is_dir() {
             dirs.push(extra);
         }
