@@ -2755,5 +2755,6 @@
   "Your question and what its tools read, secrets blanked": "質問とツールが読み取った内容（シークレットは伏せ字）",
   "Your registries": "あなたのレジストリ",
   "Your secret manager's command-line tool is set up on this computer.": "シークレットマネージャのコマンドラインツールがこのコンピュータにセットアップされています。",
-  "Zero telemetry": "テレメトリなし"
+  "Zero telemetry": "テレメトリなし",
+  "The compose file needs these variables. Orca saves them in the folder's {file}, which Docker Compose reads.": "compose ファイルにはこれらの変数が必要です。Orca はフォルダの {file} に保存し、Docker Compose がそれを読み込みます。"
 }

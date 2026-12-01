@@ -3105,5 +3105,6 @@
   "Your question and what its tools read, secrets blanked": "Spørsmålet ditt og det verktøyene leser, med hemmeligheter blanket ut",
   "Your registries": "Registrene dine",
   "Your secret manager's command-line tool is set up on this computer.": "Kommandolinjeverktøyet til hemmelighetsbehandleren din er satt opp på denne maskinen.",
-  "Zero telemetry": "Null telemetri"
+  "Zero telemetry": "Null telemetri",
+  "The compose file needs these variables. Orca saves them in the folder's {file}, which Docker Compose reads.": "Compose-filen trenger disse variablene. Orca lagrer dem i mappens {file}, som Docker Compose leser."
 }

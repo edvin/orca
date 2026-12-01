@@ -273,6 +273,7 @@ pub fn run() {
             commands::inspect_folder,
             commands::workspace_api,
             commands::create_compose_in_folder,
+            commands::set_folder_env,
             commands::folder_apps,
             commands::open_folder_in,
             commands::reveal_path,
