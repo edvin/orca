@@ -63,6 +63,15 @@ pub fn project_name(dir: &Path) -> anyhow::Result<String> {
     Ok(name)
 }
 
+/// The name a folder's stack runs under: its compose file's `name:` (which
+/// may come from `.env`, as in `name: ${NAME:-shop}`), else the folder's.
+pub async fn stack_name(state: &AppState, dir: &Path) -> anyhow::Result<String> {
+    match crate::api::compose_project_name(state, dir).await {
+        Some(name) => Ok(name),
+        None => project_name(dir),
+    }
+}
+
 /// `POST /folders/inspect`: what Orca would start from a folder.
 pub async fn inspect(
     State(state): State<Arc<AppState>>,
@@ -70,7 +79,9 @@ pub async fn inspect(
 ) -> Result<impl IntoResponse, ApiError> {
     let dir = folder(&body.path)?;
     let dir_str = dir.to_string_lossy().to_string();
-    let name = project_name(&dir).map_err(|e| ApiError::bad_request(e.to_string()))?;
+    let name = stack_name(&state, &dir)
+        .await
+        .map_err(|e| ApiError::bad_request(e.to_string()))?;
     let orca_yaml = ["orca.yaml", "orca.yml"].iter().any(|f| dir.join(f).is_file());
     let git = dir.join(".git").exists();
 

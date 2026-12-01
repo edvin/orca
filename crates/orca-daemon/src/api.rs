@@ -3452,10 +3452,19 @@ async fn compose_deploy_path(
     // compose file in one, as `docker compose` itself would take them.
     let (validated, compose_file) = deploy_target(dir).map_err(|e| ApiError::bad_request(e.to_string()))?;
     let validated_str = validated.to_string_lossy().to_string();
-    // The compose project is named after the folder, as compose names it;
-    // its remembered profiles apply.
-    let project = crate::folders::project_name(&validated).map_err(|e| ApiError::bad_request(e.to_string()))?;
+    // The compose project is named as compose names it (the file's `name:`,
+    // else the folder's); its remembered profiles apply.
+    let project = crate::folders::stack_name(&state, &validated)
+        .await
+        .map_err(|e| ApiError::bad_request(e.to_string()))?;
     let output = crate::stack_profiles::up(&state, &project, &validated_str, compose_file.as_deref()).await?;
+    if !output.success {
+        let tail: Vec<&str> = output.stderr.lines().rev().take(20).collect();
+        return Err(ApiError::bad_request(format!(
+            "Starting {project} failed:\n{}",
+            tail.into_iter().rev().collect::<Vec<_>>().join("\n")
+        )));
+    }
 
     // The stack's orca.yaml routes and links are applied by the gateway
     // sync, as for any compose project; show which hostnames it asks for.
@@ -3474,13 +3483,10 @@ async fn compose_deploy_path(
         .collect();
     crate::gateway_sync::routes_changed();
 
-    let hooks = if output.success {
-        run_stack_hooks(&state, &validated_str, compose_file.as_deref()).await
-    } else {
-        Vec::new()
-    };
+    let hooks = run_stack_hooks(&state, &validated_str, compose_file.as_deref()).await;
 
     Ok(Json(serde_json::json!({
+        "name": project,
         "stdout": output.stdout,
         "stderr": output.stderr,
         "exit_code": output.exit_code,
@@ -3495,7 +3501,7 @@ async fn compose_deploy_path(
 pub(crate) async fn deploy_folder(state: &AppState, dir: &std::path::Path) -> anyhow::Result<String> {
     let (validated, compose_file) = deploy_target(&dir.to_string_lossy())?;
     let validated_str = validated.to_string_lossy().to_string();
-    let project = crate::folders::project_name(&validated)?;
+    let project = crate::folders::stack_name(state, &validated).await?;
     let output = crate::stack_profiles::up(state, &project, &validated_str, compose_file.as_deref()).await?;
     crate::gateway_sync::routes_changed();
     if !output.success {
@@ -8732,7 +8738,7 @@ async fn app_for_url(state: &AppState, url: &str) -> Result<(String, String, Opt
 
 /// The project name `docker compose` gives a folder's stack (its compose
 /// file's `name:`, or the folder's), when compose can read it.
-async fn compose_project_name(state: &AppState, dir: &std::path::Path) -> Option<String> {
+pub(crate) async fn compose_project_name(state: &AppState, dir: &std::path::Path) -> Option<String> {
     let program = match state.rt().await.detect_runtime().await {
         orca_core::runtime::RuntimeKind::Podman => "podman",
         orca_core::runtime::RuntimeKind::Docker => "docker",
