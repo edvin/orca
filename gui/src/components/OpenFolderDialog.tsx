@@ -26,6 +26,8 @@ interface FolderInfo {
   stack: string | null;
   /** Another folder that already runs under the same project name. */
   conflict: string | null;
+  /** Variables the compose file requires that have no value yet. */
+  missing_variables?: { name: string; hint: string }[];
   error: string | null;
 }
 
@@ -43,6 +45,9 @@ export default function OpenFolderDialog(props: { onNavigate: (target: string) =
   const [error, setError] = createSignal("");
   const [addProject, setAddProject] = createSignal(true);
   const [starter, setStarter] = createSignal(STARTER);
+  const [values, setValues] = createSignal<Record<string, string>>({});
+  const missing = () => info()?.missing_variables ?? [];
+  const allFilled = () => missing().every((v) => (values()[v.name] ?? "").trim() !== "");
   const [remote] = createResource(isRemoteHost);
 
   const [info, { refetch }] = createResource(path, async (p) => {
@@ -84,6 +89,13 @@ export default function OpenFolderDialog(props: { onNavigate: (target: string) =
     try {
       if (f.compose_files.length === 0) {
         await invoke("create_compose_in_folder", { path: f.path, content: starter() });
+      }
+      if (missing().length) {
+        const set = Object.fromEntries(missing().map((v) => [v.name, (values()[v.name] ?? "").trim()]));
+        await invoke("set_folder_env", { path: f.path, values: set });
+        // The file may require more once these are set: look again.
+        const again = await refetch();
+        if (again?.missing_variables?.length || again?.error) return;
       }
       if (f.git && addProject()) {
         await devApi.addProject(f.path).catch(() => {});
@@ -170,6 +182,28 @@ export default function OpenFolderDialog(props: { onNavigate: (target: string) =
                   </div>
                 </Show>
 
+                <Show when={missing().length > 0}>
+                  <div class="open-folder-vars">
+                    <div class="open-folder-note">
+                      <span><T text="The compose file needs these variables. Orca saves them in the folder's {file}, which Docker Compose reads." file={<span class="mono">.env</span>} /></span>
+                    </div>
+                    <For each={missing()}>
+                      {(v) => (
+                        <label class="open-folder-var">
+                          <span class="mono">{v.name}</span>
+                          <input
+                            class="form-input mono"
+                            value={values()[v.name] ?? ""}
+                            onInput={(e) => setValues({ ...values(), [v.name]: e.currentTarget.value })}
+                            disabled={busy()}
+                          />
+                          <Show when={v.hint}><em>{v.hint}</em></Show>
+                        </label>
+                      )}
+                    </For>
+                  </div>
+                </Show>
+
                 <Show when={f().git}>
                   <label class="open-folder-check">
                     <input type="checkbox" checked={addProject()} onChange={(e) => setAddProject(e.currentTarget.checked)} />
@@ -196,7 +230,7 @@ export default function OpenFolderDialog(props: { onNavigate: (target: string) =
         <Show when={info()}>
           <div class="modal-footer">
             <button class="btn" onClick={close} disabled={busy()}>{t("Cancel")}</button>
-            <button class="btn btn-primary" disabled={busy() || !!info()?.error || (!!info()?.conflict && !info()?.stack)} onClick={() => void start()}>
+            <button class="btn btn-primary" disabled={busy() || !!info()?.error || !allFilled() || (!!info()?.conflict && !info()?.stack)} onClick={() => void start()}>
               {busy() ? <><Spinner size={12} /> {t("Starting…")}</> : info()?.stack ? t("Start again") : info()?.compose_files.length ? t("Start") : t("Create and start")}
             </button>
           </div>

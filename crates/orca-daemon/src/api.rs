@@ -312,6 +312,7 @@ pub fn routes() -> Router<Arc<AppState>> {
         .route("/stacks/deploy", post(compose_deploy_path))
         .route("/folders/inspect", post(crate::folders::inspect))
         .route("/folders/compose", post(crate::folders::create_compose))
+        .route("/folders/env", post(crate::folders::set_env))
         .route("/stacks/validate", post(validate_compose))
         .route("/stacks/{name}/pull", post(compose_pull))
         .route("/stacks/{name}/env", patch(update_stack_env))

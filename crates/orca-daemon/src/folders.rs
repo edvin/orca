@@ -112,14 +112,24 @@ pub async fn inspect(
         }
     }
 
-    let (mut services, mut profiles) = (Vec::new(), Vec::new());
+    let (mut services, mut profiles, mut missing) = (Vec::new(), Vec::new(), Vec::new());
     if !compose_files.is_empty() && error.is_none() {
         match crate::stack_profiles::load_model(&state, &name, &dir_str, config.as_deref()).await {
             Ok(model) => {
                 services = model.services.keys().cloned().collect();
                 profiles = model_profiles(&model);
             }
-            Err(e) => error = Some(e.to_string()),
+            Err(e) => {
+                // Variables the file requires (`${NPMRC:?…}`) that have no
+                // value: asked for in the dialog, not an error. The services
+                // are read again without filling variables in.
+                missing = missing_variables(&e.to_string());
+                if missing.is_empty() {
+                    error = Some(e.to_string());
+                } else if let Ok((s, p)) = raw_services(&state, &name, &dir_str, config.as_deref()).await {
+                    (services, profiles) = (s, p);
+                }
+            }
         }
     }
 
@@ -137,8 +147,134 @@ pub async fn inspect(
         "profiles": profiles,
         "stack": stack,
         "conflict": conflict,
+        "missing_variables": missing,
         "error": error,
     })))
+}
+
+/// The services and profiles of a file whose required variables aren't set
+/// yet: read without filling variables in, so only names are reliable.
+async fn raw_services(
+    state: &AppState,
+    name: &str,
+    dir: &str,
+    config: Option<&str>,
+) -> anyhow::Result<(Vec<String>, Vec<String>)> {
+    let args: Vec<String> = [
+        "-p",
+        name,
+        "--profile",
+        "*",
+        "config",
+        "--no-interpolate",
+        "--format",
+        "json",
+    ]
+    .iter()
+    .map(|s| s.to_string())
+    .collect();
+    let out = state.rt().await.compose_args(dir, config, &args).await?;
+    if !out.success {
+        anyhow::bail!("{}", out.stderr.trim());
+    }
+    let model: serde_json::Value = serde_json::from_str(&out.stdout)?;
+    let services = model["services"].as_object().cloned().unwrap_or_default();
+    let mut profiles: Vec<String> = services
+        .values()
+        .filter_map(|s| s["profiles"].as_array())
+        .flatten()
+        .filter_map(|p| p.as_str().map(str::to_string))
+        .collect();
+    profiles.sort();
+    profiles.dedup();
+    Ok((services.keys().cloned().collect(), profiles))
+}
+
+/// Compose's "required variable NPMRC is missing a value: NPMRC must be set"
+/// as `[{name, hint}]`, once per variable, in the order Compose names them.
+fn missing_variables(compose_error: &str) -> Vec<serde_json::Value> {
+    const MARK: &str = "required variable ";
+    let mut seen = std::collections::HashSet::new();
+    let mut out = Vec::new();
+    for line in compose_error.lines() {
+        let Some(at) = line.find(MARK) else { continue };
+        let rest = &line[at + MARK.len()..];
+        let Some((name, after)) = rest.split_once(" is missing a value") else {
+            continue;
+        };
+        if !valid_env_name(name) || !seen.insert(name.to_string()) {
+            continue;
+        }
+        let hint = after.strip_prefix(':').map(str::trim).unwrap_or_default();
+        out.push(serde_json::json!({ "name": name, "hint": hint }));
+    }
+    out
+}
+
+fn valid_env_name(name: &str) -> bool {
+    let mut chars = name.chars();
+    chars.next().is_some_and(|c| c.is_ascii_alphabetic() || c == '_')
+        && chars.all(|c| c.is_ascii_alphanumeric() || c == '_')
+}
+
+#[derive(Deserialize)]
+pub struct EnvBody {
+    path: String,
+    values: std::collections::BTreeMap<String, String>,
+}
+
+/// `POST /folders/env`: set variables in the folder's `.env`, which Compose
+/// reads by itself. A variable already there gets the new value in its line;
+/// everything else in the file stays as it was.
+pub async fn set_env(Json(body): Json<EnvBody>) -> Result<impl IntoResponse, ApiError> {
+    let dir = folder(&body.path)?;
+    let file = dir.join(".env");
+    let existing = match std::fs::read_to_string(&file) {
+        Ok(text) => text,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => String::new(),
+        Err(e) => return Err(ApiError::bad_request(format!("Can't read {}: {e}", file.display()))),
+    };
+    let text = with_env_values(&existing, &body.values).map_err(ApiError::bad_request)?;
+    std::fs::write(&file, text).map_err(|e| ApiError::bad_request(format!("Can't write {}: {e}", file.display())))?;
+    Ok(Json(serde_json::json!({ "path": file.to_string_lossy() })))
+}
+
+/// `existing` (a .env file) with `values` set: replaced where the variable
+/// has a line, added at the end where it hasn't.
+fn with_env_values(existing: &str, values: &std::collections::BTreeMap<String, String>) -> Result<String, String> {
+    let mut lines: Vec<String> = existing.lines().map(str::to_string).collect();
+    for (name, value) in values {
+        if !valid_env_name(name) {
+            return Err(format!("'{name}' isn't a variable name"));
+        }
+        if value.contains(['\n', '\r']) {
+            return Err(format!("{name}'s value has a line break"));
+        }
+        // Single quotes keep the value as typed: no $ expansion, no escapes.
+        let line = if value.contains('\'')
+            || value.is_empty()
+            || value
+                .chars()
+                .all(|c| c.is_ascii_alphanumeric() || "/._-~:@+,".contains(c))
+        {
+            format!("{name}={value}")
+        } else {
+            format!("{name}='{value}'")
+        };
+        let defines = |l: &String| {
+            let l = l.trim_start();
+            let l = l.strip_prefix("export ").unwrap_or(l).trim_start();
+            l.strip_prefix(name.as_str())
+                .is_some_and(|r| r.trim_start().starts_with('='))
+        };
+        match lines.iter().position(defines) {
+            Some(i) => lines[i] = line,
+            None => lines.push(line),
+        }
+    }
+    let mut text = lines.join("\n");
+    text.push('\n');
+    Ok(text)
 }
 
 #[derive(Deserialize)]
@@ -192,6 +328,39 @@ pub async fn create_compose(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn finds_missing_variables() {
+        let err = "compose could not read the stack: error while interpolating services.a.volumes.[]: required variable NPMRC is missing a value: NPMRC must be set - run via `just`, or export it\n\
+                   error while interpolating services.b.volumes.[]: required variable NPMRC is missing a value: NPMRC must be set - run via `just`, or export it\n\
+                   error while interpolating services.c.environment.KEY: required variable API_KEY is missing a value";
+        let vars = missing_variables(err);
+        assert_eq!(vars.len(), 2);
+        assert_eq!(vars[0]["name"], "NPMRC");
+        assert_eq!(vars[0]["hint"], "NPMRC must be set - run via `just`, or export it");
+        assert_eq!(vars[1]["name"], "API_KEY");
+        assert_eq!(vars[1]["hint"], "");
+        assert!(missing_variables("yaml: line 3: did not find expected key").is_empty());
+    }
+
+    #[test]
+    fn sets_env_values() {
+        let mut v = std::collections::BTreeMap::new();
+        v.insert("NPMRC".to_string(), "/Users/me/.npmrc".to_string());
+        v.insert("TOKEN".to_string(), "a b$c".to_string());
+        let out = with_env_values("# comment\nNPMRC=\nOTHER=1\n", &v).unwrap();
+        assert_eq!(out, "# comment\nNPMRC=/Users/me/.npmrc\nOTHER=1\nTOKEN='a b$c'\n");
+        assert_eq!(
+            with_env_values("", &v).unwrap(),
+            "NPMRC=/Users/me/.npmrc\nTOKEN='a b$c'\n"
+        );
+        let mut bad = std::collections::BTreeMap::new();
+        bad.insert("X".to_string(), "a\nb".to_string());
+        assert!(with_env_values("", &bad).is_err());
+        bad.clear();
+        bad.insert("1X".to_string(), "a".to_string());
+        assert!(with_env_values("", &bad).is_err());
+    }
 
     #[test]
     fn names_like_compose() {

@@ -3103,5 +3103,6 @@
   "Your question and what its tools read, secrets blanked": "Sua pergunta e o que as ferramentas leem, com os segredos apagados",
   "Your registries": "Seus registros",
   "Your secret manager's command-line tool is set up on this computer.": "A ferramenta de linha de comando do seu gerenciador de segredos está configurada neste computador.",
-  "Zero telemetry": "Zero telemetria"
+  "Zero telemetry": "Zero telemetria",
+  "The compose file needs these variables. Orca saves them in the folder's {file}, which Docker Compose reads.": "O arquivo compose precisa destas variáveis. O Orca as salva no arquivo {file} da pasta, que o Docker Compose lê."
 }

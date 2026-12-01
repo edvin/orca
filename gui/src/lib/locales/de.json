@@ -3103,5 +3103,6 @@
   "✓ In use": "✓ In Verwendung",
   "✓ in {file}": "✓ in {file}",
   "✓ set": "✓ gesetzt",
-  "✓ set (from {source})": "✓ gesetzt (aus {source})"
+  "✓ set (from {source})": "✓ gesetzt (aus {source})",
+  "The compose file needs these variables. Orca saves them in the folder's {file}, which Docker Compose reads.": "Die Compose-Datei braucht diese Variablen. Orca speichert sie in der Datei {file} des Ordners, die Docker Compose liest."
 }

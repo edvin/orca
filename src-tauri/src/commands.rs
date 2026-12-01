@@ -5047,6 +5047,20 @@ pub async fn create_compose_in_folder(path: String, content: String) -> Result<s
     .await
 }
 
+/// Set variables in a folder's `.env` (the ones its compose file requires).
+#[tauri::command]
+pub async fn set_folder_env(
+    path: String,
+    values: std::collections::BTreeMap<String, String>,
+) -> Result<serde_json::Value, String> {
+    daemon_call(
+        "POST",
+        "/folders/env",
+        Some(serde_json::json!({ "path": path, "values": values })),
+    )
+    .await
+}
+
 /// One request to the daemon API with a JSON body; errors carry its message.
 async fn daemon_call(method: &str, path: &str, body: Option<serde_json::Value>) -> Result<serde_json::Value, String> {
     // Long timeout: plans run `docker compose config`, which can be slow.
