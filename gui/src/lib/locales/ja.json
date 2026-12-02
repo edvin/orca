@@ -2756,5 +2756,8 @@
   "Your registries": "あなたのレジストリ",
   "Your secret manager's command-line tool is set up on this computer.": "シークレットマネージャのコマンドラインツールがこのコンピュータにセットアップされています。",
   "Zero telemetry": "テレメトリなし",
-  "The compose file needs these variables. Orca saves them in the folder's {file}, which Docker Compose reads.": "compose ファイルにはこれらの変数が必要です。Orca はフォルダの {file} に保存し、Docker Compose がそれを読み込みます。"
+  "The compose file needs these variables. Orca saves them in the folder's {file}, which Docker Compose reads.": "compose ファイルにはこれらの変数が必要です。Orca はフォルダの {file} に保存し、Docker Compose がそれを読み込みます。",
+  "Your checkout in {path}": "{path} のチェックアウト",
+  "Already checked out in more than one folder. Which one is {project}?": "複数のフォルダーにチェックアウト済みです。{project} はどれですか?",
+  "Use {path}": "{path} を使う"
 }

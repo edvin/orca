@@ -97,6 +97,23 @@ pub async fn status(client: &DaemonClient, json_out: bool) -> anyhow::Result<()>
             .map(|x| s(x, "name"))
             .collect();
         println!("{:<20} {:<11} {}", s(p, "key"), state, s(p, "description"));
+        if p["elsewhere"] == json!(true) {
+            println!("{:<32} in {}", "", s(p, "dir"));
+        }
+        let checkouts: Vec<&str> = p["checkouts"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter_map(Value::as_str)
+            .collect();
+        if !checkouts.is_empty() {
+            println!(
+                "{:<32} checked out in {}: choose one with `orca workspace folder {} <folder>`",
+                "",
+                checkouts.join(", "),
+                s(p, "key")
+            );
+        }
         for u in p["urls"]
             .as_array()
             .into_iter()
@@ -152,6 +169,23 @@ pub async fn setup(client: &DaemonClient, key: String, rerun_setup: bool) -> any
     for u in result["urls"].as_array().into_iter().flatten() {
         println!("→ {}", u.as_str().unwrap_or_default());
     }
+    Ok(())
+}
+
+/// Use the checkout in `folder` for project `key` on this machine, or the
+/// workspace file's folder again when none is given.
+pub async fn folder(client: &DaemonClient, key: String, folder: Option<String>) -> anyhow::Result<()> {
+    let folder = match folder {
+        Some(f) => {
+            let p = std::path::Path::new(&f);
+            let abs = std::path::absolute(p).map_err(|e| anyhow::anyhow!("{f}: {e}"))?;
+            Some(abs.canonicalize().unwrap_or(abs).to_string_lossy().to_string())
+        }
+        None => None,
+    };
+    let path = format!("/workspace/projects/{}/folder", urlencoding::encode(&key));
+    let r = client.put_value(&path, &json!({ "path": folder })).await?;
+    println!("{key} is in {}", s(&r, "dir"));
     Ok(())
 }
 

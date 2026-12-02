@@ -192,6 +192,15 @@ If the project's folder already exists, Orca doesn't clone or touch it: it uses 
 
 A project's folder is `<clone_into>/<path>`. Both come from the workspace file: `clone_into` defaults to the folder that holds the workspace, and `path` defaults to the project's key. See the [file reference](/docs/workspaces-reference/#clone_into).
 
+Your checkout can have another name. When a project's folder doesn't exist, Orca looks for a checkout of the project's repository beside it and in your code folders, by its `origin` remote, so `~/projects/yarp` is used for a project called `onehome`. The card then shows **Your checkout in ~/projects/yarp**. Orca records this on your machine only; the workspace file doesn't change. Worktrees don't count.
+
+When it finds more than one checkout, the card lists them and you choose with **Use …**. From a terminal, or to pick any folder:
+
+```bash
+orca workspace folder onehome ~/projects/yarp
+orca workspace folder onehome --reset   # forget it, and look again
+```
+
 ### Worktree instances
 
 A project with `worktrees: true` in the workspace file is also added to the **Worktrees** page when it starts, so each git worktree of it can run as its own copy with its own URLs. See [Worktree instances](/docs/worktrees/).

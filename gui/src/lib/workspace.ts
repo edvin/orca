@@ -21,6 +21,10 @@ export interface WorkspaceProject {
   repo: string;
   dir: string;
   cloned: boolean;
+  /** Its checkout on this machine is somewhere other than where the workspace file puts it. */
+  elsewhere?: boolean;
+  /** Not where the file puts it, and checked out in several other folders: the user picks one. */
+  checkouts?: string[];
   /** Its setup command ran on this machine. */
   set_up: boolean;
   stack: string | null;
@@ -98,6 +102,9 @@ export const workspaceApi = {
     call<DevJob>("POST", `/workspace/projects/${enc(key)}/setup`, { rerun_setup: rerunSetup }),
   setEnv: (key: string, values: Record<string, string>) =>
     call<{ secrets: WorkspaceSecret[] }>("PUT", `/workspace/projects/${enc(key)}/env`, { values }),
+  /** Use an existing checkout of the project's repo; null for the file's folder again. */
+  setFolder: (key: string, path: string | null) =>
+    call<{ dir: string }>("PUT", `/workspace/projects/${enc(key)}/folder`, { path }),
   fetchSecrets: (key: string) =>
     call<{ filled: string[]; failed: { name: string; error: string }[]; secrets: WorkspaceSecret[] }>(
       "POST",

@@ -2756,5 +2756,8 @@
   "Your registries": "내 레지스트리",
   "Your secret manager's command-line tool is set up on this computer.": "시크릿 관리자의 명령줄 도구가 이 컴퓨터에 설정되어 있습니다.",
   "Zero telemetry": "원격 측정 없음",
-  "The compose file needs these variables. Orca saves them in the folder's {file}, which Docker Compose reads.": "compose 파일에 이 변수들이 필요합니다. Orca가 폴더의 {file}에 저장하며, Docker Compose가 이 파일을 읽습니다."
+  "The compose file needs these variables. Orca saves them in the folder's {file}, which Docker Compose reads.": "compose 파일에 이 변수들이 필요합니다. Orca가 폴더의 {file}에 저장하며, Docker Compose가 이 파일을 읽습니다.",
+  "Your checkout in {path}": "{path}에 있는 체크아웃",
+  "Already checked out in more than one folder. Which one is {project}?": "이미 여러 폴더에 체크아웃되어 있습니다. 어느 것이 {project}인가요?",
+  "Use {path}": "{path} 사용"
 }

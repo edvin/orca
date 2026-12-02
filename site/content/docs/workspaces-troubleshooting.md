@@ -170,7 +170,7 @@ If Orca never asks for a secret you know is missing, the `.env` has a value for 
 
 The **Run the setup command** step shows the error with the last lines of the command's output. Common causes:
 
-- **`command not found`**, for example `just: command not found`. The setup command doesn't see your shell's `PATH`, nor tools set up in `~/.zshrc`, such as `nvm` or `asdf`. Install the tool into `/opt/homebrew/bin` or `/usr/local/bin`, or link it there.
+- **`command not found`**, for example `pnpm: command not found`. The setup command runs with the `PATH` your shell sets up, as in a terminal: Orca asks your login shell for it once when it starts, so tools from `nvm`, `fnm`, `asdf` or `mise` are found. If your shell takes longer than five seconds to start, Orca uses its own `PATH` instead. Restart Orca after installing a version manager. Otherwise, install the tool into `/opt/homebrew/bin` or `/usr/local/bin`, or link it there.
 - **It waits for input.** The command gets no input, so a question fails or hangs. Use the tool's non-interactive flag.
 - **It needs a running service.** The setup command runs before the shared services it uses and before the project starts. Move work that needs them into the project's `orca.yaml` [hooks](/docs/orca-yaml/#hooks).
 - **A registry login is missing**: `pull access denied` or `unauthorized`. See the next section.

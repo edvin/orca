@@ -159,6 +159,17 @@ impl DaemonClient {
         json_or_error(resp).await
     }
 
+    pub async fn put_value(&self, path: &str, body: &serde_json::Value) -> anyhow::Result<serde_json::Value> {
+        let resp = self
+            .http
+            .put(self.url(path))
+            .json(body)
+            .send()
+            .await
+            .map_err(connect_err)?;
+        json_or_error(resp).await
+    }
+
     pub async fn delete_path(&self, path: &str) -> anyhow::Result<()> {
         let resp = self.http.delete(self.url(path)).send().await.map_err(connect_err)?;
         if resp.status().is_success() {

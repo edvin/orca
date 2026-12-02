@@ -234,6 +234,11 @@ async fn run() -> anyhow::Result<()> {
             dev::activity::spawn(state.clone());
             gateway_sync::spawn(state.clone());
             gateway::resync_on_start(state.clone());
+            // Ask the user's shell for its PATH now, not when a setup
+            // command first needs it.
+            std::thread::spawn(|| {
+                dev::ops::user_shell_path();
+            });
             workspace::spawn(state.clone());
             tokio::spawn(async move {
                 run_scheduler(scheduler_state).await;

@@ -300,6 +300,53 @@ pub(crate) fn cli_path() -> String {
     dirs.join(":")
 }
 
+/// The PATH a terminal of the user's would have. Version managers (nvm,
+/// fnm, asdf, mise, volta) set theirs up in the shell's startup files, which
+/// an app opened from the Dock never reads, so a project's setup command
+/// wouldn't find `pnpm` or `node`. Asked once (main warms it at startup);
+/// `None` on Windows, without `$SHELL`, or when the shell didn't answer.
+pub(crate) fn user_shell_path() -> Option<&'static str> {
+    static PATH: std::sync::LazyLock<Option<String>> = std::sync::LazyLock::new(read_user_shell_path);
+    PATH.as_deref()
+}
+
+fn read_user_shell_path() -> Option<String> {
+    use std::io::BufRead;
+    if cfg!(windows) {
+        return None;
+    }
+    let shell = std::env::var("SHELL").ok().filter(|s| !s.is_empty())?;
+    const MARK: &str = "__ORCA_USER_PATH__";
+    // Interactive and login, as a terminal starts it: nvm is usually loaded
+    // from .zshrc or .bashrc, which only interactive shells read. `printenv`
+    // prints it colon-separated in fish too. The marks keep out whatever the
+    // startup files print.
+    let mut child = std::process::Command::new(&shell)
+        .args(["-ilc", &format!("echo {MARK}; printenv PATH; echo {MARK}")])
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::null())
+        .spawn()
+        .ok()?;
+    let stdout = child.stdout.take()?;
+    let (tx, rx) = std::sync::mpsc::channel();
+    // Read up to the closing mark rather than to the end: something the
+    // startup files leave running may hold the output open.
+    std::thread::spawn(move || {
+        let mut lines = std::io::BufReader::new(stdout).lines().map_while(Result::ok);
+        let opened = lines.any(|l| l.trim() == MARK);
+        let path = if opened { lines.next() } else { None };
+        let _ = tx.send(path.filter(|l| l.trim() != MARK));
+    });
+    let path = rx.recv_timeout(Duration::from_secs(5)).ok().flatten();
+    if path.is_none() {
+        tracing::warn!("{shell} didn't report its PATH; setup commands run with Orca's own");
+    }
+    let _ = child.kill();
+    let _ = child.wait();
+    path.map(|p| p.trim().to_string()).filter(|p| !p.is_empty())
+}
+
 pub struct ComposeRun {
     pub success: bool,
     pub stdout: String,

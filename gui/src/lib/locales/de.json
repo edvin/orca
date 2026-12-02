@@ -3104,5 +3104,8 @@
   "✓ in {file}": "✓ in {file}",
   "✓ set": "✓ gesetzt",
   "✓ set (from {source})": "✓ gesetzt (aus {source})",
-  "The compose file needs these variables. Orca saves them in the folder's {file}, which Docker Compose reads.": "Die Compose-Datei braucht diese Variablen. Orca speichert sie in der Datei {file} des Ordners, die Docker Compose liest."
+  "The compose file needs these variables. Orca saves them in the folder's {file}, which Docker Compose reads.": "Die Compose-Datei braucht diese Variablen. Orca speichert sie in der Datei {file} des Ordners, die Docker Compose liest.",
+  "Your checkout in {path}": "Dein Checkout in {path}",
+  "Already checked out in more than one folder. Which one is {project}?": "Bereits in mehreren Ordnern ausgecheckt. Welcher ist {project}?",
+  "Use {path}": "{path} verwenden"
 }

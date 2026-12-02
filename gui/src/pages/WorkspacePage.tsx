@@ -311,6 +311,7 @@ export default function WorkspacePage(props: { onNavigate?: (target: string) => 
                       job={jobs()[p.key]}
                       onSetup={(rerun) => void setup(p, rerun)}
                       onSecrets={() => setSecretsFor(p)}
+                      onFolderChosen={() => void refetch()}
                       onNavigate={props.onNavigate}
                       focused={focused() === p.key}
                       databases={dbsOf(p.dir)}
@@ -347,6 +348,7 @@ function ProjectCard(props: {
   job?: DevJob;
   onSetup: (rerun: boolean) => void;
   onSecrets: () => void;
+  onFolderChosen: () => void;
   onNavigate?: (target: string) => void;
   focused?: boolean;
   databases?: ProjectNeeds["databases"];
@@ -363,6 +365,8 @@ function ProjectCard(props: {
     else if (p().cloned) void openFolderDialog(p().dir);
   };
   const canOpen = () => !!p().stack || p().cloned;
+  const useFolder = (path: string) =>
+    workspaceApi.setFolder(p().key, path).then(props.onFolderChosen, (e) => showToast(String(e), "error"));
   return (
     <div class="ws-card" id={`ws-project-${p().key}`} classList={{ running: p().running, focused: props.focused }}>
       <div class="ws-card-head">
@@ -380,6 +384,17 @@ function ProjectCard(props: {
       </div>
       <Show when={p().description}><div class="ws-card-desc">{p().description}</div></Show>
       <div class="ws-card-repo mono" title={p().repo}>{p().repo}</div>
+      <Show when={p().cloned && p().elsewhere}>
+        <div class="ws-card-repo" title={p().dir}>{t("Your checkout in {path}", { path: tildify(p().dir) })}</div>
+      </Show>
+      <Show when={!p().cloned && (p().checkouts?.length ?? 0) > 0}>
+        <div class="ws-card-checkouts">
+          <span>{t("Already checked out in more than one folder. Which one is {project}?", { project: p().key })}</span>
+          <For each={p().checkouts}>
+            {(c) => <button class="btn btn-sm" title={c} onClick={() => void useFolder(c)}>{t("Use {path}", { path: tildify(c) })}</button>}
+          </For>
+        </div>
+      </Show>
       <For each={props.databases ?? []}>
         {(r) => (
           <button class="ws-card-db" classList={{ bad: !!r.error }}

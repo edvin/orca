@@ -121,7 +121,7 @@ async fn workspace_for(state: &AppState, dir: &Path) -> Option<WorkspaceCtx> {
     let project = file
         .projects
         .keys()
-        .find(|k| file.project_dir(&ws_dir, k).canonicalize().ok() == here)
+        .find(|k| ws.project_dir(&file, k).canonicalize().ok() == here)
         .cloned();
     Some(WorkspaceCtx {
         file,
@@ -2052,7 +2052,7 @@ pub async fn needs(state: &AppState) -> Vec<ProjectNeeds> {
         && let Ok(file) = WorkspaceFile::load(Path::new(&ws.path))
     {
         for key in file.projects.keys() {
-            let d = file.project_dir(Path::new(&ws.path), key);
+            let d = ws.project_dir(&file, key);
             if d.is_dir() {
                 dirs.push((d, false));
             }

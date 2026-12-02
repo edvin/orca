@@ -278,6 +278,24 @@ pub struct WorkspaceRef {
     /// What the last pull brought in, for "Workspace updated" on its page.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub last_update: Option<WorkspaceUpdate>,
+    /// Projects checked out on this machine somewhere other than where the
+    /// workspace file puts them (`~/projects/yarp` for `onehome`), by key.
+    /// This machine's own record, never written to the shared file.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub project_paths: BTreeMap<String, String>,
+}
+
+impl WorkspaceRef {
+    /// Where project `key` is on this machine: the checkout recorded for it
+    /// here, while that folder exists, else where the workspace file puts it.
+    pub fn project_dir(&self, file: &crate::workspace::WorkspaceFile, key: &str) -> PathBuf {
+        if let Some(p) = self.project_paths.get(key).map(PathBuf::from)
+            && p.is_dir()
+        {
+            return p;
+        }
+        file.project_dir(std::path::Path::new(&self.path), key)
+    }
 }
 
 /// Databases Orca made for projects, and the servers it runs itself.

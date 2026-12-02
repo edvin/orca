@@ -8696,7 +8696,7 @@ async fn app_for_url(state: &AppState, url: &str) -> Result<(String, String, Opt
     {
         let ws_dir = std::path::PathBuf::from(&ws.path);
         let file = orca_core::workspace::WorkspaceFile::load(&ws_dir)?;
-        let dir = file.project_dir(&ws_dir, key);
+        let dir = ws.project_dir(&file, key);
         if !dir.is_dir() {
             return Err(ApiError::bad_request(format!(
                 "{key} isn't set up yet: set it up on the Workspace page"

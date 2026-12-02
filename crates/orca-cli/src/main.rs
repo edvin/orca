@@ -447,6 +447,17 @@ enum WorkspaceAction {
         #[arg(long)]
         rerun_setup: bool,
     },
+    /// Use a checkout you already have for a project, whatever its folder is called
+    Folder {
+        /// The project's key, as `orca workspace status` lists it
+        project: String,
+        /// The checkout, a git clone of the project's repo
+        #[arg(required_unless_present = "reset")]
+        folder: Option<String>,
+        /// Forget the folder chosen; Orca looks for the project again
+        #[arg(long, conflicts_with = "folder")]
+        reset: bool,
+    },
     /// Print workspace routes for an HAProxy config (such as a shared dev proxy's haproxy.cfg)
     ImportHaproxy {
         file: String,
@@ -521,6 +532,7 @@ async fn main() -> anyhow::Result<()> {
             WorkspaceAction::Update => workspace::update(&client).await?,
             WorkspaceAction::Leave => workspace::leave(&client).await?,
             WorkspaceAction::Setup { project, rerun_setup } => workspace::setup(&client, project, rerun_setup).await?,
+            WorkspaceAction::Folder { project, folder, .. } => workspace::folder(&client, project, folder).await?,
             WorkspaceAction::ImportHaproxy { file, domain } => workspace::import_haproxy(&client, file, domain).await?,
         },
         Commands::Containers { action } => match action {

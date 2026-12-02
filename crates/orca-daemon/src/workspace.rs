@@ -41,6 +41,7 @@ pub fn routes() -> Router<Arc<AppState>> {
         .route("/workspace/projects/{key}/setup", post(setup))
         .route("/workspace/projects/{key}/env", put(set_env))
         .route("/workspace/projects/{key}/secrets", post(fetch_secrets))
+        .route("/workspace/projects/{key}/folder", put(set_folder))
 }
 
 /// 202 with the job, for the caller to follow.
@@ -150,9 +151,13 @@ pub(crate) fn shell(command: &str, dir: &Path) -> Command {
         c.args(["-c", command]);
         c
     };
-    cmd.current_dir(dir)
-        .env("PATH", crate::dev::ops::cli_path())
-        .stdin(Stdio::null());
+    // The user's own PATH first, as in their terminal, so a setup command
+    // finds the node or pnpm they'd get there (nvm's, say).
+    let path = match crate::dev::ops::user_shell_path() {
+        Some(user) => format!("{user}:{}", crate::dev::ops::cli_path()),
+        None => crate::dev::ops::cli_path(),
+    };
+    cmd.current_dir(dir).env("PATH", path).stdin(Stdio::null());
     cmd
 }
 
@@ -448,6 +453,7 @@ async fn join(State(state): State<Arc<AppState>>, Json(body): Json<JoinBody>) ->
                     setup_done: Vec::new(),
                     previous_gateway,
                     last_update: None,
+                    project_paths: BTreeMap::new(),
                 });
                 cfg.save()?;
             }
@@ -617,6 +623,132 @@ async fn origin(dir: &Path) -> Option<String> {
         .success()
         .then(|| String::from_utf8_lossy(&out.stdout).trim().to_string())
         .filter(|s| !s.is_empty())
+}
+
+/// The `origin` of the checkout in `dir`, read from `.git/config` so that
+/// looking through every folder beside the projects starts no git process.
+/// A worktree's `.git` is a file: it isn't a checkout of its own, and is
+/// skipped.
+fn checkout_origin(dir: &Path) -> Option<String> {
+    let text = std::fs::read_to_string(dir.join(".git").join("config")).ok()?;
+    let mut in_origin = false;
+    for line in text.lines() {
+        let l = line.trim();
+        if l.starts_with('[') {
+            let header: String = l.chars().filter(|c| !c.is_whitespace()).collect();
+            in_origin = header == "[remote\"origin\"]";
+        } else if in_origin
+            && let Some((k, v)) = l.split_once('=')
+            && k.trim() == "url"
+        {
+            return Some(v.trim().to_string()).filter(|v| !v.is_empty());
+        }
+    }
+    None
+}
+
+/// The checkouts in `roots` (one level down), with their `origin`.
+fn checkouts_in(roots: &[PathBuf]) -> Vec<(PathBuf, String)> {
+    let mut seen = std::collections::BTreeSet::new();
+    let mut out = Vec::new();
+    for root in roots {
+        let Ok(entries) = std::fs::read_dir(root) else { continue };
+        for e in entries.flatten() {
+            let p = e.path();
+            let Some(origin) = checkout_origin(&p) else { continue };
+            let p = p.canonicalize().unwrap_or(p);
+            if seen.insert(p.clone()) {
+                out.push((p, origin));
+            }
+        }
+    }
+    out.sort();
+    out
+}
+
+/// Where to look for checkouts: the folder projects are cloned into, and
+/// the usual code folders in `home`.
+fn checkout_roots(clone_root: &Path, home: &Path) -> Vec<PathBuf> {
+    let mut roots = vec![clone_root.to_path_buf()];
+    if let Ok(entries) = std::fs::read_dir(home) {
+        for e in entries.flatten() {
+            let name = e.file_name().to_string_lossy().to_string();
+            if CODE_FOLDERS.iter().any(|f| f.eq_ignore_ascii_case(&name)) && e.path().is_dir() {
+                roots.push(e.path());
+            }
+        }
+    }
+    roots
+}
+
+/// For each project that isn't where the workspace file puts it, the
+/// checkouts of its repo found elsewhere on this machine (`~/projects/yarp`
+/// for `onehome`). Folders already in use for a project, and the workspace's
+/// own, don't count.
+fn moved_checkouts(ws: &WorkspaceRef, file: &WorkspaceFile, home: &Path) -> BTreeMap<String, Vec<PathBuf>> {
+    let ws_dir = PathBuf::from(&ws.path);
+    let missing: Vec<&String> = file
+        .projects
+        .keys()
+        .filter(|k| !ws.project_dir(file, k).is_dir())
+        .collect();
+    if missing.is_empty() {
+        return BTreeMap::new();
+    }
+    let canon = |p: PathBuf| p.canonicalize().unwrap_or(p);
+    let mut taken: Vec<PathBuf> = file.projects.keys().map(|k| canon(ws.project_dir(file, k))).collect();
+    taken.push(canon(ws_dir.clone()));
+    let clone_root = file
+        .project_dir(&ws_dir, missing[0])
+        .parent()
+        .map(Path::to_path_buf)
+        .unwrap_or_else(|| ws_dir.clone());
+    let checkouts: Vec<(PathBuf, String)> = checkouts_in(&checkout_roots(&clone_root, home))
+        .into_iter()
+        .filter(|(p, _)| !taken.contains(p))
+        .collect();
+    missing
+        .into_iter()
+        .filter_map(|key| {
+            let repo = &file.projects[key].repo;
+            let found: Vec<PathBuf> = checkouts
+                .iter()
+                .filter(|(_, o)| same_repo(o, repo))
+                .map(|(p, _)| p.clone())
+                .collect();
+            (!found.is_empty()).then(|| (key.clone(), found))
+        })
+        .collect()
+}
+
+/// Record the projects found checked out in exactly one other folder as
+/// being there, on this machine. Returns those found in several, for the
+/// user to choose between.
+pub(crate) async fn adopt_moved_checkouts(state: &AppState) -> BTreeMap<String, Vec<PathBuf>> {
+    let Some(ws) = state.config.lock().await.workspace.clone() else {
+        return BTreeMap::new();
+    };
+    let Ok(file) = WorkspaceFile::load(Path::new(&ws.path)) else {
+        return BTreeMap::new();
+    };
+    let home = home();
+    let found = tokio::task::spawn_blocking(move || moved_checkouts(&ws, &file, &home))
+        .await
+        .unwrap_or_default();
+    let (one, several): (BTreeMap<_, _>, BTreeMap<_, _>) = found.into_iter().partition(|(_, f)| f.len() == 1);
+    if !one.is_empty() {
+        let mut cfg = state.config.lock().await;
+        if let Some(w) = cfg.workspace.as_mut() {
+            for (key, dirs) in one {
+                tracing::info!("workspace: {key} is checked out in {}", dirs[0].display());
+                w.project_paths.insert(key, dirs[0].to_string_lossy().to_string());
+            }
+            if let Err(e) = cfg.save() {
+                tracing::warn!("workspace: could not save project folders: {e}");
+            }
+        }
+    }
+    several
 }
 
 /// Whether two git remotes name the same repository, however written:
@@ -1004,7 +1136,7 @@ pub(crate) fn project_group(workspace: &WorkspaceRef, dir: &Path) -> Option<Stri
             .map(str::trim)
             .filter(|g| !g.is_empty())
             .unwrap_or(key);
-        (file.project_dir(&ws_dir, key).canonicalize().ok()? == dir).then(|| group.to_string())
+        (workspace.project_dir(&file, key).canonicalize().ok()? == dir).then(|| group.to_string())
     })
 }
 
@@ -1016,7 +1148,7 @@ pub(crate) fn project_icon(workspace: &WorkspaceRef, dir: &Path) -> Option<Strin
     let dir = dir.canonicalize().ok()?;
     file.projects.iter().find_map(|(key, p)| {
         let icon = p.icon.as_deref()?;
-        (file.project_dir(&ws_dir, key).canonicalize().ok()? == dir)
+        (workspace.project_dir(&file, key).canonicalize().ok()? == dir)
             .then(|| orca_core::icons::resolve(icon, Some(&ws_dir)).ok())
             .flatten()
     })
@@ -1066,7 +1198,7 @@ pub(crate) fn not_set_up(workspace: &WorkspaceRef) -> std::collections::HashMap<
     };
     file.projects
         .keys()
-        .filter(|key| !file.project_dir(&dir, key).is_dir())
+        .filter(|key| !workspace.project_dir(&file, key).is_dir())
         .map(|key| (format!("{OWNER}{}:{key}", file.name), key.clone()))
         .collect()
 }
@@ -1080,7 +1212,7 @@ pub(crate) fn project_dirs(workspace: &WorkspaceRef) -> std::collections::HashMa
     file.projects
         .keys()
         .map(|key| {
-            let p = file.project_dir(&dir, key);
+            let p = workspace.project_dir(&file, key);
             (format!("{OWNER}{}:{key}", file.name), p.canonicalize().unwrap_or(p))
         })
         .collect()
@@ -1130,6 +1262,7 @@ fn secrets_of(file: &WorkspaceFile, key: &str, project_dir: &Path) -> Vec<crate:
 
 /// GET /workspace: the workspace and every project's state.
 async fn status(State(state): State<Arc<AppState>>) -> Result<impl IntoResponse, ApiError> {
+    let several = adopt_moved_checkouts(&state).await;
     let Some(ws) = state.config.lock().await.workspace.clone() else {
         return Ok(Json(serde_json::json!({ "joined": false })));
     };
@@ -1197,7 +1330,7 @@ async fn status(State(state): State<Arc<AppState>>) -> Result<impl IntoResponse,
         .projects
         .iter()
         .map(|(key, p)| {
-            let pdir = file.project_dir(&dir, key);
+            let pdir = ws.project_dir(&file, key);
             let stack = stack_in(&pdir);
             let running = stack.is_some_and(|s| s.services.iter().any(|x| x.state == ContainerState::Running));
             serde_json::json!({
@@ -1206,6 +1339,10 @@ async fn status(State(state): State<Arc<AppState>>) -> Result<impl IntoResponse,
                 "repo": p.repo,
                 "dir": pdir,
                 "cloned": pdir.is_dir(),
+                // A checkout of its own on this machine, not where the file puts it.
+                "elsewhere": pdir != file.project_dir(&dir, key),
+                // Several checkouts of its repo, for the user to choose from.
+                "checkouts": several.get(key).cloned().unwrap_or_default(),
                 "set_up": ws.setup_done.contains(key),
                 "stack": stack.map(|s| s.name.clone()),
                 "running": running,
@@ -1266,12 +1403,21 @@ async fn setup(
     UrlPath(key): UrlPath<String>,
     body: Option<Json<SetupBody>>,
 ) -> Result<impl IntoResponse, ApiError> {
-    let (_, file, dir) = current(&state).await?;
+    // An existing checkout of the repo elsewhere is used, not cloned again.
+    let several = adopt_moved_checkouts(&state).await;
+    let (ws, file, dir) = current(&state).await?;
     let Some(project) = file.projects.get(&key).cloned() else {
         return Err(ApiError::bad_request(format!("The workspace has no project '{key}'")));
     };
+    if let Some(found) = several.get(&key) {
+        let list = found.iter().map(|d| tilde(d)).collect::<Vec<_>>().join(", ");
+        return Err(ApiError::bad_request(format!(
+            "{} is checked out in several folders: {list}. Choose the one to use for {key} on the Workspace page, or with `orca workspace folder {key} <folder>`.",
+            project.repo
+        )));
+    }
     let rerun = body.map(|b| b.rerun_setup).unwrap_or(false);
-    let pdir = file.project_dir(&dir, &key);
+    let pdir = ws.project_dir(&file, &key);
     let job = JobHandle::create(
         "workspace",
         Some(&key),
@@ -1561,7 +1707,7 @@ async fn set_env(
     UrlPath(key): UrlPath<String>,
     Json(body): Json<EnvBody>,
 ) -> Result<impl IntoResponse, ApiError> {
-    let (_, file, dir) = current(&state).await?;
+    let (ws, file, _) = current(&state).await?;
     let env = file
         .projects
         .get(&key)
@@ -1574,7 +1720,7 @@ async fn set_env(
     if values.values().any(|v| v.contains('\n')) {
         return Err(ApiError::bad_request("A value can't span several lines"));
     }
-    let pdir = file.project_dir(&dir, &key);
+    let pdir = ws.project_dir(&file, &key);
     if !pdir.is_dir() {
         return Err(ApiError::bad_request(format!("'{key}' isn't cloned yet")));
     }
@@ -1588,14 +1734,76 @@ async fn fetch_secrets(
     State(state): State<Arc<AppState>>,
     UrlPath(key): UrlPath<String>,
 ) -> Result<impl IntoResponse, ApiError> {
-    let (_, file, dir) = current(&state).await?;
-    let pdir = file.project_dir(&dir, &key);
+    let (ws, file, _) = current(&state).await?;
+    let pdir = ws.project_dir(&file, &key);
     let (filled, failed) = fill_secrets(&file, &key, &pdir).await?;
     Ok(Json(serde_json::json!({
         "filled": filled,
         "failed": failed.into_iter().map(|(n, e)| serde_json::json!({ "name": n, "error": e })).collect::<Vec<_>>(),
         "secrets": secrets_of(&file, &key, &pdir),
     })))
+}
+
+#[derive(Deserialize)]
+struct FolderBody {
+    /// The checkout to use; none to go back to where the workspace file
+    /// puts the project.
+    path: Option<String>,
+}
+
+/// PUT /workspace/projects/{key}/folder: use an existing checkout of the
+/// project's repo on this machine, wherever it is and whatever its name.
+async fn set_folder(
+    State(state): State<Arc<AppState>>,
+    UrlPath(key): UrlPath<String>,
+    Json(body): Json<FolderBody>,
+) -> Result<impl IntoResponse, ApiError> {
+    let (_, file, _) = current(&state).await?;
+    let Some(project) = file.projects.get(&key) else {
+        return Err(ApiError::bad_request(format!("The workspace has no project '{key}'")));
+    };
+    let chosen = match body.path.as_deref().map(str::trim).filter(|p| !p.is_empty()) {
+        None => None,
+        Some(p) => {
+            let dir = match p.strip_prefix("~/") {
+                Some(rest) => home().join(rest),
+                None => PathBuf::from(p),
+            };
+            if !dir.is_absolute() || !dir.is_dir() {
+                return Err(ApiError::bad_request(format!("{p} isn't a folder")));
+            }
+            match origin(&dir).await {
+                Some(o) if same_repo(&o, &project.repo) => {}
+                Some(o) => {
+                    return Err(ApiError::bad_request(format!(
+                        "{p} is a checkout of {o}, not of {}",
+                        project.repo
+                    )));
+                }
+                None => {
+                    return Err(ApiError::bad_request(format!(
+                        "{p} isn't a git checkout of {}",
+                        project.repo
+                    )));
+                }
+            }
+            Some(dir.canonicalize().unwrap_or(dir))
+        }
+    };
+    {
+        let mut cfg = state.config.lock().await;
+        let Some(ws) = cfg.workspace.as_mut() else {
+            return Err(ApiError::bad_request("No workspace joined yet"));
+        };
+        match &chosen {
+            Some(d) => ws.project_paths.insert(key.clone(), d.to_string_lossy().to_string()),
+            None => ws.project_paths.remove(&key),
+        };
+        cfg.save()
+            .map_err(|e| anyhow::anyhow!("Could not save the config: {e}"))?;
+    }
+    let (ws, file, _) = current(&state).await?;
+    Ok(Json(serde_json::json!({ "dir": ws.project_dir(&file, &key) })))
 }
 
 #[derive(Deserialize)]
@@ -1648,6 +1856,7 @@ pub fn spawn(state: Arc<AppState>) {
             update_job(&state, dir, false).await;
             return;
         }
+        adopt_moved_checkouts(&state).await;
         match WorkspaceFile::load(&dir) {
             Ok(file) => {
                 if let Err(e) = sync_routes(&state, &file).await {
@@ -1661,6 +1870,82 @@ pub fn spawn(state: Arc<AppState>) {
 
 #[cfg(test)]
 mod tests {
+    use std::path::Path;
+
+    fn checkout(dir: &Path, origin: &str) {
+        std::fs::create_dir_all(dir.join(".git")).unwrap();
+        std::fs::write(
+            dir.join(".git/config"),
+            format!(
+                "[core]\n\tbare = false\n[remote \"upstream\"]\n\turl = git@git.example.com:fork/other.git\n[remote \"origin\"]\n\turl = {origin}\n\tfetch = +refs/heads/*:refs/remotes/origin/*\n"
+            ),
+        )
+        .unwrap();
+    }
+
+    fn joined(ws_dir: &Path) -> (orca_core::config::WorkspaceRef, orca_core::workspace::WorkspaceFile) {
+        let text = "name: team\nprojects:\n  onehome: { repo: git@git.example.com:team/yarp.git }\n  crm: { repo: git@git.example.com:team/crm.git }\n";
+        std::fs::create_dir_all(ws_dir).unwrap();
+        std::fs::write(ws_dir.join("orca-workspace.yaml"), text).unwrap();
+        let ws = orca_core::config::WorkspaceRef {
+            repo: "git@git.example.com:team/workspace.git".into(),
+            path: ws_dir.to_string_lossy().to_string(),
+            name: "team".into(),
+            network: None,
+            setup_done: Vec::new(),
+            previous_gateway: None,
+            last_update: None,
+            project_paths: Default::default(),
+        };
+        (ws, orca_core::workspace::WorkspaceFile::load(ws_dir).unwrap())
+    }
+
+    #[test]
+    fn a_checkout_under_another_name_is_found() {
+        let home = tempfile::tempdir().unwrap();
+        let code = home.path().join("code");
+        let (mut ws, file) = joined(&code.join("workspace"));
+        // onehome's repo as `yarp`, written another way; a worktree of it,
+        // and a checkout of something else.
+        checkout(&code.join("yarp"), "https://git.example.com/team/yarp");
+        std::fs::create_dir_all(code.join("yarp-wt")).unwrap();
+        std::fs::write(code.join("yarp-wt/.git"), "gitdir: ../yarp/.git/worktrees/wt\n").unwrap();
+        checkout(&code.join("shop"), "git@git.example.com:team/shop.git");
+        assert_eq!(super::checkout_origin(&code.join("yarp-wt")), None);
+
+        let found = super::moved_checkouts(&ws, &file, home.path());
+        let yarp = code.join("yarp").canonicalize().unwrap();
+        assert_eq!(found.get("onehome"), Some(&vec![yarp.clone()]));
+        assert!(!found.contains_key("crm"));
+
+        // Once recorded, it's the project's folder, and nothing is looked for.
+        ws.project_paths
+            .insert("onehome".into(), yarp.to_string_lossy().to_string());
+        assert_eq!(ws.project_dir(&file, "onehome"), yarp);
+        assert!(super::moved_checkouts(&ws, &file, home.path()).is_empty());
+        // A recorded folder that's gone falls back to the file's.
+        std::fs::remove_dir_all(&yarp).unwrap();
+        assert_eq!(ws.project_dir(&file, "onehome"), code.join("onehome"));
+    }
+
+    #[test]
+    fn a_project_in_its_own_folder_or_checked_out_twice() {
+        let home = tempfile::tempdir().unwrap();
+        let code = home.path().join("code");
+        let (ws, file) = joined(&code.join("workspace"));
+        // crm where the file puts it: not looked for, and its folder isn't
+        // offered for another project.
+        checkout(&code.join("crm"), "git@git.example.com:team/crm.git");
+        checkout(&code.join("yarp"), "git@git.example.com:team/yarp.git");
+        checkout(
+            &home.path().join("Projects/onehome-old"),
+            "git@git.example.com:team/yarp.git",
+        );
+        let found = super::moved_checkouts(&ws, &file, home.path());
+        assert_eq!(found.len(), 1);
+        assert_eq!(found["onehome"].len(), 2);
+    }
+
     #[test]
     fn a_route_listed_twice_is_one_route() {
         let route = |host: &str, port: u16, websocket: bool| orca_core::config::GatewayRoute {
