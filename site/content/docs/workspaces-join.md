@@ -194,12 +194,23 @@ A project's folder is `<clone_into>/<path>`. Both come from the workspace file: 
 
 Your checkout can have another name. When a project's folder doesn't exist, Orca looks for a checkout of the project's repository beside it and in your code folders, by its `origin` remote, so `~/projects/yarp` is used for a project called `onehome`. The card then shows **Your checkout in ~/projects/yarp**. Orca records this on your machine only; the workspace file doesn't change. Worktrees don't count.
 
-When it finds more than one checkout, the card lists them and you choose with **Use …**. From a terminal, or to pick any folder:
+When it finds more than one checkout, the card lists them and you choose with **Use …**. When it finds none, for example because your checkout is on another volume, click **Choose its folder…** on the card. From a terminal:
 
 ```bash
 orca workspace folder onehome ~/projects/yarp
 orca workspace folder onehome --reset   # forget it, and look again
 ```
+
+### Cloning somewhere else
+
+New projects are cloned into the folder shown above the project cards. To use another one on your machine, such as a dedicated volume, click **Change** there, even when the workspace file sets `clone_into` for the team. Projects you've already cloned stay where they are, and checkouts already in the new folder are picked up, whatever their names. **Use the workspace's folder** goes back. From a terminal:
+
+```bash
+orca workspace clone-into /Volumes/Code
+orca workspace clone-into --reset   # back to the workspace file's folder
+```
+
+This is recorded on your machine only; the workspace file doesn't change.
 
 ### Worktree instances
 

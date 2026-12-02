@@ -211,6 +211,8 @@ clone_into: ~/code/acme
 
 `~/…` is your home folder, an absolute path is used as it is, and a relative path is relative to the workspace folder.
 
+A developer can still clone into another folder on their own machine with **Change** on the **Workspace** page, or `orca workspace clone-into <folder>`. See [Cloning somewhere else](/docs/workspaces-join/#cloning-somewhere-else).
+
 If a project's folder already exists, setup uses it as it is, so checkouts that sit next to the workspace are picked up.
 
 ## databases

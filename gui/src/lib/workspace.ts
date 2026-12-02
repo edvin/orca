@@ -47,6 +47,10 @@ export interface WorkspaceStatus {
   description?: string | null;
   repo?: string;
   path?: string;
+  /** Where new projects are cloned on this machine. */
+  clone_root?: string;
+  /** This machine chose `clone_root`, in place of the workspace file's. */
+  clone_root_chosen?: boolean;
   /** The workspace file couldn't be read. */
   error?: string;
   network?: string | null;
@@ -105,6 +109,7 @@ export const workspaceApi = {
   /** Use an existing checkout of the project's repo; null for the file's folder again. */
   setFolder: (key: string, path: string | null) =>
     call<{ dir: string }>("PUT", `/workspace/projects/${enc(key)}/folder`, { path }),
+  setCloneInto: (path: string | null) => call<{ clone_root: string }>("PUT", "/workspace/clone-into", { path }),
   fetchSecrets: (key: string) =>
     call<{ filled: string[]; failed: { name: string; error: string }[]; secrets: WorkspaceSecret[] }>(
       "POST",

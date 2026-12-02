@@ -283,18 +283,38 @@ pub struct WorkspaceRef {
     /// This machine's own record, never written to the shared file.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub project_paths: BTreeMap<String, String>,
+    /// Where this machine clones projects, in place of the workspace file's
+    /// `clone_into` (a dedicated volume rather than `~/code`). This
+    /// machine's own choice, never written to the shared file.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub clone_into: Option<String>,
 }
 
 impl WorkspaceRef {
     /// Where project `key` is on this machine: the checkout recorded for it
-    /// here, while that folder exists, else where the workspace file puts it.
+    /// here, while that folder exists, else where new clones go.
     pub fn project_dir(&self, file: &crate::workspace::WorkspaceFile, key: &str) -> PathBuf {
         if let Some(p) = self.project_paths.get(key).map(PathBuf::from)
             && p.is_dir()
         {
             return p;
         }
-        file.project_dir(std::path::Path::new(&self.path), key)
+        self.default_project_dir(file, key)
+    }
+
+    /// Where project `key` is cloned on this machine, ignoring a checkout
+    /// chosen for it.
+    pub fn default_project_dir(&self, file: &crate::workspace::WorkspaceFile, key: &str) -> PathBuf {
+        self.clone_root(file).join(file.project_subdir(key))
+    }
+
+    /// The folder projects are cloned into on this machine: the one chosen
+    /// here, else the workspace file's.
+    pub fn clone_root(&self, file: &crate::workspace::WorkspaceFile) -> PathBuf {
+        match &self.clone_into {
+            Some(c) => PathBuf::from(c),
+            None => file.clone_root(std::path::Path::new(&self.path)),
+        }
     }
 }
 

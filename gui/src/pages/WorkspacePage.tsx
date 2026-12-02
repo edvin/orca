@@ -141,6 +141,15 @@ export default function WorkspacePage(props: { onNavigate?: (target: string) => 
     }
   };
 
+  // Where this machine clones projects, in place of the workspace file's
+  // folder: a dedicated volume, say. Projects already cloned stay put.
+  const setCloneRoot = (path: string | null) =>
+    workspaceApi.setCloneInto(path).then(() => void refetch(), (e) => showToast(String(e), "error"));
+  const chooseCloneRoot = async () => {
+    const path = await invoke<string | null>("pick_folder", { title: t("Where should new projects be cloned?") }).catch(() => null);
+    if (path) await setCloneRoot(path);
+  };
+
   const leave = async () => {
     const ok = await confirmDialog({
       title: t("Leave the workspace?"),
@@ -303,6 +312,19 @@ export default function WorkspacePage(props: { onNavigate?: (target: string) => 
                 {t("Projects")}
                 <span class="ws-muted"> · {t("or ask your AI tool: “spin up {project}”", { project: w().projects?.[0]?.key ?? t("a project") })}</span>
               </div>
+              <Show when={w().clone_root}>
+                {(root) => (
+                  <p class="ws-muted ws-clone-root">
+                    <T text="New projects are cloned into {folder}." folder={<span class="mono" title={root()}>{tildify(root())}</span>} />{" "}
+                    <button class="btn-link" onClick={() => void chooseCloneRoot()}>{t("Change")}</button>
+                    <Show when={w().clone_root_chosen}>
+                      {" · "}
+                      <button class="btn-link" onClick={() => void setCloneRoot(null)}
+                        title={t("Back to the folder the workspace file names")}>{t("Use the workspace's folder")}</button>
+                    </Show>
+                  </p>
+                )}
+              </Show>
               <div class="ws-grid">
                 <For each={[...(w().projects ?? [])].sort((a, b) => (a.group ?? a.key).localeCompare(b.group ?? b.key) || a.key.localeCompare(b.key))}>
                   {(p) => (
@@ -367,6 +389,11 @@ function ProjectCard(props: {
   const canOpen = () => !!p().stack || p().cloned;
   const useFolder = (path: string) =>
     workspaceApi.setFolder(p().key, path).then(props.onFolderChosen, (e) => showToast(String(e), "error"));
+  // A checkout Orca didn't find: on another volume, or outside the usual code folders.
+  const chooseFolder = async () => {
+    const path = await invoke<string | null>("pick_folder", {}).catch(() => null);
+    if (path) await useFolder(path);
+  };
   return (
     <div class="ws-card" id={`ws-project-${p().key}`} classList={{ running: p().running, focused: props.focused }}>
       <div class="ws-card-head">
@@ -394,6 +421,12 @@ function ProjectCard(props: {
             {(c) => <button class="btn btn-sm" title={c} onClick={() => void useFolder(c)}>{t("Use {path}", { path: tildify(c) })}</button>}
           </For>
         </div>
+      </Show>
+      <Show when={!p().cloned && !busy() && (p().checkouts?.length ?? 0) === 0}>
+        <p class="ws-muted ws-join-where">
+          {t("Already have it checked out?")}{" "}
+          <button class="btn-link" onClick={() => void chooseFolder()}>{t("Choose its folder…")}</button>
+        </p>
       </Show>
       <For each={props.databases ?? []}>
         {(r) => (

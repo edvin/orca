@@ -2759,5 +2759,9 @@
   "The compose file needs these variables. Orca saves them in the folder's {file}, which Docker Compose reads.": "compose 파일에 이 변수들이 필요합니다. Orca가 폴더의 {file}에 저장하며, Docker Compose가 이 파일을 읽습니다.",
   "Your checkout in {path}": "{path}에 있는 체크아웃",
   "Already checked out in more than one folder. Which one is {project}?": "이미 여러 폴더에 체크아웃되어 있습니다. 어느 것이 {project}인가요?",
-  "Use {path}": "{path} 사용"
+  "Use {path}": "{path} 사용",
+  "New projects are cloned into {folder}.": "새 프로젝트는 {folder}에 클론됩니다.",
+  "Back to the folder the workspace file names": "워크스페이스 파일이 지정한 폴더로 되돌리기",
+  "Use the workspace's folder": "워크스페이스 폴더 사용",
+  "Where should new projects be cloned?": "새 프로젝트를 어디에 클론할까요?"
 }

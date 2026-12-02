@@ -5334,3 +5334,4 @@ button.cov-chip-link:hover { background: rgba(88, 166, 255, 0.1); }
 .bl-run:hover .action-icon-delete { opacity: 1; }
 .bl-check { width: 14px; height: 14px; border-radius: 4px; border: 1.5px solid #4d5866; }
 .bl-check.on { background: #58a6ff; border-color: #58a6ff; box-shadow: 0 0 6px rgba(88, 166, 255, 0.6); }
+.ws-clone-root { font-size: 12.5px; margin: -4px 0 10px; }

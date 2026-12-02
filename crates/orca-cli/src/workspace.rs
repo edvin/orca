@@ -189,6 +189,21 @@ pub async fn folder(client: &DaemonClient, key: String, folder: Option<String>) 
     Ok(())
 }
 
+pub async fn clone_into(client: &DaemonClient, folder: Option<String>) -> anyhow::Result<()> {
+    let folder = match folder {
+        Some(f) => {
+            let abs = std::path::absolute(&f).map_err(|e| anyhow::anyhow!("{f}: {e}"))?;
+            Some(abs.canonicalize().unwrap_or(abs).to_string_lossy().to_string())
+        }
+        None => None,
+    };
+    let r = client
+        .put_value("/workspace/clone-into", &json!({ "path": folder }))
+        .await?;
+    println!("New projects are cloned into {}", s(&r, "clone_root"));
+    Ok(())
+}
+
 pub async fn import_haproxy(client: &DaemonClient, file: String, domain: Option<String>) -> anyhow::Result<()> {
     let text = std::fs::read_to_string(&file).map_err(|e| anyhow::anyhow!("can't read {file}: {e}"))?;
     let r = client

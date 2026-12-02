@@ -487,19 +487,27 @@ impl WorkspaceFile {
 
     /// Where a project is (or will be) cloned, given the workspace folder.
     pub fn project_dir(&self, workspace_dir: &Path, key: &str) -> PathBuf {
-        let root = match self.clone_into.as_deref() {
+        self.clone_root(workspace_dir).join(self.project_subdir(key))
+    }
+
+    /// The folder projects are cloned into: `clone_into`, else the
+    /// workspace's parent.
+    pub fn clone_root(&self, workspace_dir: &Path) -> PathBuf {
+        match self.clone_into.as_deref() {
             Some(c) => expand_home(c, workspace_dir),
             None => workspace_dir
                 .parent()
                 .map(Path::to_path_buf)
                 .unwrap_or_else(|| workspace_dir.to_path_buf()),
-        };
-        let sub = self
-            .projects
+        }
+    }
+
+    /// A project's folder under the clone root: its `path`, else its key.
+    pub fn project_subdir(&self, key: &str) -> String {
+        self.projects
             .get(key)
             .and_then(|p| p.path.clone())
-            .unwrap_or_else(|| key.to_string());
-        root.join(sub)
+            .unwrap_or_else(|| key.to_string())
     }
 }
 

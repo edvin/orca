@@ -2759,5 +2759,9 @@
   "The compose file needs these variables. Orca saves them in the folder's {file}, which Docker Compose reads.": "compose ファイルにはこれらの変数が必要です。Orca はフォルダの {file} に保存し、Docker Compose がそれを読み込みます。",
   "Your checkout in {path}": "{path} のチェックアウト",
   "Already checked out in more than one folder. Which one is {project}?": "複数のフォルダーにチェックアウト済みです。{project} はどれですか?",
-  "Use {path}": "{path} を使う"
+  "Use {path}": "{path} を使う",
+  "New projects are cloned into {folder}.": "新しいプロジェクトは {folder} にクローンされます。",
+  "Back to the folder the workspace file names": "ワークスペースファイルが指定するフォルダに戻す",
+  "Use the workspace's folder": "ワークスペースのフォルダを使う",
+  "Where should new projects be cloned?": "新しいプロジェクトをどこにクローンしますか？"
 }

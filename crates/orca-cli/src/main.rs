@@ -458,6 +458,15 @@ enum WorkspaceAction {
         #[arg(long, conflicts_with = "folder")]
         reset: bool,
     },
+    /// Clone the workspace's projects into another folder on this machine, such as a dedicated volume
+    CloneInto {
+        /// The folder new projects are cloned into
+        #[arg(required_unless_present = "reset")]
+        folder: Option<String>,
+        /// Go back to the folder the workspace file names
+        #[arg(long, conflicts_with = "folder")]
+        reset: bool,
+    },
     /// Print workspace routes for an HAProxy config (such as a shared dev proxy's haproxy.cfg)
     ImportHaproxy {
         file: String,
@@ -533,6 +542,7 @@ async fn main() -> anyhow::Result<()> {
             WorkspaceAction::Leave => workspace::leave(&client).await?,
             WorkspaceAction::Setup { project, rerun_setup } => workspace::setup(&client, project, rerun_setup).await?,
             WorkspaceAction::Folder { project, folder, .. } => workspace::folder(&client, project, folder).await?,
+            WorkspaceAction::CloneInto { folder, .. } => workspace::clone_into(&client, folder).await?,
             WorkspaceAction::ImportHaproxy { file, domain } => workspace::import_haproxy(&client, file, domain).await?,
         },
         Commands::Containers { action } => match action {

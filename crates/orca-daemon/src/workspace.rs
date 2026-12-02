@@ -42,6 +42,7 @@ pub fn routes() -> Router<Arc<AppState>> {
         .route("/workspace/projects/{key}/env", put(set_env))
         .route("/workspace/projects/{key}/secrets", post(fetch_secrets))
         .route("/workspace/projects/{key}/folder", put(set_folder))
+        .route("/workspace/clone-into", put(set_clone_into))
 }
 
 /// 202 with the job, for the caller to follow.
@@ -454,6 +455,7 @@ async fn join(State(state): State<Arc<AppState>>, Json(body): Json<JoinBody>) ->
                     previous_gateway,
                     last_update: None,
                     project_paths: BTreeMap::new(),
+                    clone_into: None,
                 });
                 cfg.save()?;
             }
@@ -698,12 +700,14 @@ fn moved_checkouts(ws: &WorkspaceRef, file: &WorkspaceFile, home: &Path) -> BTre
     let canon = |p: PathBuf| p.canonicalize().unwrap_or(p);
     let mut taken: Vec<PathBuf> = file.projects.keys().map(|k| canon(ws.project_dir(file, k))).collect();
     taken.push(canon(ws_dir.clone()));
-    let clone_root = file
-        .project_dir(&ws_dir, missing[0])
-        .parent()
-        .map(Path::to_path_buf)
-        .unwrap_or_else(|| ws_dir.clone());
-    let checkouts: Vec<(PathBuf, String)> = checkouts_in(&checkout_roots(&clone_root, home))
+    // Where this machine clones projects, and where the workspace file
+    // would have: a checkout made before choosing another folder counts.
+    let mut roots = checkout_roots(&ws.clone_root(file), home);
+    let file_root = file.clone_root(&ws_dir);
+    if !roots.contains(&file_root) {
+        roots.push(file_root);
+    }
+    let checkouts: Vec<(PathBuf, String)> = checkouts_in(&roots)
         .into_iter()
         .filter(|(p, _)| !taken.contains(p))
         .collect();
@@ -1340,7 +1344,7 @@ async fn status(State(state): State<Arc<AppState>>) -> Result<impl IntoResponse,
                 "dir": pdir,
                 "cloned": pdir.is_dir(),
                 // A checkout of its own on this machine, not where the file puts it.
-                "elsewhere": pdir != file.project_dir(&dir, key),
+                "elsewhere": pdir != ws.default_project_dir(&file, key),
                 // Several checkouts of its repo, for the user to choose from.
                 "checkouts": several.get(key).cloned().unwrap_or_default(),
                 "set_up": ws.setup_done.contains(key),
@@ -1364,6 +1368,9 @@ async fn status(State(state): State<Arc<AppState>>) -> Result<impl IntoResponse,
         "description": file.description,
         "repo": ws.repo,
         "path": ws.path,
+        // Where new projects are cloned, and whether this machine chose it.
+        "clone_root": ws.clone_root(&file),
+        "clone_root_chosen": ws.clone_into.is_some(),
         "network": file.network,
         "domain": domain,
         "certificate": if file.gateway.as_ref().is_some_and(|g| g.certificate.is_some()) { "workspace" } else { "orca" },
@@ -1806,6 +1813,41 @@ async fn set_folder(
     Ok(Json(serde_json::json!({ "dir": ws.project_dir(&file, &key) })))
 }
 
+/// PUT /workspace/clone-into: where this machine clones the workspace's
+/// projects, in place of the folder the workspace file names; no path goes
+/// back to the file's. Projects already cloned stay where they are.
+async fn set_clone_into(
+    State(state): State<Arc<AppState>>,
+    Json(body): Json<FolderBody>,
+) -> Result<impl IntoResponse, ApiError> {
+    let chosen = match body.path.as_deref().map(str::trim).filter(|p| !p.is_empty()) {
+        None => None,
+        Some(p) => {
+            let dir = match p.strip_prefix("~/") {
+                Some(rest) => home().join(rest),
+                None => PathBuf::from(p),
+            };
+            if !dir.is_absolute() || !dir.is_dir() {
+                return Err(ApiError::bad_request(format!("{p} isn't a folder")));
+            }
+            Some(dir.canonicalize().unwrap_or(dir))
+        }
+    };
+    {
+        let mut cfg = state.config.lock().await;
+        let Some(ws) = cfg.workspace.as_mut() else {
+            return Err(ApiError::bad_request("No workspace joined yet"));
+        };
+        ws.clone_into = chosen.map(|d| d.to_string_lossy().to_string());
+        cfg.save()
+            .map_err(|e| anyhow::anyhow!("Could not save the config: {e}"))?;
+    }
+    // Checkouts already in the new folder are picked up, under any name.
+    adopt_moved_checkouts(&state).await;
+    let (ws, file, _) = current(&state).await?;
+    Ok(Json(serde_json::json!({ "clone_root": ws.clone_root(&file) })))
+}
+
 #[derive(Deserialize)]
 struct ImportBody {
     text: String,
@@ -1896,6 +1938,7 @@ mod tests {
             previous_gateway: None,
             last_update: None,
             project_paths: Default::default(),
+            clone_into: None,
         };
         (ws, orca_core::workspace::WorkspaceFile::load(ws_dir).unwrap())
     }
@@ -1926,6 +1969,27 @@ mod tests {
         // A recorded folder that's gone falls back to the file's.
         std::fs::remove_dir_all(&yarp).unwrap();
         assert_eq!(ws.project_dir(&file, "onehome"), code.join("onehome"));
+    }
+
+    #[test]
+    fn this_machine_clones_into_a_folder_of_its_own() {
+        let home = tempfile::tempdir().unwrap();
+        let code = home.path().join("code");
+        let volume = tempfile::tempdir().unwrap();
+        let (mut ws, file) = joined(&code.join("workspace"));
+        ws.clone_into = Some(volume.path().to_string_lossy().to_string());
+        assert_eq!(ws.clone_root(&file), volume.path());
+        assert_eq!(ws.project_dir(&file, "crm"), volume.path().join("crm"));
+        // A checkout on the volume under another name, and one made in the
+        // workspace file's folder before the change, are both found.
+        checkout(&volume.path().join("yarp"), "git@git.example.com:team/yarp.git");
+        checkout(&code.join("crm"), "git@git.example.com:team/crm.git");
+        let found = super::moved_checkouts(&ws, &file, home.path());
+        assert_eq!(
+            found.get("onehome"),
+            Some(&vec![volume.path().join("yarp").canonicalize().unwrap()])
+        );
+        assert_eq!(found.get("crm"), Some(&vec![code.join("crm").canonicalize().unwrap()]));
     }
 
     #[test]

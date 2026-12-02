@@ -2761,5 +2761,9 @@
   "The compose file needs these variables. Orca saves them in the folder's {file}, which Docker Compose reads.": "compose 文件需要这些变量。Orca 会把它们保存到文件夹的 {file} 中，Docker Compose 会读取该文件。",
   "Your checkout in {path}": "你在 {path} 中的检出",
   "Already checked out in more than one folder. Which one is {project}?": "已检出到多个文件夹。哪一个是 {project}?",
-  "Use {path}": "使用 {path}"
+  "Use {path}": "使用 {path}",
+  "New projects are cloned into {folder}.": "新项目会克隆到 {folder}。",
+  "Back to the folder the workspace file names": "改回工作区文件指定的文件夹",
+  "Use the workspace's folder": "使用工作区的文件夹",
+  "Where should new projects be cloned?": "新项目要克隆到哪里？"
 }

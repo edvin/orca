@@ -3107,5 +3107,9 @@
   "The compose file needs these variables. Orca saves them in the folder's {file}, which Docker Compose reads.": "O arquivo compose precisa destas variáveis. O Orca as salva no arquivo {file} da pasta, que o Docker Compose lê.",
   "Your checkout in {path}": "Sua cópia em {path}",
   "Already checked out in more than one folder. Which one is {project}?": "Já clonado em mais de uma pasta. Qual é {project}?",
-  "Use {path}": "Usar {path}"
+  "Use {path}": "Usar {path}",
+  "New projects are cloned into {folder}.": "Novos projetos são clonados em {folder}.",
+  "Back to the folder the workspace file names": "Voltar à pasta indicada pelo arquivo do workspace",
+  "Use the workspace's folder": "Usar a pasta do workspace",
+  "Where should new projects be cloned?": "Onde clonar os novos projetos?"
 }
