@@ -18,9 +18,9 @@
 <link rel="icon" href="/assets/img/favicon.png" type="image/png">
 <link rel="apple-touch-icon" href="/assets/img/logo-tile.png">
 <link rel="preload" href="/assets/fonts/inter-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="/assets/site.css?v=mx4xiwr8">
+<link rel="stylesheet" href="/assets/site.css?v=mx60dvtp">
 <script>(function(){try{var t=localStorage.getItem("theme");if(!t)t=matchMedia("(prefers-color-scheme: light)").matches?"light":"dark";document.documentElement.dataset.theme=t}catch(e){document.documentElement.dataset.theme="dark"}})()</script>
-<script src="/assets/site.js?v=mx4xiwr8" defer></script>
+<script src="/assets/site.js?v=mx60dvtp" defer></script>
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
@@ -53,7 +53,16 @@
     <p>Every Orca release, newest first. Orca updates itself, so you get these as they ship.</p>
   </div>
 </section>
-<section class="container releases"><article class="release" id="v0.74.1">
+<section class="container releases"><article class="release" id="v0.74.2">
+  <div class="release-meta"><a class="release-tag" href="#v0.74.2">v0.74.2</a><time datetime="2026-12-02T10:50:37Z">December 2, 2026</time></div>
+  <div class="release-body prose">
+    
+    <p><strong>Full Changelog</strong>: <a href="https://github.com/edvin/orca/compare/v0.74.1...v0.74.2" target="_blank" rel="noopener">https://github.com/edvin/orca/compare/v0.74.1...v0.74.2</a></p>
+
+    <p class="release-link"><a href="https://github.com/edvin/orca/releases/tag/v0.74.2" target="_blank" rel="noopener">Downloads and full changelog on GitHub</a></p>
+  </div>
+</article>
+<article class="release" id="v0.74.1">
   <div class="release-meta"><a class="release-tag" href="#v0.74.1">v0.74.1</a><time datetime="2026-12-01T16:45:26Z">December 1, 2026</time></div>
   <div class="release-body prose">
     
@@ -455,40 +464,6 @@
 </ul>
 
     <p class="release-link"><a href="https://github.com/edvin/orca/releases/tag/v0.63.0" target="_blank" rel="noopener">Downloads and full changelog on GitHub</a></p>
-  </div>
-</article>
-<article class="release" id="v0.62.0">
-  <div class="release-meta"><a class="release-tag" href="#v0.62.0">v0.62.0</a><time datetime="2026-10-24T19:41:05Z">October 24, 2026</time></div>
-  <div class="release-body prose">
-    
-    <h2 id="databases"><a class="anchor" href="#databases" aria-hidden="true" tabindex="-1">#</a>Databases</h2>
-<p>A project can now say in its <code>orca.yaml</code> which database it needs, and Orca provides it:</p>
-<div class="code"><button class="copy" type="button" aria-label="Copy code"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg></button><pre class="shiki shiki-themes github-light-default github-dark-default" style="--shiki-light:#1f2328;--shiki-dark:#e6edf3;--shiki-light-bg:#ffffff;--shiki-dark-bg:#0d1117" tabindex="0"><code><span class="line"><span style="--shiki-light:#116329;--shiki-dark:#7EE787">requires</span><span style="--shiki-light:#1F2328;--shiki-dark:#E6EDF3">:</span></span>
-<span class="line"><span style="--shiki-light:#116329;--shiki-dark:#7EE787">  database</span><span style="--shiki-light:#1F2328;--shiki-dark:#E6EDF3">:</span></span>
-<span class="line"><span style="--shiki-light:#116329;--shiki-dark:#7EE787">    engine</span><span style="--shiki-light:#1F2328;--shiki-dark:#E6EDF3">: </span><span style="--shiki-light:#0A3069;--shiki-dark:#A5D6FF">mysql</span></span>
-<span class="line"><span style="--shiki-light:#116329;--shiki-dark:#7EE787">    version</span><span style="--shiki-light:#1F2328;--shiki-dark:#E6EDF3">: </span><span style="--shiki-light:#0A3069;--shiki-dark:#A5D6FF">">=8.0"</span></span>
-<span class="line"><span style="--shiki-light:#116329;--shiki-dark:#7EE787">    replaces</span><span style="--shiki-light:#1F2328;--shiki-dark:#E6EDF3">: </span><span style="--shiki-light:#0A3069;--shiki-dark:#A5D6FF">db</span></span></code></pre></div><p>Orca gives the project a database and a user of its own, with a generated password, and writes the connection into its <code>.env</code>. The database comes from:</p>
-<ol>
-<li><strong>your team&#39;s shared server</strong>, when the workspace has one for that engine and version;</li>
-<li><strong>the project&#39;s own database service</strong>, when it has one and the workspace doesn&#39;t (as without Orca);</li>
-<li><strong>a server Orca runs itself</strong>: MySQL, MariaDB or PostgreSQL, one per version, started the first time a project needs it.</li>
-</ol>
-<p>With <code>replaces:</code>, the project&#39;s own database container doesn&#39;t start, and the connection is set on the services that used it, even when their compose file hardcodes it. Once a database exists, it stays on its server, so adding a shared server later never leaves data behind.</p>
-<h3 id="shared-servers-for-a-team"><a class="anchor" href="#shared-servers-for-a-team" aria-hidden="true" tabindex="-1">#</a>Shared servers for a team</h3>
-<p>A workspace shares servers with a <code>databases:</code> section naming services in its shared compose file. Each project gets its own database and user there, instead of every developer running a database container per project. The workspace file can choose per project with <code>database: mysql</code> or <code>database: own</code>.</p>
-<h3 id="the-databases-page"><a class="anchor" href="#the-databases-page" aria-hidden="true" tabindex="-1">#</a>The Databases page</h3>
-<p>A new <strong>Databases</strong> page shows every server and the databases on it, which project each is for, its user and size, and what each project requires (or why it can&#39;t be provided). For each database:</p>
-<ul>
-<li><strong>Connect</strong>: host, port, user and password, and a URL for TablePlus, DBeaver or DataGrip.</li>
-<li><strong>Snapshot</strong> and <strong>Restore</strong>: compressed SQL dumps on your computer, with a label such as <code>before-migration</code>.</li>
-<li><strong>Reset</strong>: empty it and run the project&#39;s seed command.</li>
-</ul>
-<p>A project&#39;s database also shows on its stack page, on its card on the Workspace page and on the dashboard. Setting up a workspace project creates its database before the setup command runs, so migrations find it.</p>
-<h3 id="for-ai-tools"><a class="anchor" href="#for-ai-tools" aria-hidden="true" tabindex="-1">#</a>For AI tools</h3>
-<p><code>list_databases</code>, <code>database_connection</code>, <code>database_snapshot</code>, <code>database_restore</code> and <code>database_reset</code>. Passwords never reach the AI tool, and restoring or resetting needs your approval. Ask <em>&quot;snapshot onecrm&#39;s database, then run the migration&quot;</em>, and <em>&quot;restore it&quot;</em> if it goes wrong.</p>
-<p>See <a href="https://orca-desktop.com/docs/databases/">Databases</a> for everything.</p>
-
-    <p class="release-link"><a href="https://github.com/edvin/orca/releases/tag/v0.62.0" target="_blank" rel="noopener">Downloads and full changelog on GitHub</a></p>
   </div>
 </article></section>
 

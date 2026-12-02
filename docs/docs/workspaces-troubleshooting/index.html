@@ -18,9 +18,9 @@
 <link rel="icon" href="/assets/img/favicon.png" type="image/png">
 <link rel="apple-touch-icon" href="/assets/img/logo-tile.png">
 <link rel="preload" href="/assets/fonts/inter-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="/assets/site.css?v=mx4xiwr8">
+<link rel="stylesheet" href="/assets/site.css?v=mx60dvtp">
 <script>(function(){try{var t=localStorage.getItem("theme");if(!t)t=matchMedia("(prefers-color-scheme: light)").matches?"light":"dark";document.documentElement.dataset.theme=t}catch(e){document.documentElement.dataset.theme="dark"}})()</script>
-<script src="/assets/site.js?v=mx4xiwr8" defer></script>
+<script src="/assets/site.js?v=mx60dvtp" defer></script>
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
@@ -145,7 +145,7 @@
 <h2 id="the-setup-command-fails"><a class="anchor" href="#the-setup-command-fails" aria-hidden="true" tabindex="-1">#</a>The setup command fails</h2>
 <p>The <strong>Run the setup command</strong> step shows the error with the last lines of the command&#39;s output. Common causes:</p>
 <ul>
-<li><strong><code>command not found</code></strong>, for example <code>just: command not found</code>. The setup command doesn&#39;t see your shell&#39;s <code>PATH</code>, nor tools set up in <code>~/.zshrc</code>, such as <code>nvm</code> or <code>asdf</code>. Install the tool into <code>/opt/homebrew/bin</code> or <code>/usr/local/bin</code>, or link it there.</li>
+<li><strong><code>command not found</code></strong>, for example <code>pnpm: command not found</code>. The setup command runs with the <code>PATH</code> your shell sets up, as in a terminal: Orca asks your login shell for it once when it starts, so tools from <code>nvm</code>, <code>fnm</code>, <code>asdf</code> or <code>mise</code> are found. If your shell takes longer than five seconds to start, Orca uses its own <code>PATH</code> instead. Restart Orca after installing a version manager. Otherwise, install the tool into <code>/opt/homebrew/bin</code> or <code>/usr/local/bin</code>, or link it there.</li>
 <li><strong>It waits for input.</strong> The command gets no input, so a question fails or hangs. Use the tool&#39;s non-interactive flag.</li>
 <li><strong>It needs a running service.</strong> The setup command runs before the shared services it uses and before the project starts. Move work that needs them into the project&#39;s <code>orca.yaml</code> <a href="/docs/orca-yaml/#hooks">hooks</a>.</li>
 <li><strong>A registry login is missing</strong>: <code>pull access denied</code> or <code>unauthorized</code>. See the next section.</li>

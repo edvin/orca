@@ -18,9 +18,9 @@
 <link rel="icon" href="/assets/img/favicon.png" type="image/png">
 <link rel="apple-touch-icon" href="/assets/img/logo-tile.png">
 <link rel="preload" href="/assets/fonts/inter-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="/assets/site.css?v=mx4xiwr8">
+<link rel="stylesheet" href="/assets/site.css?v=mx60dvtp">
 <script>(function(){try{var t=localStorage.getItem("theme");if(!t)t=matchMedia("(prefers-color-scheme: light)").matches?"light":"dark";document.documentElement.dataset.theme=t}catch(e){document.documentElement.dataset.theme="dark"}})()</script>
-<script src="/assets/site.js?v=mx4xiwr8" defer></script>
+<script src="/assets/site.js?v=mx60dvtp" defer></script>
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
@@ -138,7 +138,10 @@
 <h3 id="existing-checkouts-are-reused"><a class="anchor" href="#existing-checkouts-are-reused" aria-hidden="true" tabindex="-1">#</a>Existing checkouts are reused</h3>
 <p>If the project&#39;s folder already exists, Orca doesn&#39;t clone or touch it: it uses your checkout, on whatever branch it&#39;s on, with your local changes. This means you can join a workspace after years of working on its projects: when you join, clone the workspace into the folder where you keep your checkouts, such as <code>~/projects</code>, and they&#39;re all picked up.</p>
 <p>A project&#39;s folder is <code>&lt;clone_into&gt;/&lt;path&gt;</code>. Both come from the workspace file: <code>clone_into</code> defaults to the folder that holds the workspace, and <code>path</code> defaults to the project&#39;s key. See the <a href="/docs/workspaces-reference/#clone_into">file reference</a>.</p>
-<h3 id="worktree-instances"><a class="anchor" href="#worktree-instances" aria-hidden="true" tabindex="-1">#</a>Worktree instances</h3>
+<p>Your checkout can have another name. When a project&#39;s folder doesn&#39;t exist, Orca looks for a checkout of the project&#39;s repository beside it and in your code folders, by its <code>origin</code> remote, so <code>~/projects/yarp</code> is used for a project called <code>onehome</code>. The card then shows <strong>Your checkout in ~/projects/yarp</strong>. Orca records this on your machine only; the workspace file doesn&#39;t change. Worktrees don&#39;t count.</p>
+<p>When it finds more than one checkout, the card lists them and you choose with <strong>Use …</strong>. From a terminal, or to pick any folder:</p>
+<div class="code has-title"><div class="code-title"><span>Terminal</span></div><button class="copy" type="button" aria-label="Copy code"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg></button><pre class="shiki shiki-themes github-light-default github-dark-default" style="--shiki-light:#1f2328;--shiki-dark:#e6edf3;--shiki-light-bg:#ffffff;--shiki-dark-bg:#0d1117" tabindex="0"><code><span class="line"><span style="--shiki-light:#953800;--shiki-dark:#FFA657">orca</span><span style="--shiki-light:#0A3069;--shiki-dark:#A5D6FF"> workspace</span><span style="--shiki-light:#0A3069;--shiki-dark:#A5D6FF"> folder</span><span style="--shiki-light:#0A3069;--shiki-dark:#A5D6FF"> onehome</span><span style="--shiki-light:#0A3069;--shiki-dark:#A5D6FF"> ~/projects/yarp</span></span>
+<span class="line"><span style="--shiki-light:#953800;--shiki-dark:#FFA657">orca</span><span style="--shiki-light:#0A3069;--shiki-dark:#A5D6FF"> workspace</span><span style="--shiki-light:#0A3069;--shiki-dark:#A5D6FF"> folder</span><span style="--shiki-light:#0A3069;--shiki-dark:#A5D6FF"> onehome</span><span style="--shiki-light:#0550AE;--shiki-dark:#79C0FF"> --reset</span><span style="--shiki-light:#6E7781;--shiki-dark:#8B949E">   # forget it, and look again</span></span></code></pre></div><h3 id="worktree-instances"><a class="anchor" href="#worktree-instances" aria-hidden="true" tabindex="-1">#</a>Worktree instances</h3>
 <p>A project with <code>worktrees: true</code> in the workspace file is also added to the <strong>Worktrees</strong> page when it starts, so each git worktree of it can run as its own copy with its own URLs. See <a href="/docs/worktrees/">Worktree instances</a>.</p>
 <h2 id="use-it-from-an-ai-tool"><a class="anchor" href="#use-it-from-an-ai-tool" aria-hidden="true" tabindex="-1">#</a>Use it from an AI tool</h2>
 <p>With Orca <a href="/docs/agents/">connected to your AI tool</a>, ask in plain words:</p>
