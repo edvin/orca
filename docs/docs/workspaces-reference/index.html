@@ -18,9 +18,9 @@
 <link rel="icon" href="/assets/img/favicon.png" type="image/png">
 <link rel="apple-touch-icon" href="/assets/img/logo-tile.png">
 <link rel="preload" href="/assets/fonts/inter-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="/assets/site.css?v=mx60dvtp">
+<link rel="stylesheet" href="/assets/site.css?v=mx66gpze">
 <script>(function(){try{var t=localStorage.getItem("theme");if(!t)t=matchMedia("(prefers-color-scheme: light)").matches?"light":"dark";document.documentElement.dataset.theme=t}catch(e){document.documentElement.dataset.theme="dark"}})()</script>
-<script src="/assets/site.js?v=mx60dvtp" defer></script>
+<script src="/assets/site.js?v=mx66gpze" defer></script>
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
@@ -166,6 +166,7 @@
 <p><strong>Default, and usually best:</strong> the folder that contains the workspace. Developers keep code in different places, such as <code>~/projects</code>, <code>~/code</code> or <code>/srv/dev</code>, and each one clones the workspace into theirs: with the workspace at <code>~/projects/dev-workspace</code>, projects go to <code>~/projects/&lt;path&gt;</code>.</p>
 <p>Set it only when everyone on the team uses the same folder, because it applies to everyone:</p>
 <div class="code"><button class="copy" type="button" aria-label="Copy code"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg></button><pre class="shiki shiki-themes github-light-default github-dark-default" style="--shiki-light:#1f2328;--shiki-dark:#e6edf3;--shiki-light-bg:#ffffff;--shiki-dark-bg:#0d1117" tabindex="0"><code><span class="line"><span style="--shiki-light:#116329;--shiki-dark:#7EE787">clone_into</span><span style="--shiki-light:#1F2328;--shiki-dark:#E6EDF3">: </span><span style="--shiki-light:#0A3069;--shiki-dark:#A5D6FF">~/code/acme</span></span></code></pre></div><p><code>~/…</code> is your home folder, an absolute path is used as it is, and a relative path is relative to the workspace folder.</p>
+<p>A developer can still clone into another folder on their own machine with <strong>Change</strong> on the <strong>Workspace</strong> page, or <code>orca workspace clone-into &lt;folder&gt;</code>. See <a href="/docs/workspaces-join/#cloning-somewhere-else">Cloning somewhere else</a>.</p>
 <p>If a project&#39;s folder already exists, setup uses it as it is, so checkouts that sit next to the workspace are picked up.</p>
 <h2 id="databases"><a class="anchor" href="#databases" aria-hidden="true" tabindex="-1">#</a>databases</h2>
 <p>Database servers among the shared services. Projects whose <code>orca.yaml</code> <a href="/docs/databases/#require-a-database">requires a database</a> get a database and a user of their own on a matching one, instead of running their own database container.</p>
