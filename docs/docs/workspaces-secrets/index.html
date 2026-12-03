@@ -18,9 +18,9 @@
 <link rel="icon" href="/assets/img/favicon.png" type="image/png">
 <link rel="apple-touch-icon" href="/assets/img/logo-tile.png">
 <link rel="preload" href="/assets/fonts/inter-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="/assets/site.css?v=mx66gpze">
+<link rel="stylesheet" href="/assets/site.css?v=mx7lelkt">
 <script>(function(){try{var t=localStorage.getItem("theme");if(!t)t=matchMedia("(prefers-color-scheme: light)").matches?"light":"dark";document.documentElement.dataset.theme=t}catch(e){document.documentElement.dataset.theme="dark"}})()</script>
-<script src="/assets/site.js?v=mx66gpze" defer></script>
+<script src="/assets/site.js?v=mx7lelkt" defer></script>
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
@@ -150,7 +150,7 @@
 <li>the <code>PATH</code> Orca itself was started with.</li>
 </ul>
 <p>A CLI installed elsewhere, such as <code>~/go/bin</code> by <code>go install</code>, isn&#39;t found. Link it into one of those folders:</p>
-<div class="code has-title"><div class="code-title"><span>Terminal</span></div><button class="copy" type="button" aria-label="Copy code"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg></button><pre class="shiki shiki-themes github-light-default github-dark-default" style="--shiki-light:#1f2328;--shiki-dark:#e6edf3;--shiki-light-bg:#ffffff;--shiki-dark-bg:#0d1117" tabindex="0"><code><span class="line"><span style="--shiki-light:#953800;--shiki-dark:#FFA657">sudo</span><span style="--shiki-light:#0A3069;--shiki-dark:#A5D6FF"> ln</span><span style="--shiki-light:#0550AE;--shiki-dark:#79C0FF"> -s</span><span style="--shiki-light:#0A3069;--shiki-dark:#A5D6FF"> ~/go/bin/go-passbolt-cli</span><span style="--shiki-light:#0A3069;--shiki-dark:#A5D6FF"> /usr/local/bin/passbolt</span></span></code></pre></div><p>The same applies to your projects&#39; setup commands, such as <code>just</code>. See <a href="/docs/workspaces-troubleshooting/#the-setup-command-fails">Troubleshooting</a>.</p>
+<div class="code has-title"><div class="code-title"><span>Terminal</span></div><button class="copy" type="button" aria-label="Copy code"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg></button><pre class="shiki shiki-themes github-light-default github-dark-default" style="--shiki-light:#1f2328;--shiki-dark:#e6edf3;--shiki-light-bg:#ffffff;--shiki-dark-bg:#0d1117" tabindex="0"><code><span class="line"><span style="--shiki-light:#953800;--shiki-dark:#FFA657">sudo</span><span style="--shiki-light:#0A3069;--shiki-dark:#A5D6FF"> ln</span><span style="--shiki-light:#0550AE;--shiki-dark:#79C0FF"> -s</span><span style="--shiki-light:#0A3069;--shiki-dark:#A5D6FF"> ~/go/bin/go-passbolt-cli</span><span style="--shiki-light:#0A3069;--shiki-dark:#A5D6FF"> /usr/local/bin/passbolt</span></span></code></pre></div><p>Your projects&#39; <a href="/docs/workspaces-reference/#setup"><code>setup</code></a> and <a href="/docs/workspaces-reference/#start"><code>start</code></a> commands also get the <code>PATH</code> your login shell sets up. See <a href="/docs/workspaces-troubleshooting/#the-setup-command-fails">Troubleshooting</a>.</p>
 <h2 id="the-env-file"><a class="anchor" href="#the-env-file" aria-hidden="true" tabindex="-1">#</a>The .env file</h2>
 <p>For each project with an <code>env</code> section, setup makes sure a <code>.env</code> exists before filling in secrets:</p>
 <ul>

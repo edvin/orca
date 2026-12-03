@@ -18,9 +18,9 @@
 <link rel="icon" href="/assets/img/favicon.png" type="image/png">
 <link rel="apple-touch-icon" href="/assets/img/logo-tile.png">
 <link rel="preload" href="/assets/fonts/inter-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="/assets/site.css?v=mx66gpze">
+<link rel="stylesheet" href="/assets/site.css?v=mx7lelkt">
 <script>(function(){try{var t=localStorage.getItem("theme");if(!t)t=matchMedia("(prefers-color-scheme: light)").matches?"light":"dark";document.documentElement.dataset.theme=t}catch(e){document.documentElement.dataset.theme="dark"}})()</script>
-<script src="/assets/site.js?v=mx66gpze" defer></script>
+<script src="/assets/site.js?v=mx7lelkt" defer></script>
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
@@ -53,7 +53,16 @@
     <p>Every Orca release, newest first. Orca updates itself, so you get these as they ship.</p>
   </div>
 </section>
-<section class="container releases"><article class="release" id="v0.74.3">
+<section class="container releases"><article class="release" id="v0.74.4">
+  <div class="release-meta"><a class="release-tag" href="#v0.74.4">v0.74.4</a><time datetime="2026-12-03T13:28:54Z">December 3, 2026</time></div>
+  <div class="release-body prose">
+    
+    <p><strong>Full Changelog</strong>: <a href="https://github.com/edvin/orca/compare/v0.74.3...v0.74.4" target="_blank" rel="noopener">https://github.com/edvin/orca/compare/v0.74.3...v0.74.4</a></p>
+
+    <p class="release-link"><a href="https://github.com/edvin/orca/releases/tag/v0.74.4" target="_blank" rel="noopener">Downloads and full changelog on GitHub</a></p>
+  </div>
+</article>
+<article class="release" id="v0.74.3">
   <div class="release-meta"><a class="release-tag" href="#v0.74.3">v0.74.3</a><time datetime="2026-12-02T13:43:42Z">December 2, 2026</time></div>
   <div class="release-body prose">
     
@@ -349,95 +358,6 @@
 </ul>
 
     <p class="release-link"><a href="https://github.com/edvin/orca/releases/tag/v0.64.1" target="_blank" rel="noopener">Downloads and full changelog on GitHub</a></p>
-  </div>
-</article>
-<article class="release" id="v0.64.0">
-  <div class="release-meta"><a class="release-tag" href="#v0.64.0">v0.64.0</a><time datetime="2026-10-25T01:01:10Z">October 25, 2026</time></div>
-  <div class="release-body prose">
-    
-    <h2 id="start-stop-and-look-into-apps-from-the-landing-page"><a class="anchor" href="#start-stop-and-look-into-apps-from-the-landing-page" aria-hidden="true" tabindex="-1">#</a>Start, stop and look into apps from the landing page</h2>
-<ul>
-<li><p><strong>Details when you want them.</strong> The <strong>⋯</strong> beside a project&#39;s name on the gateway&#39;s landing page opens:</p>
-<ul>
-<li><strong>Start</strong>, <strong>Stop</strong> and <strong>Open in Orca</strong>;</li>
-<li>the project&#39;s database;</li>
-<li>each of its services with the address other containers reach it at and its port on your computer (click to copy).</li>
-</ul>
-<p>Orca Desktop does the starting and stopping, and asks before it stops anything, so no website can do it behind your back. With <strong>Show container and port</strong> switched off, addresses stay off the page.</p>
-</li>
-<li><p><strong>Apps that aren&#39;t running.</strong> Their cards are greyed out. Opening one shows a page saying so, with <strong>Start in Orca</strong>, which opens the app by itself once it answers, instead of an empty 502.</p>
-</li>
-<li><p><strong>Environments in the top bar.</strong> The Local / Staging / Production switch is now a compact control next to the layout buttons, ordered from development to production. A link shows only on the tabs it has an address for.</p>
-</li>
-<li><p><strong>Environment links in the workspace.</strong> A workspace project can list its addresses in other environments under <code>links:</code>, so the whole team gets DevTest, Test, Stage and Prod tabs.</p>
-</li>
-</ul>
-<h2 id="shared-databases-hardened"><a class="anchor" href="#shared-databases-hardened" aria-hidden="true" tabindex="-1">#</a>Shared databases, hardened</h2>
-<ul>
-<li><p><strong><code>docker compose up</code> in a terminal</strong> (or a <code>just up</code> / <code>make up</code>) now leaves out the database container a shared server replaces, and reaches the server: Orca points <code>COMPOSE_FILE</code> in <code>.env</code> at its override and puts the project&#39;s services on the servers&#39; network, <code>orca-databases</code>.</p>
-</li>
-<li><p><strong>Import brings everything along:</strong></p>
-<ul>
-<li>stored routines and triggers, without the original <code>DEFINER</code>, which doesn&#39;t exist on the new server;</li>
-<li>with <code>privileges: [create]</code>, the project&#39;s own <code>&lt;name&gt;_…</code> databases, such as one per tenant.</li>
-</ul>
-<p>It stops before changing anything if it can&#39;t take a snapshot first or can&#39;t read the source.</p>
-</li>
-<li><p><strong>Reset</strong> also drops a project&#39;s own <code>&lt;name&gt;_…</code> databases. <strong>Restore</strong> takes a snapshot of what&#39;s there first.</p>
-</li>
-<li><p><strong>Going back</strong> to a project&#39;s own database (<code>database: own</code>, or removing <code>requires:</code>) puts back the <code>.env</code> values Orca replaced, and its own database container starts again.</p>
-</li>
-<li><p><strong>Stopping the replaced container.</strong> When a project moves onto a shared server, its own database container still running from before is stopped; its data stays in its volume for the import.</p>
-</li>
-<li><p><strong>Safer defaults:</strong></p>
-<ul>
-<li>Two projects can no longer end up sharing a database: the Databases page and the start both say which project has the name.</li>
-<li>Each project&#39;s user is named after its database&#39;s <code>name:</code>.</li>
-<li>On PostgreSQL, one project&#39;s user can no longer connect to another&#39;s database.</li>
-<li>Reset, restore and import only touch databases Orca made.</li>
-</ul>
-</li>
-<li><p><strong>Other fixes:</strong></p>
-<ul>
-<li>Snapshots work on Debian- and Ubuntu-based images such as <code>postgres</code> and <code>mariadb</code>.</li>
-<li><code>depends_on</code> conditions such as <code>service_healthy</code> are kept.</li>
-<li>Services behind a profile get the override too.</li>
-<li>Windows line endings and file permissions in <code>.env</code> are kept.</li>
-<li>Long imports and restores no longer time out in the app.</li>
-</ul>
-</li>
-<li><p><strong>Percona Server</strong> works as <code>engine: mysql</code>.</p>
-</li>
-</ul>
-<h2 id="workspaces"><a class="anchor" href="#workspaces" aria-hidden="true" tabindex="-1">#</a>Workspaces</h2>
-<ul>
-<li><strong>Update</strong> recovers from a broken or newer workspace file once a fixed one is pushed, and <strong>Leave</strong> stays available while the file has a problem.</li>
-<li>A folder already where a project would be cloned is used only when it&#39;s a checkout of that project&#39;s repo.</li>
-<li>New and changed routes reach the running gateway right after a join or an update.</li>
-<li>A logo that can&#39;t be loaded no longer stops the rest of the workspace from applying.</li>
-<li>Icon, logo and certificate paths can&#39;t point outside the workspace folder.</li>
-<li>Clearer errors for <code>links:</code>, project folders and workspace names.</li>
-</ul>
-<h2 id="ai-tools"><a class="anchor" href="#ai-tools" aria-hidden="true" tabindex="-1">#</a>AI tools</h2>
-<ul>
-<li>Secrets in tool results, such as container environments and passwords in URLs, are now blanked out over MCP too, as they already were for the built-in assistant.</li>
-<li>The built-in assistant no longer joins workspaces or sets up projects by itself.</li>
-</ul>
-<h2 id="also"><a class="anchor" href="#also" aria-hidden="true" tabindex="-1">#</a>Also</h2>
-<ul>
-<li><strong>Gateway icons after an update.</strong> The landing page&#39;s icons went missing after updating Orca while the gateway was running. The gateway now gets the new version&#39;s settings when Orca starts.</li>
-<li><strong>Database summaries.</strong> The database summaries on the Workspace page, the dashboard and stack pages showed nothing; fixed.</li>
-<li><strong>Dialogs.</strong> The <strong>Edit route</strong> and <strong>Setup guide</strong> dialogs had no background.</li>
-<li><strong>Smaller fixes:</strong><ul>
-<li>deleting a snapshot asks first;</li>
-<li>Escape closes only the topmost dialog;</li>
-<li>the Requests tab keeps the row you opened;</li>
-<li><strong>My links</strong> keeps what you typed when saving fails.</li>
-</ul>
-</li>
-</ul>
-
-    <p class="release-link"><a href="https://github.com/edvin/orca/releases/tag/v0.64.0" target="_blank" rel="noopener">Downloads and full changelog on GitHub</a></p>
   </div>
 </article></section>
 
