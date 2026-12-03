@@ -43,6 +43,10 @@ jobs:
             runner: ubuntu-24.04-arm
 
     runs-on: ${{ matrix.runner }}
+    env:
+      # Job level so a step's `if:` can see it: `if` runs before that step's own
+      # `env:`, so the Cloudsmith step tests this one.
+      CLOUDSMITH_API_KEY: ${{ secrets.CLOUDSMITH_API_KEY }}
     steps:
       - uses: actions/checkout@v4
 
@@ -203,11 +207,11 @@ jobs:
             orca-daemon_${{ steps.version.outputs.version }}_${{ matrix.deb_arch }}.deb
 
       - name: Upload .deb to Cloudsmith
-        # A manual run (or a fork) has no CLOUDSMITH_API_KEY; without this the
-        # build would fail at the very last step for a missing secret.
+        # The variable lives at job level on purpose: a step's `if:` is evaluated
+        # before that step's own `env:` is applied, so testing
+        # `env.CLOUDSMITH_API_KEY` here would read empty even on a tagged release
+        # and silently stop publishing the .deb to apt.
         if: env.CLOUDSMITH_API_KEY != ''
-        env:
-          CLOUDSMITH_API_KEY: ${{ secrets.CLOUDSMITH_API_KEY }}
         run: |
           pip install cloudsmith-cli
           VERSION=${{ steps.version.outputs.version }}
@@ -223,8 +227,9 @@ jobs:
         run: |
           VERSION=${{ steps.version.outputs.version }}
           BINARY="target/${{ matrix.target }}/release/orca-daemon"
-          # `-musl` in the name: a release that already shipped a gnu binary must
-          # not overwrite it with a differently-linked one under the same name.
-          RELEASE_NAME="orca-daemon-linux-${{ matrix.arch }}-musl"
+          # The name stays as it was: docs/remote-management.md links to
+          # `releases/latest/download/orca-daemon-linux-<arch>`, and every release
+          # builds a fresh binary, so nothing already published is replaced.
+          RELEASE_NAME="orca-daemon-linux-${{ matrix.arch }}"
           cp "$BINARY" "$RELEASE_NAME"
           gh release upload "v${VERSION}" "$RELEASE_NAME" --clobber || true
