@@ -231,6 +231,11 @@ pub struct WorkspaceProject {
     /// e.g. `just setup`.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub setup: Option<String>,
+    /// Starts the project in its folder, e.g. `just up`, in place of Orca's
+    /// own `docker compose up -d`: for a project whose start recipe does more
+    /// than compose (sets variables, picks files or profiles).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub start: Option<String>,
     /// Gateway routes, until the project's own orca.yaml has them.
     pub routes: Vec<WorkspaceRoute>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -831,6 +836,7 @@ projects:
     description: CRM
     uses: [mailpit, temporal]
     setup: just setup
+    start: just up
     routes:
       - { hostname: one-crm, target: "crm-app:80" }
     env:
@@ -852,6 +858,7 @@ projects:
             "https://passbolt.example.com/app/passwords/view/7f3c"
         );
         assert!(w.project_dir(Path::new("/x/ws"), "crm").ends_with("code/acme/crm"));
+        assert_eq!(w.projects["crm"].start.as_deref(), Some("just up"));
     }
 
     #[test]

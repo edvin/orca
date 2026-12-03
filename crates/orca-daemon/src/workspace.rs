@@ -1352,6 +1352,7 @@ async fn status(State(state): State<Arc<AppState>>) -> Result<impl IntoResponse,
                 "running": running,
                 "uses": p.uses,
                 "setup": p.setup,
+                "start": p.start,
                 "urls": project_urls(&p.routes, &pdir, &domain, https_port),
                 "secrets": secrets_of(&file, key, &pdir),
                 "env_file": p.env.as_ref().map(|e| e.file().to_string()),
@@ -1606,7 +1607,10 @@ async fn setup(
             }
 
             j.start("start").await;
-            let stack = crate::api::deploy_folder(&state, &pdir).await?;
+            let stack = match project.start.as_deref().map(str::trim).filter(|c| !c.is_empty()) {
+                Some(cmd) => start_with_command(&state, &j, cmd, &pdir).await?,
+                None => crate::api::deploy_folder(&state, &pdir).await?,
+            };
             if project.worktrees {
                 let _ = crate::agent::api(
                     &state,
@@ -1631,6 +1635,51 @@ async fn setup(
         }
     });
     Ok(accepted(job).await)
+}
+
+/// Start a project with the workspace file's `start:` command (`just up`),
+/// aimed at Orca's engine, then run its orca.yaml hooks as Orca's own start
+/// would. Returns the stack it started: the one whose folder is the
+/// project's, whatever the command named it.
+async fn start_with_command(state: &AppState, job: &JobHandle, command: &str, pdir: &Path) -> Result<String> {
+    let mut cmd = shell(command, pdir);
+    // Windows' docker.exe reaches Orca's engine through its own pipe.
+    if !cfg!(windows)
+        && let Some(host) = state.rt().await.host.clone()
+    {
+        let podman = state.rt().await.detect_runtime().await == orca_core::runtime::RuntimeKind::Podman;
+        cmd.env(if podman { "CONTAINER_HOST" } else { "DOCKER_HOST" }, host);
+    }
+    run_logged(job, cmd, command).await?;
+    crate::gateway_sync::routes_changed();
+    let stacks = match state.rt().await.list_containers(true).await {
+        Ok(c) => orca_core::compose::extract_projects(&c),
+        Err(_) => Vec::new(),
+    };
+    let here = pdir.canonicalize().unwrap_or_else(|_| pdir.to_path_buf());
+    let stack = stacks.into_iter().find(|s| {
+        s.working_dir
+            .as_deref()
+            .and_then(|w| Path::new(w).canonicalize().ok())
+            .is_some_and(|w| w == here)
+    });
+    let Some(stack) = stack else {
+        anyhow::bail!(
+            "`{command}` finished, but no containers were started from {}",
+            tilde(pdir)
+        );
+    };
+    let dir = pdir.to_string_lossy().to_string();
+    for h in crate::api::run_stack_hooks(state, &dir, stack.config_file.as_deref()).await {
+        if h.get("success").and_then(|v| v.as_bool()) == Some(false) {
+            anyhow::bail!(
+                "setup hook '{}' failed: {}",
+                h.get("hook").and_then(|v| v.as_str()).unwrap_or("?"),
+                h.get("output").and_then(|v| v.as_str()).unwrap_or("").trim()
+            );
+        }
+    }
+    Ok(stack.name)
 }
 
 async fn git_ignored(dir: &Path, file: &str) -> bool {

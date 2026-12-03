@@ -464,7 +464,7 @@ function ProjectCard(props: {
 
       <div class="ws-card-actions">
         <Show when={!p().running}>
-          <button class="btn btn-sm btn-primary" disabled={busy()} onClick={() => props.onSetup(false)}>
+          <button class="btn btn-sm btn-primary" disabled={busy()} onClick={() => props.onSetup(false)} title={p().start ?? undefined}>
             {busy() ? t("Working…") : p().cloned ? t("Start") : t("Set up")}
           </button>
         </Show>

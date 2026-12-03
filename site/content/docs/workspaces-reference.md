@@ -291,6 +291,7 @@ Keys use letters, digits, dashes and underscores, at most 63 characters, and don
 | `branch` | string | the repo's default branch | The branch to check out when cloning. |
 | [`uses`](#uses) | list of strings | `[]` | Shared services to start before the project. |
 | [`setup`](#setup) | string | none | A command run once per machine after cloning. |
+| [`start`](#start) | string | `docker compose up -d` | The command that starts the project. |
 | [`routes`](#project-routes) | list | `[]` | Gateway routes for the project. |
 | [`env`](#env) | object | none | The `.env` file and the secrets it needs. |
 | [`worktrees`](#worktrees) | boolean | `false` | Also add the project to the **Worktrees** page. |
@@ -329,9 +330,21 @@ setup: just setup
 ```
 
 - It runs with `sh -c` (`cmd /C` on Windows), with no input, so it must not wait for an answer.
-- It sees the `PATH` described in [The PATH Orca uses](/docs/workspaces-secrets/#the-path-orca-uses), not your shell's.
+- It runs with the `PATH` your login shell sets up, as in a terminal, so tools from nvm, fnm, asdf or mise are found. Other variables from your shell's startup files aren't passed on.
 - It runs once per machine. Later starts skip it with *"Ran before"*. **Run setup again** or `orca workspace setup <key> --rerun-setup` runs it again.
 - If it fails, setup stops with the last lines of its output as the error, and the project doesn't start.
+
+### start
+
+The command that starts the project in its folder, in place of Orca's own `docker compose up -d`. Use it when the project's start recipe does more than compose, for example sets variables its compose file requires, or picks compose files or profiles:
+
+```yaml
+start: just up
+```
+
+- It runs the way [`setup`](#setup) does, every time the project is set up or started with **Start** on its card, `orca workspace setup` or your AI tool. Its `docker` commands reach Orca's engine.
+- Orca then finds the stack by its folder, whatever the command names it, and runs its `orca.yaml` hooks. If the command finished but started no containers from the project's folder, the start fails and says so.
+- **Start**, **Stop** and **Restart** on the stack's page act on its containers directly, so they work as before. Changing its profiles or recreating it from the stack's page still uses `docker compose`.
 
 ### Project routes
 

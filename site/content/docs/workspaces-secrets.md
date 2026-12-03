@@ -155,7 +155,7 @@ A CLI installed elsewhere, such as `~/go/bin` by `go install`, isn't found. Link
 sudo ln -s ~/go/bin/go-passbolt-cli /usr/local/bin/passbolt
 ```
 
-The same applies to your projects' setup commands, such as `just`. See [Troubleshooting](/docs/workspaces-troubleshooting/#the-setup-command-fails).
+Your projects' [`setup`](/docs/workspaces-reference/#setup) and [`start`](/docs/workspaces-reference/#start) commands also get the `PATH` your login shell sets up. See [Troubleshooting](/docs/workspaces-troubleshooting/#the-setup-command-fails).
 
 ## The .env file
 

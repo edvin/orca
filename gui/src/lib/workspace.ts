@@ -31,6 +31,8 @@ export interface WorkspaceProject {
   running: boolean;
   uses: string[];
   setup: string | null;
+  /** Its start command (`just up`), run in place of `docker compose up -d`. */
+  start?: string | null;
   urls: string[];
   secrets: WorkspaceSecret[];
   env_file?: string | null;
