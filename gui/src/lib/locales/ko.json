@@ -2763,5 +2763,8 @@
   "New projects are cloned into {folder}.": "새 프로젝트는 {folder}에 클론됩니다.",
   "Back to the folder the workspace file names": "워크스페이스 파일이 지정한 폴더로 되돌리기",
   "Use the workspace's folder": "워크스페이스 폴더 사용",
-  "Where should new projects be cloned?": "새 프로젝트를 어디에 클론할까요?"
+  "Where should new projects be cloned?": "새 프로젝트를 어디에 클론할까요?",
+  "Show in Dock": "Dock에 표시",
+  "Off, Orca Desktop lives in the menu bar only": "끄면 Orca Desktop은 메뉴 막대에만 표시됩니다",
+  "Needs the tray icon: without it, the Dock is the only way back to Orca Desktop": "트레이 아이콘이 필요합니다. 트레이 아이콘이 없으면 Dock만이 Orca Desktop으로 돌아가는 방법입니다"
 }

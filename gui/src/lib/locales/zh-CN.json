@@ -2765,5 +2765,8 @@
   "New projects are cloned into {folder}.": "新项目会克隆到 {folder}。",
   "Back to the folder the workspace file names": "改回工作区文件指定的文件夹",
   "Use the workspace's folder": "使用工作区的文件夹",
-  "Where should new projects be cloned?": "新项目要克隆到哪里？"
+  "Where should new projects be cloned?": "新项目要克隆到哪里？",
+  "Show in Dock": "在程序坞中显示",
+  "Off, Orca Desktop lives in the menu bar only": "关闭后，Orca Desktop 只显示在菜单栏中",
+  "Needs the tray icon: without it, the Dock is the only way back to Orca Desktop": "需要托盘图标：没有它，程序坞是返回 Orca Desktop 的唯一途径"
 }

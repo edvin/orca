@@ -2763,5 +2763,8 @@
   "New projects are cloned into {folder}.": "新しいプロジェクトは {folder} にクローンされます。",
   "Back to the folder the workspace file names": "ワークスペースファイルが指定するフォルダに戻す",
   "Use the workspace's folder": "ワークスペースのフォルダを使う",
-  "Where should new projects be cloned?": "新しいプロジェクトをどこにクローンしますか？"
+  "Where should new projects be cloned?": "新しいプロジェクトをどこにクローンしますか？",
+  "Show in Dock": "Dockに表示",
+  "Off, Orca Desktop lives in the menu bar only": "オフにすると、Orca Desktopはメニューバーだけに表示されます",
+  "Needs the tray icon: without it, the Dock is the only way back to Orca Desktop": "トレイアイコンが必要です。トレイアイコンがないと、Orca Desktopに戻る方法はDockだけになります"
 }

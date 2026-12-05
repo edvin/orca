@@ -124,6 +124,9 @@ pub struct OrcaConfig {
     pub start_on_login: bool,
     /// Whether to show the system tray icon.
     pub show_tray_icon: bool,
+    /// macOS: whether Orca has a Dock icon. Off, it lives in the menu bar
+    /// only, which needs the tray icon: the app ignores it while that's hidden.
+    pub show_in_dock: bool,
     /// Telemetry opt-in (off by default, obviously).
     pub telemetry: bool,
     /// API authentication token. Auto-generated on first daemon start.
@@ -932,6 +935,7 @@ impl Default for OrcaConfig {
             default_machine: MachineConfig::default(),
             start_on_login: true,
             show_tray_icon: true,
+            show_in_dock: true,
             telemetry: false,
             api_token: None,
             registries: Vec::new(),

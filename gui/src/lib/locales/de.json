@@ -3111,5 +3111,8 @@
   "New projects are cloned into {folder}.": "Neue Projekte werden nach {folder} geklont.",
   "Back to the folder the workspace file names": "Zurück zum Ordner aus der Workspace-Datei",
   "Use the workspace's folder": "Ordner des Workspace verwenden",
-  "Where should new projects be cloned?": "Wohin sollen neue Projekte geklont werden?"
+  "Where should new projects be cloned?": "Wohin sollen neue Projekte geklont werden?",
+  "Show in Dock": "Im Dock anzeigen",
+  "Off, Orca Desktop lives in the menu bar only": "Aus: Orca Desktop ist nur in der Menüleiste",
+  "Needs the tray icon: without it, the Dock is the only way back to Orca Desktop": "Braucht das Tray-Symbol: ohne es führt nur das Dock zurück zu Orca Desktop"
 }

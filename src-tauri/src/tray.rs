@@ -131,6 +131,42 @@ fn spawn_refresh(app: AppHandle) {
     });
 }
 
+/// Show or hide the tray icon and (macOS) the Dock icon, as Settings has them.
+/// Orca always keeps one of the two: without the tray icon, the Dock icon
+/// stays whatever the setting says, or there'd be no way back to the window.
+pub fn apply_presence(app: &AppHandle, show_tray_icon: bool, show_in_dock: bool) {
+    if let Some(tray) = app.tray_by_id(TRAY_ID) {
+        let _ = tray.set_visible(show_tray_icon);
+    }
+    #[cfg(target_os = "macos")]
+    {
+        let dock = show_in_dock || !show_tray_icon;
+        let _ = app.set_dock_visibility(dock);
+        // Without a Dock icon, macOS deactivates the app: keep an open window in front.
+        if !dock
+            && let Some(window) = app.get_webview_window("main")
+            && window.is_visible().unwrap_or(false)
+        {
+            let _ = window.set_focus();
+        }
+    }
+    #[cfg(not(target_os = "macos"))]
+    let _ = show_in_dock;
+}
+
+/// Bring the main window up, in front of other apps' windows.
+pub fn show_main(app: &AppHandle) {
+    if let Some(window) = app.get_webview_window("main") {
+        // An app without a Dock icon isn't activated by showing a window.
+        #[cfg(target_os = "macos")]
+        let _ = app.show();
+        let _ = window.unminimize();
+        let _ = window.show();
+        let _ = window.set_focus();
+        let _ = window.emit("orca-window-visible", true);
+    }
+}
+
 pub fn setup_tray(app: &AppHandle) -> tauri::Result<()> {
     let menu = build_menu(app, &[])?;
 
@@ -140,13 +176,7 @@ pub fn setup_tray(app: &AppHandle) -> tauri::Result<()> {
         .icon_as_template(cfg!(target_os = "macos"))
         .menu(&menu)
         .on_menu_event(|app, event| match event.id.as_ref() {
-            "show" => {
-                if let Some(window) = app.get_webview_window("main") {
-                    let _ = window.show();
-                    let _ = window.set_focus();
-                    let _ = window.emit("orca-window-visible", true);
-                }
-            }
+            "show" => show_main(app),
             "hide" => {
                 if let Some(window) = app.get_webview_window("main") {
                     let _ = window.hide();
@@ -170,15 +200,14 @@ pub fn setup_tray(app: &AppHandle) -> tauri::Result<()> {
                 ..
             } = event
             {
-                let app = tray.app_handle();
-                if let Some(window) = app.get_webview_window("main") {
-                    let _ = window.show();
-                    let _ = window.set_focus();
-                    let _ = window.emit("orca-window-visible", true);
-                }
+                show_main(tray.app_handle());
             }
         })
         .build(app)?;
+
+    // As Settings has them. The file is read directly: the daemon may not be up yet.
+    let config = orca_core::config::OrcaConfig::load().unwrap_or_default();
+    apply_presence(app, config.show_tray_icon, config.show_in_dock);
 
     spawn_refresh(app.clone());
     Ok(())

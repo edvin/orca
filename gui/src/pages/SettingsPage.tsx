@@ -270,6 +270,7 @@ export default function SettingsPage(props: SettingsPageProps = {}) {
   // General settings
   const [startOnLogin, setStartOnLogin] = createSignal(false);
   const [showTrayIcon, setShowTrayIcon] = createSignal(true);
+  const [showInDock, setShowInDock] = createSignal(true);
   const [telemetry, setTelemetry] = createSignal(false);
   const [interceptDockerUrls, setInterceptDockerUrls] = createSignal(true);
 
@@ -552,11 +553,13 @@ export default function SettingsPage(props: SettingsPageProps = {}) {
       const settings = (await invoke("get_general_settings")) as {
         start_on_login: boolean;
         show_tray_icon: boolean;
+        show_in_dock?: boolean;
         telemetry: boolean;
         intercept_docker_desktop_urls: boolean;
       };
       setStartOnLogin(settings.start_on_login);
       setShowTrayIcon(settings.show_tray_icon);
+      setShowInDock(settings.show_in_dock ?? true);
       setTelemetry(settings.telemetry);
       setInterceptDockerUrls(settings.intercept_docker_desktop_urls);
       setDaemonConnected(true);
@@ -565,12 +568,17 @@ export default function SettingsPage(props: SettingsPageProps = {}) {
   };
 
   const saveGeneralSetting = async (
-    field: "start_on_login" | "show_tray_icon" | "telemetry" | "intercept_docker_desktop_urls",
+    field: "start_on_login" | "show_tray_icon" | "show_in_dock" | "telemetry" | "intercept_docker_desktop_urls",
     value: boolean,
   ) => {
-    const prev = { start_on_login: startOnLogin(), show_tray_icon: showTrayIcon(), telemetry: telemetry(), intercept_docker_desktop_urls: interceptDockerUrls() };
+    const prev = { start_on_login: startOnLogin(), show_tray_icon: showTrayIcon(), show_in_dock: showInDock(), telemetry: telemetry(), intercept_docker_desktop_urls: interceptDockerUrls() };
     if (field === "start_on_login") setStartOnLogin(value);
-    else if (field === "show_tray_icon") setShowTrayIcon(value);
+    else if (field === "show_tray_icon") {
+      setShowTrayIcon(value);
+      // Without the tray icon, the Dock icon is the only way back to the window.
+      if (!value) setShowInDock(true);
+    }
+    else if (field === "show_in_dock") setShowInDock(value);
     else if (field === "telemetry") setTelemetry(value);
     else if (field === "intercept_docker_desktop_urls") setInterceptDockerUrls(value);
 
@@ -578,6 +586,7 @@ export default function SettingsPage(props: SettingsPageProps = {}) {
       await invoke("save_general_settings", {
         startOnLogin: field === "start_on_login" ? value : startOnLogin(),
         showTrayIcon: field === "show_tray_icon" ? value : showTrayIcon(),
+        showInDock: showInDock(),
         telemetry: field === "telemetry" ? value : telemetry(),
         interceptDockerDesktopUrls: field === "intercept_docker_desktop_urls" ? value : interceptDockerUrls(),
       });
@@ -585,6 +594,7 @@ export default function SettingsPage(props: SettingsPageProps = {}) {
     } catch (e) {
       setStartOnLogin(prev.start_on_login);
       setShowTrayIcon(prev.show_tray_icon);
+      setShowInDock(prev.show_in_dock);
       setTelemetry(prev.telemetry);
       setInterceptDockerUrls(prev.intercept_docker_desktop_urls);
       logError(`Failed to save general settings: ${e}`, `Field "${field}"`);
@@ -876,6 +886,28 @@ export default function SettingsPage(props: SettingsPageProps = {}) {
                     </div>
                   </div>
                 </div>
+                <Show when={isMac}>
+                  <div class="settings-divider" />
+                  <div class="settings-row" style={{ opacity: daemonConnected() && showTrayIcon() ? 1 : 0.5 }}>
+                    <div class="settings-row-left">
+                      <span class="settings-label">{t("Show in Dock")}</span>
+                      <span class="settings-description">
+                        {showTrayIcon()
+                          ? t("Off, Orca Desktop lives in the menu bar only")
+                          : t("Needs the tray icon: without it, the Dock is the only way back to Orca Desktop")}
+                      </span>
+                    </div>
+                    <div
+                      class="settings-toggle"
+                      onClick={() => daemonConnected() && showTrayIcon() && saveGeneralSetting("show_in_dock", !showInDock())}
+                      style={{ cursor: daemonConnected() && showTrayIcon() ? "pointer" : "not-allowed" }}
+                    >
+                      <div class={`toggle-track${showInDock() ? " toggle-on" : ""}`}>
+                        <div class="toggle-thumb" />
+                      </div>
+                    </div>
+                  </div>
+                </Show>
                 <div class="settings-divider" />
                 <div class="settings-row" style={{ opacity: daemonConnected() ? 1 : 0.5 }}>
                   <div class="settings-row-left">

@@ -3113,5 +3113,8 @@
   "New projects are cloned into {folder}.": "Nye prosjekter klones til {folder}.",
   "Back to the folder the workspace file names": "Tilbake til mappen arbeidsområdefilen angir",
   "Use the workspace's folder": "Bruk arbeidsområdets mappe",
-  "Where should new projects be cloned?": "Hvor skal nye prosjekter klones?"
+  "Where should new projects be cloned?": "Hvor skal nye prosjekter klones?",
+  "Show in Dock": "Vis i Dock",
+  "Off, Orca Desktop lives in the menu bar only": "Av: Orca Desktop finnes bare i menylinjen",
+  "Needs the tray icon: without it, the Dock is the only way back to Orca Desktop": "Trenger ikonet i systemstatusfeltet: uten det er Dock eneste vei tilbake til Orca Desktop"
 }

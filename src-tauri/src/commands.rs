@@ -3356,17 +3356,21 @@ pub async fn get_general_settings() -> Result<serde_json::Value, String> {
 
 #[tauri::command]
 pub async fn save_general_settings(
+    app: tauri::AppHandle,
     start_on_login: bool,
     show_tray_icon: bool,
+    show_in_dock: Option<bool>,
     telemetry: bool,
     intercept_docker_desktop_urls: bool,
 ) -> Result<(), String> {
+    let show_in_dock = show_in_dock.unwrap_or(true);
     let base = daemon_url();
     let resp = client()
         .post(format!("{base}/settings/general"))
         .json(&serde_json::json!({
             "start_on_login": start_on_login,
             "show_tray_icon": show_tray_icon,
+            "show_in_dock": show_in_dock,
             "telemetry": telemetry,
             "intercept_docker_desktop_urls": intercept_docker_desktop_urls,
         }))
@@ -3375,6 +3379,7 @@ pub async fn save_general_settings(
         .map_err(|e| format!("Failed to save general settings: {e}"))?;
 
     if resp.status().is_success() {
+        crate::tray::apply_presence(&app, show_tray_icon, show_in_dock);
         Ok(())
     } else {
         Err(daemon_error(resp).await)
