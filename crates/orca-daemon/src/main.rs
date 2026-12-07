@@ -42,6 +42,17 @@ mod workspace_check;
 
 use state::AppState;
 
+/// mimalloc for the static musl build only.
+///
+/// musl's allocator is much slower than glibc's once several threads allocate at
+/// the same time, and this is a multi-threaded tokio server — every request,
+/// stream and scheduler tick goes through it. The glibc and macOS builds keep
+/// their platform allocator, which does not have the problem; switching them too
+/// would be a change with no measured reason behind it.
+#[cfg(target_env = "musl")]
+#[global_allocator]
+static GLOBAL: mimalloc::MiMalloc = mimalloc::MiMalloc;
+
 #[derive(Parser)]
 #[command(name = "orca-daemon", about = "Orca container management daemon")]
 struct Args {

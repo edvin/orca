@@ -4,6 +4,9 @@ on:
   push:
     tags:
       - 'v*'
+  # Also runnable by hand: the workflow otherwise only starts on a tag, which
+  # makes a change to it impossible to try before cutting a release.
+  workflow_dispatch:
 
 permissions:
   contents: write
@@ -11,20 +14,39 @@ permissions:
 jobs:
   build-deb:
     strategy:
+      fail-fast: false
       matrix:
-        # Pinned, not ubuntu-latest: the daemon can need a glibc as new as
-        # the image it's built on, and apt upgrades servers to it.
+        # Static musl, not glibc.
+        #
+        # `*-unknown-linux-gnu` links against the builder's libc, so the binary
+        # demands that same version at runtime. Pinning the runner only moves the
+        # floor: built on ubuntu-24.04 it needs glibc 2.39, which rules out every
+        # RHEL/CentOS/Rocky 8-era host (glibc 2.28) — the daemon exits at once
+        # with
+        #
+        #   /lib64/libc.so.6: version `GLIBC_2.29' not found
+        #
+        # The musl targets link libc statically, so the result runs on any Linux
+        # regardless of the host's glibc.
+        #
+        # aarch64 runs natively rather than cross-compiling: musl-tools only
+        # ships a musl-gcc for the host architecture, so cross-linking aarch64
+        # musl from an x86_64 box needs a separate toolchain and sysroot.
         include:
           - arch: x86_64
-            target: x86_64-unknown-linux-gnu
+            target: x86_64-unknown-linux-musl
             deb_arch: amd64
             runner: ubuntu-24.04
           - arch: aarch64
-            target: aarch64-unknown-linux-gnu
+            target: aarch64-unknown-linux-musl
             deb_arch: arm64
-            runner: ubuntu-24.04
+            runner: ubuntu-24.04-arm
 
     runs-on: ${{ matrix.runner }}
+    env:
+      # Job level so a step's `if:` can see it: `if` runs before that step's own
+      # `env:`, so the Cloudsmith step tests this one.
+      CLOUDSMITH_API_KEY: ${{ secrets.CLOUDSMITH_API_KEY }}
     steps:
       - uses: actions/checkout@v4
 
@@ -33,21 +55,62 @@ jobs:
         with:
           targets: ${{ matrix.target }}
 
-      - name: Install cross-compilation tools
-        if: matrix.arch == 'aarch64'
+      - name: Install musl toolchain
         run: |
           sudo apt-get update
-          sudo apt-get install -y gcc-aarch64-linux-gnu
+          sudo apt-get install -y musl-tools
 
-      - name: Build orca-daemon
+      - name: Build orca-daemon (static musl)
         run: |
-          if [ "${{ matrix.arch }}" = "aarch64" ]; then
-            export CARGO_TARGET_AARCH64_UNKNOWN_LINUX_GNU_LINKER=aarch64-linux-gnu-gcc
-            export CC_aarch64_unknown_linux_gnu=aarch64-linux-gnu-gcc
-          fi
-          cargo build --release --target ${{ matrix.target }} --bin orca-daemon --bin orca
+          set -euo pipefail
+          TARGET="${{ matrix.target }}"
+          # cargo reads CARGO_TARGET_<TRIPLE>_LINKER; the cc crate reads
+          # CC_<triple> with dashes turned into underscores.
+          UPPER=$(echo "$TARGET" | tr '[:lower:]-' '[:upper:]_')
+          LOWER=$(echo "$TARGET" | tr '-' '_')
+          export "CARGO_TARGET_${UPPER}_LINKER=musl-gcc"
+          export "CC_${LOWER}=musl-gcc"
+          export "AR_${LOWER}=ar"
+
+          cargo build --release --target "$TARGET" --bin orca-daemon --bin orca
         env:
           CARGO_TERM_COLOR: always
+
+      - name: Assert statically linked
+        run: |
+          set -uo pipefail
+          TARGET="${{ matrix.target }}"
+          fail=0
+          for bin in orca-daemon orca; do
+            BIN="target/${TARGET}/release/${bin}"
+            echo "--- $BIN ---"
+            file "$BIN"
+
+            # x86_64-musl produces `static-pie linked` and aarch64 produces
+            # `statically linked`; both are correct, so only a real dynamic link
+            # is a failure.
+            if file "$BIN" | grep -q "dynamically linked"; then
+              echo "::error::$BIN is dynamically linked"
+              fail=1
+              continue
+            fi
+            if ! file "$BIN" | grep -Eq "statically linked|static-pie linked"; then
+              echo "::error::$BIN does not report as static"
+              fail=1
+            fi
+            # A dynamic ELF carries an interpreter and a NEEDED list; a static one
+            # has neither. Checking both catches a link that reports as static but
+            # still pulls in a shared libc.
+            if readelf -l "$BIN" | grep -q INTERP; then
+              echo "::error::$BIN has a PT_INTERP segment"
+              fail=1
+            fi
+            if readelf -d "$BIN" 2>/dev/null | grep -q NEEDED; then
+              echo "::error::$BIN has DT_NEEDED entries"
+              fail=1
+            fi
+          done
+          [ "$fail" -eq 0 ] || exit 1
 
       - name: Extract version
         id: version
@@ -134,9 +197,22 @@ jobs:
 
           echo "Built: ${PKG_DIR}.deb"
 
+      - name: Upload artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: orca-daemon-linux-${{ matrix.arch }}-musl
+          path: |
+            target/${{ matrix.target }}/release/orca-daemon
+            target/${{ matrix.target }}/release/orca
+            orca-daemon_${{ steps.version.outputs.version }}_${{ matrix.deb_arch }}.deb
+
       - name: Upload .deb to Cloudsmith
-        env:
-          CLOUDSMITH_API_KEY: ${{ secrets.CLOUDSMITH_API_KEY }}
+        # Two conditions, both needed:
+        #  - a tag, because `--republish` replaces the apt package for whatever
+        #    version Cargo.toml holds, and a manual run must not publish;
+        #  - the secret, which lives at job level because a step's `if:` is
+        #    evaluated before that step's own `env:` is applied.
+        if: startsWith(github.ref, 'refs/tags/') && env.CLOUDSMITH_API_KEY != ''
         run: |
           pip install cloudsmith-cli
           VERSION=${{ steps.version.outputs.version }}
@@ -147,11 +223,18 @@ jobs:
             --republish
 
       - name: Upload standalone binary to release
+        # `--clobber` would replace the current release's asset with a build from
+        # whatever branch a manual run used, so only a tag publishes. The artifact
+        # above is how a manual run gets its binaries.
+        if: startsWith(github.ref, 'refs/tags/')
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           VERSION=${{ steps.version.outputs.version }}
           BINARY="target/${{ matrix.target }}/release/orca-daemon"
+          # The name stays as it was: docs/remote-management.md links to
+          # `releases/latest/download/orca-daemon-linux-<arch>`, and every release
+          # builds a fresh binary, so nothing already published is replaced.
           RELEASE_NAME="orca-daemon-linux-${{ matrix.arch }}"
           cp "$BINARY" "$RELEASE_NAME"
           gh release upload "v${VERSION}" "$RELEASE_NAME" --clobber || true

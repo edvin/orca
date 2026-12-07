@@ -9,6 +9,11 @@ description = "Orca API daemon — bridges the GUI/CLI to the container runtime"
 name = "orca-daemon"
 path = "src/main.rs"
 
+[target.'cfg(target_env = "musl")'.dependencies]
+# Static musl builds get a global allocator that keeps up with tokio's threads;
+# see the note in main.rs. Only the musl build pulls this in.
+mimalloc = "0.1"
+
 [dependencies]
 orca-core.workspace = true
 orca-backend-common.workspace = true
