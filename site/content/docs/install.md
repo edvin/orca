@@ -15,7 +15,7 @@ Get the latest release from GitHub: [github.com/edvin/orca/releases/latest](http
 | macOS (Apple Silicon) | `.dmg` | Disk image with the signed and notarized app. Drag **Orca Desktop** to Applications. |
 | Windows (x64) | `-setup.exe` | Installer. It also adds the install folder to your user `PATH`, so the `orca` CLI works in any new terminal. |
 | Linux (x86_64) | `.AppImage` | Portable app. Make it executable and run it. |
-| Linux (x86_64) | `.deb` | Package for Debian and Ubuntu, also in Orca's apt repository: see [Install with apt](#install-with-apt). It depends on `libwebkit2gtk-4.1-0` and `libssl3`. |
+| Linux (x86_64) | `.deb` | Package for Debian and Ubuntu: see [Install with apt](#install-with-apt). It depends on `libwebkit2gtk-4.1-0` and `libssl3`. |
 
 Each download bundles the Orca daemon (`orca-daemon`) and the `orca` CLI. The app starts the daemon for you and stops it when you quit.
 
@@ -24,16 +24,18 @@ Each download bundles the Orca daemon (`orca-daemon`) and the `orca` CLI. The ap
 
 ### Install with apt
 
-On Debian and Ubuntu you can install Orca from its apt repository instead of downloading the `.deb`. New versions then arrive with your system updates.
+> [!WARNING]
+> Orca's apt repository is moving to a new address and can't be used right now: its setup script returns *HTTP 402, Access to the repository has been restricted*. This page will give the new commands once it's back. Until then, install the `.deb` from the [latest release](https://github.com/edvin/orca/releases/latest).
+
+To install the `.deb` from the release page, download it and install it with apt, which also installs what it depends on:
 
 ```bash
-curl -1sLf 'https://dl.cloudsmith.io/public/edvin/orca/setup.deb.sh' | sudo bash
-sudo apt install orca-desktop
+sudo apt install ./Orca.Desktop_*_amd64.deb
 ```
 
-The first command adds Orca's apt repository, hosted on Cloudsmith, and its signing key. The second installs the same package as the `.deb` on the release page. It is built for x86_64 and needs Ubuntu 24.04 or Debian 13, or newer.
+It is built for x86_64 and needs Ubuntu 24.04 or Debian 13, or newer. Orca tells you when a new version is out.
 
-If you installed the downloaded `.deb` before, run the same two commands: apt keeps it up to date from then on.
+If you added the old repository before, `apt update` reports an error for it. Remove it with `sudo rm /etc/apt/sources.list.d/edvin-orca.list` (the file's name can differ: look for `orca` in that folder).
 
 ## First start
 

@@ -528,28 +528,17 @@ No manual setup required. The System Health page guides you through any needed s
 
 ### Install with apt
 
-On Debian and Ubuntu, Orca Desktop is in the apt repository, so it updates with the rest of your system:
+> **The apt repository is moving and can't be used right now** ([#22](https://github.com/edvin/orca/issues/22)). Until it's back, install the `.deb` from the [latest release](https://github.com/edvin/orca/releases/latest): `sudo apt install ./Orca.Desktop_*_amd64.deb`.
 
-```bash
-curl -1sLf 'https://dl.cloudsmith.io/public/edvin/orca/setup.deb.sh' | sudo bash
-sudo apt install orca-desktop
-```
-
-The package is built for x86_64 and needs Ubuntu 24.04 or Debian 13, or newer. Every release is published to the repository.
-
-**Updates:** Standard apt — `sudo apt update && sudo apt upgrade`
+The package is built for x86_64 and needs Ubuntu 24.04 or Debian 13, or newer.
 
 ### Manage Remote Servers
 
 Install the Orca daemon on any Linux server and manage it from your desktop:
 
-```bash
-# One-liner install (Ubuntu/Debian)
-curl -1sLf 'https://dl.cloudsmith.io/public/edvin/orca/setup.deb.sh' | sudo bash
-sudo apt install orca-daemon
-```
+> **The apt repository is moving and can't be used right now** ([#22](https://github.com/edvin/orca/issues/22)). Until it's back, use the standalone binary from the [latest release](https://github.com/edvin/orca/releases/latest) (`orca-daemon-linux-x86_64` or `-aarch64`), as in [Remote management](docs/remote-management.md).
 
-This installs the daemon as a systemd service that:
+Once the repository is back, `sudo apt install orca-daemon` installs the daemon as a systemd service that:
 - **Starts automatically** on boot and restarts on crash
 - **Generates an API token** at `/etc/orca/config.json`
 - **Prints connection details** (URL + token) after install
