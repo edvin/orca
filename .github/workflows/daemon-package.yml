@@ -207,11 +207,12 @@ jobs:
             orca-daemon_${{ steps.version.outputs.version }}_${{ matrix.deb_arch }}.deb
 
       - name: Upload .deb to Cloudsmith
-        # The variable lives at job level on purpose: a step's `if:` is evaluated
-        # before that step's own `env:` is applied, so testing
-        # `env.CLOUDSMITH_API_KEY` here would read empty even on a tagged release
-        # and silently stop publishing the .deb to apt.
-        if: env.CLOUDSMITH_API_KEY != ''
+        # Two conditions, both needed:
+        #  - a tag, because `--republish` replaces the apt package for whatever
+        #    version Cargo.toml holds, and a manual run must not publish;
+        #  - the secret, which lives at job level because a step's `if:` is
+        #    evaluated before that step's own `env:` is applied.
+        if: startsWith(github.ref, 'refs/tags/') && env.CLOUDSMITH_API_KEY != ''
         run: |
           pip install cloudsmith-cli
           VERSION=${{ steps.version.outputs.version }}
@@ -222,6 +223,10 @@ jobs:
             --republish
 
       - name: Upload standalone binary to release
+        # `--clobber` would replace the current release's asset with a build from
+        # whatever branch a manual run used, so only a tag publishes. The artifact
+        # above is how a manual run gets its binaries.
+        if: startsWith(github.ref, 'refs/tags/')
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
