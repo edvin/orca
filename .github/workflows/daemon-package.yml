@@ -218,7 +218,7 @@ jobs:
           VERSION=${{ steps.version.outputs.version }}
           DEB_FILE="orca-daemon_${VERSION}_${{ matrix.deb_arch }}.deb"
 
-          cloudsmith push deb edvin/orca/any-distro/any-version "$DEB_FILE" \
+          cloudsmith push deb edvin/orca-apt/any-distro/any-version "$DEB_FILE" \
             --api-key "$CLOUDSMITH_API_KEY" \
             --republish
 

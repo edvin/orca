@@ -74,6 +74,6 @@ jobs:
           DEB_FILE: ${{ steps.deb.outputs.file }}
         run: |
           pip install cloudsmith-cli
-          cloudsmith push deb edvin/orca/any-distro/any-version "$DEB_FILE" \
+          cloudsmith push deb edvin/orca-apt/any-distro/any-version "$DEB_FILE" \
             --api-key "$CLOUDSMITH_API_KEY" \
             --republish
