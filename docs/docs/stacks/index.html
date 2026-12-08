@@ -18,9 +18,9 @@
 <link rel="icon" href="/assets/img/favicon.png" type="image/png">
 <link rel="apple-touch-icon" href="/assets/img/logo-tile.png">
 <link rel="preload" href="/assets/fonts/inter-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="/assets/site.css?v=mxejg7cv">
+<link rel="stylesheet" href="/assets/site.css?v=mxekma03">
 <script>(function(){try{var t=localStorage.getItem("theme");if(!t)t=matchMedia("(prefers-color-scheme: light)").matches?"light":"dark";document.documentElement.dataset.theme=t}catch(e){document.documentElement.dataset.theme="dark"}})()</script>
-<script src="/assets/site.js?v=mxejg7cv" defer></script>
+<script src="/assets/site.js?v=mxekma03" defer></script>
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
@@ -78,7 +78,8 @@
 <li><strong>Also add it to Projects</strong>, a checkbox that is on by default when the folder is a git repository, so each git worktree of it can run side by side. See <a href="/docs/worktrees/">Worktree instances</a>.</li>
 </ul>
 <p>If the compose file requires a variable that has no value yet, such as <code>${NPMRC:?NPMRC must be set}</code>, the dialog asks for it, with the file&#39;s own hint below the field. Orca saves what you type in the folder&#39;s <code>.env</code> file, which Docker Compose reads every time the project starts: a variable already in that file gets the new value, and the rest of the file stays as it was. Keep <code>.env</code> out of git if its values are personal.</p>
-<p>Click <strong>Start</strong>. Orca runs the project as a stack named after the folder, runs any setup commands from its <code>orca.yaml</code>, and opens the stack&#39;s page. If the folder already runs in Orca, the dialog says so, with <strong>Show it</strong> and <strong>Start again</strong>.</p>
+<p>Click <strong>Start</strong>. Orca runs the project as a stack, runs any setup commands from its <code>orca.yaml</code>, and opens the stack&#39;s page. The stack gets the name Docker Compose gives it: the compose file&#39;s <code>name:</code> if it has one (which can come from <code>.env</code>, as in <code>name: ${NAME:-shop}</code>), otherwise the folder&#39;s name. If the folder already runs in Orca, the dialog says so, with <strong>Show it</strong> and <strong>Start again</strong>.</p>
+<p>If starting fails, for example because an image can&#39;t be pulled or an external network doesn&#39;t exist, the dialog stays open with Docker Compose&#39;s error, and nothing is shown as started.</p>
 <p>A folder without a compose file gets a first <code>compose.yaml</code>. The dialog shows a small starter file you can edit before you click <strong>Create and start</strong>. Orca never overwrites a compose file that&#39;s already there.</p>
 <p>When you manage a <a href="/docs/remote-hosts/">remote host</a>, the dialog asks you to type the folder&#39;s path on that machine instead of picking it.</p>
 <h2 id="the-stack-page"><a class="anchor" href="#the-stack-page" aria-hidden="true" tabindex="-1">#</a>The stack page</h2>
