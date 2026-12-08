@@ -34,7 +34,9 @@ Click **Choose a folder…**, or paste a path and click **Open**. For the folder
 
 If the compose file requires a variable that has no value yet, such as `${NPMRC:?NPMRC must be set}`, the dialog asks for it, with the file's own hint below the field. Orca saves what you type in the folder's `.env` file, which Docker Compose reads every time the project starts: a variable already in that file gets the new value, and the rest of the file stays as it was. Keep `.env` out of git if its values are personal.
 
-Click **Start**. Orca runs the project as a stack named after the folder, runs any setup commands from its `orca.yaml`, and opens the stack's page. If the folder already runs in Orca, the dialog says so, with **Show it** and **Start again**.
+Click **Start**. Orca runs the project as a stack, runs any setup commands from its `orca.yaml`, and opens the stack's page. The stack gets the name Docker Compose gives it: the compose file's `name:` if it has one (which can come from `.env`, as in `name: ${NAME:-shop}`), otherwise the folder's name. If the folder already runs in Orca, the dialog says so, with **Show it** and **Start again**.
+
+If starting fails, for example because an image can't be pulled or an external network doesn't exist, the dialog stays open with Docker Compose's error, and nothing is shown as started.
 
 A folder without a compose file gets a first `compose.yaml`. The dialog shows a small starter file you can edit before you click **Create and start**. Orca never overwrites a compose file that's already there.
 

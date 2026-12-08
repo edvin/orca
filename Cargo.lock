@@ -3397,7 +3397,7 @@ checksum = "04744f49eae99ab78e0d5c0b603ab218f515ea8cfe5a456d7629ad883a3b6e7d"
 
 [[package]]
 name = "orca-backend-common"
-version = "0.74.5"
+version = "0.74.6"
 dependencies = [
  "anyhow",
  "base64 0.22.1",
@@ -3429,7 +3429,7 @@ dependencies = [
 
 [[package]]
 name = "orca-backend-macos"
-version = "0.74.5"
+version = "0.74.6"
 dependencies = [
  "anyhow",
  "bollard",
@@ -3445,7 +3445,7 @@ dependencies = [
 
 [[package]]
 name = "orca-backend-native"
-version = "0.74.5"
+version = "0.74.6"
 dependencies = [
  "anyhow",
  "bollard",
@@ -3458,7 +3458,7 @@ dependencies = [
 
 [[package]]
 name = "orca-cli"
-version = "0.74.5"
+version = "0.74.6"
 dependencies = [
  "anyhow",
  "chrono",
@@ -3476,7 +3476,7 @@ dependencies = [
 
 [[package]]
 name = "orca-core"
-version = "0.74.5"
+version = "0.74.6"
 dependencies = [
  "anyhow",
  "base64 0.22.1",
@@ -3500,7 +3500,7 @@ dependencies = [
 
 [[package]]
 name = "orca-daemon"
-version = "0.74.5"
+version = "0.74.6"
 dependencies = [
  "anyhow",
  "async-stream",
@@ -3545,7 +3545,7 @@ dependencies = [
 
 [[package]]
 name = "orca-gui"
-version = "0.74.5"
+version = "0.74.6"
 dependencies = [
  "anyhow",
  "cocoa",

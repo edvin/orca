@@ -76,6 +76,15 @@ With nothing typed, the palette lists actions and pages. The actions include **O
 
 Drag a project folder, or a compose file, from your file manager onto Orca's window. Orca opens the **Open a project folder** dialog on it, ready to start. See [Open a project folder](/docs/stacks/#open-a-project-folder).
 
+### The tray icon and the Dock
+
+Orca keeps an icon in the system tray (the menu bar on macOS). Its menu opens the window and has **Quit Orca**; closing the window only hides it, and your containers keep running. Two settings under **Settings** > **General** change this:
+
+- **Show tray icon**: turn it off to hide the icon.
+- **Show in Dock** (macOS): turn it off and Orca has no Dock icon and lives in the menu bar only; the tray icon opens the window. It needs the tray icon, so while that's hidden, the Dock icon stays.
+
+Both take effect right away.
+
 ## Where to start
 
 1. [Install Orca](/docs/install/) for your platform.

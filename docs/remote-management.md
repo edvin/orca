@@ -42,6 +42,8 @@ sudo curl -fsSL -o /usr/local/bin/orca-daemon \
 sudo chmod +x /usr/local/bin/orca-daemon
 ```
 
+The binary is statically linked, so it runs on any Linux distribution regardless of its glibc version, including RHEL/Rocky 8.
+
 ### Create config
 
 ```bash
