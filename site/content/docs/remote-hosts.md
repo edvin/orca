@@ -43,7 +43,7 @@ Token:   <your token>
 If you'd rather not pipe a script into `sh`, add the repository and install the package yourself:
 
 ```bash
-curl -1sLf 'https://dl.cloudsmith.io/public/edvin/orca/setup.deb.sh' | sudo bash
+curl -1sLf 'https://dl.cloudsmith.io/public/edvin/orca-apt/setup.deb.sh' | sudo bash
 sudo apt install orca-daemon
 ```
 

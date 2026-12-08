@@ -25,7 +25,11 @@ fi
 systemctl daemon-reload
 
 # Drop the Cloudsmith apt repository added by install-daemon.sh
-rm -f /etc/apt/sources.list.d/edvin-orca.list \
+# (edvin/orca-apt, and edvin/orca from before December 2026).
+rm -f /etc/apt/sources.list.d/edvin-orca-apt.list \
+    /usr/share/keyrings/edvin-orca-apt-archive-keyring.gpg \
+    /etc/apt/trusted.gpg.d/edvin-orca-apt.gpg \
+    /etc/apt/sources.list.d/edvin-orca.list \
     /usr/share/keyrings/edvin-orca-archive-keyring.gpg \
     /etc/apt/trusted.gpg.d/edvin-orca.gpg
 

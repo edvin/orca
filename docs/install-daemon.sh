@@ -33,7 +33,10 @@ if ! command -v curl >/dev/null 2>&1; then
     apt-get update -qq && apt-get install -y -qq curl
 fi
 
-setup=$(curl -1sLf 'https://dl.cloudsmith.io/public/edvin/orca/setup.deb.sh')
+# The repository moved to edvin/orca-apt in December 2026: drop the old one,
+# whose index no longer loads and would make apt-get fail.
+rm -f /etc/apt/sources.list.d/edvin-orca.list
+setup=$(curl -1sLf 'https://dl.cloudsmith.io/public/edvin/orca-apt/setup.deb.sh')
 printf '%s\n' "$setup" | bash
 
 echo "Installing orca-daemon..."
