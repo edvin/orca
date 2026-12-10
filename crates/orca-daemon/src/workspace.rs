@@ -1031,7 +1031,7 @@ async fn sync_routes(state: &AppState, file: &WorkspaceFile) -> Result<usize> {
     // what labels and orca.yaml files change.
     if crate::gateway::is_running(state).await.unwrap_or(false) {
         let gateway = state.config.lock().await.gateway.clone();
-        if let Err(e) = crate::gateway::apply_config(&gateway).await {
+        if let Err(e) = crate::gateway::apply_config(state, &gateway).await {
             tracing::warn!("workspace: couldn't update the gateway's routes: {e:#}");
         }
     }

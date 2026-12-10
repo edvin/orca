@@ -390,7 +390,7 @@ async fn sync_label_routes(state: &AppState) -> Result<()> {
     if let Some(gw) = changed
         && crate::gateway::is_running(state).await.unwrap_or(false)
     {
-        crate::gateway::apply_config(&gw).await?;
+        crate::gateway::apply_config(state, &gw).await?;
     }
     Ok(())
 }

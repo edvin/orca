@@ -16,6 +16,8 @@ Start it with **Start gateway** on the **Gateway** page, or `orca gateway start`
 
 The gateway forwards to the container's internal port, so the container doesn't need to publish anything on your machine. Orca connects the gateway to each routed container's networks for you.
 
+Caddy's admin API, which Orca configures the gateway through, listens only on the gateway container's own loopback (`127.0.0.1:2019` inside it). It isn't published on your machine, and the containers on the gateway's networks can't reach it; Orca reaches it with `docker exec`.
+
 The Gateway page has three tabs: **Routes**, **Landing page** and **Settings**. **Settings** holds the whole configuration under four headings: **Domain and ports**, **HTTPS**, **Kubernetes integration** and **Suggestions**, where **Clear dismissed** brings back suggested routes you dismissed.
 
 ## Hostnames

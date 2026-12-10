@@ -11,25 +11,16 @@ use crate::state::AppState;
 
 const CADDY_IMAGE: &str = "caddy:2-alpine";
 pub const CADDY_CONTAINER: &str = "orca-gateway";
-/// Caddy's admin API port inside the gateway container.
-const CADDY_ADMIN_PORT: u16 = 2019;
-
-/// The port on this computer that reaches the gateway's admin API: 2019, or
-/// `ORCA_GATEWAY_ADMIN_PORT` so two Orcas on one computer (such as the video's
-/// demo machine) don't share one.
-fn admin_port() -> u16 {
-    std::env::var("ORCA_GATEWAY_ADMIN_PORT")
-        .ok()
-        .and_then(|p| p.parse().ok())
-        .unwrap_or(CADDY_ADMIN_PORT)
-}
-
-fn admin_url(path: &str) -> String {
-    format!("http://127.0.0.1:{}{path}", admin_port())
-}
+/// Caddy's admin API: on the gateway container's own loopback only, never
+/// on a network. The gateway joins every routed project's network, so an
+/// admin API on `0.0.0.0` let any container there replace the gateway's
+/// config or read its TLS keys. The daemon reaches it with `docker exec`
+/// (see [`admin_exec`]), which works the same against Orca's VM on macOS,
+/// its WSL distro on Windows and a local engine on Linux.
+const CADDY_ADMIN_ADDR: &str = "127.0.0.1:2019";
 
 /// Marks the Caddy config this Orca pushes (`@id` on the landing route), so
-/// it never takes another Caddy on the admin port for its own gateway. It
+/// the readiness check knows Caddy has loaded this gateway's config. It
 /// follows the certificates folder, which is per user and per Orca.
 fn instance_id() -> String {
     // FNV-1a: the same across Orca versions, unlike std's hasher.
@@ -40,46 +31,65 @@ fn instance_id() -> String {
     format!("orca-gateway-{h:016x}")
 }
 
-/// Whose Caddy answers on the admin port.
-#[derive(Debug, PartialEq)]
-enum AdminOwner {
-    /// This Orca's gateway.
-    Ours,
-    /// Another Orca's gateway, or a Caddy someone runs themselves.
-    Other,
-    /// A gateway started by an Orca from before the config was marked; it
-    /// can only be this Orca's own, since it was already running.
-    Unmarked,
-}
-
-async fn admin_owner(client: &reqwest::Client) -> Result<AdminOwner> {
-    let ours = client.get(admin_url(&format!("/id/{}", instance_id()))).send().await?;
-    if ours.status().is_success() {
-        return Ok(AdminOwner::Ours);
-    }
-    let config = client
-        .get(admin_url("/config/"))
-        .send()
-        .await?
-        .text()
+/// Run `command` in the gateway container (Caddy's image has busybox).
+async fn admin_exec(
+    state: &AppState,
+    command: Vec<String>,
+    env: HashMap<String, String>,
+) -> Result<orca_core::runtime::ExecResult> {
+    state
+        .rt()
         .await
-        .unwrap_or_default();
-    // A marked config that isn't ours is another Orca's.
-    Ok(if config.contains(r#""@id":"#) {
-        AdminOwner::Other
-    } else if config.contains("\"file_server\"") && config.contains("/certs") {
-        AdminOwner::Unmarked
-    } else {
-        AdminOwner::Other
-    })
+        .exec(orca_core::runtime::ExecOpts {
+            container: CADDY_CONTAINER.to_string(),
+            command,
+            interactive: false,
+            tty: false,
+            env,
+            workdir: None,
+        })
+        .await
 }
 
-fn admin_port_taken() -> anyhow::Error {
-    anyhow::anyhow!(
-        "Port {} on this computer is used by another Caddy server: another Orca's gateway, or one you run yourself. \
-         Orca uses that port to configure its gateway. Stop the other one, then start the gateway again.",
-        admin_port()
+/// Whether Caddy's admin API answers `GET path` inside the gateway.
+async fn admin_get_ok(state: &AppState, path: &str) -> Result<bool> {
+    let url = format!("http://{CADDY_ADMIN_ADDR}{path}");
+    let r = admin_exec(
+        state,
+        vec!["wget".into(), "-q".into(), "-O".into(), "/dev/null".into(), url],
+        HashMap::new(),
     )
+    .await?;
+    Ok(r.exit_code == 0)
+}
+
+/// Size of each environment variable carrying the config into the
+/// container: Linux caps one at 128 KiB (`MAX_ARG_STRLEN`).
+const CONFIG_CHUNK: usize = 64 * 1024;
+
+/// The command and environment that load `caddy_json` into the gateway's
+/// Caddy: the config goes in as environment variables (`C0`, `C1`, ...), is
+/// written to a file in the container's own /tmp (not the shared certs
+/// folder, which can lag behind on a VM) and loaded with `caddy reload`.
+fn load_command(caddy_json: &str) -> (Vec<String>, HashMap<String, String>) {
+    let mut env = HashMap::new();
+    let mut rest = caddy_json;
+    while !rest.is_empty() {
+        let mut cut = rest.len().min(CONFIG_CHUNK);
+        while !rest.is_char_boundary(cut) {
+            cut -= 1;
+        }
+        env.insert(format!("C{}", env.len()), rest[..cut].to_string());
+        rest = &rest[cut..];
+    }
+    let vars: Vec<String> = (0..env.len()).map(|i| format!("\"$C{i}\"")).collect();
+    let script = format!(
+        "f=$(mktemp /tmp/orca-caddy.XXXXXX) && printf '%s' {} > \"$f\" && \
+         caddy reload --config \"$f\" --address {CADDY_ADMIN_ADDR} --force; \
+         r=$?; rm -f \"$f\"; exit $r",
+        vars.join(" ")
+    );
+    (vec!["sh".into(), "-c".into(), script], env)
 }
 
 /// HTML-entity-escape a user-supplied string for safe insertion into
@@ -205,15 +215,6 @@ pub async fn start(state: &AppState, config: &GatewayConfig) -> Result<String> {
         tracing::warn!("Port conflicts detected: {}", conflicts.join(", "));
     }
 
-    // Nothing of ours is running, so whatever answers on the admin port
-    // belongs to someone else, and would be sent this gateway's config.
-    let probe = reqwest::Client::builder()
-        .timeout(std::time::Duration::from_secs(2))
-        .build()?;
-    if probe.get(admin_url("/config/")).send().await.is_ok() {
-        return Err(admin_port_taken());
-    }
-
     // Pull the Caddy image if not present
     pull_if_needed(state, CADDY_IMAGE)
         .await
@@ -255,12 +256,6 @@ pub async fn start(state: &AppState, config: &GatewayConfig) -> Result<String> {
                 host_ip: None,
                 host_port: config.https_port,
                 container_port: 443,
-                protocol: "tcp".to_string(),
-            },
-            PortMapping {
-                host_ip: Some("127.0.0.1".to_string()),
-                host_port: admin_port(),
-                container_port: CADDY_ADMIN_PORT,
                 protocol: "tcp".to_string(),
             },
         ],
@@ -307,13 +302,13 @@ pub async fn start(state: &AppState, config: &GatewayConfig) -> Result<String> {
         .context("Failed to start gateway container")?;
 
     // Wait for Caddy admin API to be ready
-    wait_for_caddy_ready()
+    wait_for_caddy_ready(state)
         .await
         .context("Gateway container started but Caddy admin API is not responding. Check daemon logs")?;
 
     // Push config via admin API (overrides the file-based config with the same content,
     // but ensures Caddy has loaded it properly)
-    push_caddy_config(config)
+    push_caddy_config(state, config)
         .await
         .context("Gateway started but failed to push Caddy configuration")?;
     // Join the routed containers' networks under the routed hostnames.
@@ -351,14 +346,14 @@ pub fn resync_on_start(state: std::sync::Arc<AppState>) {
             match prepare_certs(&config) {
                 Ok(()) => {
                     let _ = write_landing_page(&config);
-                    let pushed = push_caddy_config_with_k8s(&config, &k8s_routes).await;
+                    let pushed = push_caddy_config_with_k8s(&state, &config, &k8s_routes).await;
                     crate::gateway_sync::routes_changed();
                     pushed
                 }
                 Err(e) => Err(e),
             }
         } else {
-            apply_config(&config).await
+            apply_config(&state, &config).await
         };
         if let Err(e) = result {
             tracing::warn!("gateway: couldn't update the running gateway's config: {e:#}");
@@ -367,11 +362,11 @@ pub fn resync_on_start(state: std::sync::Arc<AppState>) {
 }
 
 /// Generate and push Caddy JSON config via the admin API.
-pub async fn apply_config(config: &GatewayConfig) -> Result<()> {
+pub async fn apply_config(state: &AppState, config: &GatewayConfig) -> Result<()> {
     prepare_certs(config)?;
     // Regenerate the landing page
     let _ = write_landing_page(config);
-    let pushed = push_caddy_config(config).await;
+    let pushed = push_caddy_config(state, config).await;
     // Routes may have changed: join new networks, update hostname aliases.
     crate::gateway_sync::routes_changed();
     pushed
@@ -991,7 +986,7 @@ fn build_caddy_config(config: &GatewayConfig, k8s_routes: &[(String, String)]) -
 
     let mut caddy = serde_json::json!({
         "admin": {
-            "listen": format!("0.0.0.0:{CADDY_ADMIN_PORT}")
+            "listen": CADDY_ADMIN_ADDR
         },
         "apps": {
             "http": {
@@ -1174,88 +1169,60 @@ setInterval(check,5000);
 
 /// Wait for the Caddy admin API to be ready, with this gateway's config
 /// (the one written to `caddy.json`) loaded.
-async fn wait_for_caddy_ready() -> Result<()> {
-    let client = reqwest::Client::builder()
-        .timeout(std::time::Duration::from_secs(2))
-        .build()?;
-
-    let mut other = false;
+async fn wait_for_caddy_ready(state: &AppState) -> Result<()> {
+    let marker = format!("/id/{}", instance_id());
     for attempt in 1..=20 {
-        match admin_owner(&client).await {
-            Ok(AdminOwner::Ours) => {
+        match admin_get_ok(state, &marker).await {
+            Ok(true) => {
                 tracing::info!("Caddy admin API ready (attempt {attempt})");
                 return Ok(());
             }
-            Ok(owner) => {
-                other = true;
-                tracing::debug!("Caddy admin API attempt {attempt}/20: answered by {owner:?}");
-            }
-            Err(e) => {
-                tracing::debug!("Caddy admin API attempt {attempt}/20: connection error: {e}");
-            }
+            Ok(false) => tracing::debug!("Caddy admin API attempt {attempt}/20: not answering yet"),
+            Err(e) => tracing::debug!("Caddy admin API attempt {attempt}/20: {e:#}"),
         }
         tokio::time::sleep(std::time::Duration::from_millis(500)).await;
-    }
-
-    if other {
-        return Err(admin_port_taken());
     }
     anyhow::bail!("Caddy admin API did not become ready within 10 seconds")
 }
 
 /// Push Caddy config via the admin API, optionally with K8s routes.
-async fn push_caddy_config(config: &GatewayConfig) -> Result<()> {
-    push_caddy_config_with_k8s(config, &[]).await
+async fn push_caddy_config(state: &AppState, config: &GatewayConfig) -> Result<()> {
+    push_caddy_config_with_k8s(state, config, &[]).await
 }
 
 /// Push Caddy config via the admin API, with optional K8s routes.
-pub async fn push_caddy_config_with_k8s(config: &GatewayConfig, k8s_routes: &[(String, String)]) -> Result<()> {
+pub async fn push_caddy_config_with_k8s(
+    state: &AppState,
+    config: &GatewayConfig,
+    k8s_routes: &[(String, String)],
+) -> Result<()> {
     let caddy_json = build_caddy_config(config, k8s_routes);
-
-    let client = reqwest::Client::builder()
-        .timeout(std::time::Duration::from_secs(5))
-        .build()?;
-
-    // Never hand this gateway's routes to someone else's Caddy.
-    if admin_owner(&client)
-        .await
-        .context("Failed to reach the gateway's Caddy")?
-        == AdminOwner::Other
-    {
-        return Err(admin_port_taken());
-    }
+    let (command, env) = load_command(&caddy_json);
 
     // A certificate written a moment ago can take a moment to show up in
     // the container (the VM's file sharing), so a failed load is retried.
     let mut attempt = 1;
     loop {
-        let resp = client
-            .post(admin_url("/load"))
-            .header("Content-Type", "application/json")
-            .body(caddy_json.clone())
-            .send()
+        let r = admin_exec(state, command.clone(), env.clone())
             .await
-            .context("Failed to push config to Caddy")?;
-        if resp.status().is_success() {
+            .context("Failed to reach the gateway's Caddy")?;
+        if r.exit_code == 0 {
             break;
         }
-        let status = resp.status();
-        let body = resp.text().await.unwrap_or_default();
-        if attempt < 3 && status == reqwest::StatusCode::BAD_REQUEST && body.contains("no such file") {
-            tracing::debug!("Caddy config push attempt {attempt}: {body}");
+        let out = r.output.trim();
+        if attempt < 3 && out.contains("no such file") {
+            tracing::debug!("Caddy config push attempt {attempt}: {out}");
             attempt += 1;
             tokio::time::sleep(std::time::Duration::from_millis(700)).await;
             continue;
         }
-        anyhow::bail!(
-            "Caddy config push failed (HTTP {}): {}",
-            status,
-            if body.is_empty() {
-                "empty response".to_string()
-            } else {
-                body
-            }
-        );
+        // `caddy reload` logs before failing; its last line has the reason.
+        let reason = out
+            .lines()
+            .rev()
+            .find(|l| !l.trim().is_empty())
+            .unwrap_or("no output");
+        anyhow::bail!("Caddy config push failed: {reason}");
     }
 
     tracing::info!("Caddy config updated successfully");
@@ -1273,6 +1240,19 @@ fn write_landing_page(config: &GatewayConfig) -> Result<()> {
 mod tests {
     use super::*;
     use orca_core::config::*;
+
+    #[test]
+    fn load_command_carries_the_whole_config_in_chunks() {
+        let big = format!("{{\"x\":\"{}é\"}}", "a".repeat(CONFIG_CHUNK * 2));
+        let (command, env) = load_command(&big);
+        assert_eq!(env.len(), 3);
+        assert!(env.values().all(|v| v.len() <= CONFIG_CHUNK));
+        let joined: String = (0..env.len()).map(|i| env[&format!("C{i}")].as_str()).collect();
+        assert_eq!(joined, big);
+        assert_eq!(command[..2], ["sh", "-c"]);
+        assert!(command[2].contains(r#"printf '%s' "$C0" "$C1" "$C2" >"#));
+        assert!(command[2].contains("--address 127.0.0.1:2019"));
+    }
 
     #[test]
     fn host_alias_per_engine() {
@@ -1403,8 +1383,9 @@ mod tests {
         let json_str = build_caddy_config(&config, &[]);
         let caddy: serde_json::Value = serde_json::from_str(&json_str).expect("valid JSON");
 
-        // Admin config should be present
-        assert!(caddy["admin"]["listen"].as_str().unwrap().contains("2019"));
+        // The admin API stays on the container's loopback: the gateway sits
+        // on project networks, where any container could reach 0.0.0.0.
+        assert_eq!(caddy["admin"]["listen"], "127.0.0.1:2019");
 
         // Should have the gateway server with the landing page fallback
         let gateway = &caddy["apps"]["http"]["servers"]["gateway"];

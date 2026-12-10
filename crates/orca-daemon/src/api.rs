@@ -5252,7 +5252,7 @@ async fn auto_register_gateway_routes(
         let config = state.config.lock().await;
         let gw_config = config.gateway.clone();
         drop(config);
-        let _ = crate::gateway::apply_config(&gw_config).await;
+        let _ = crate::gateway::apply_config(state, &gw_config).await;
         for route in &registered {
             let _ = crate::gateway::ensure_network_connectivity(state, &route.container_name).await;
         }
@@ -8360,7 +8360,7 @@ async fn gateway_add_route(
 
     // Generate TLS cert if in OrcaCa mode
     if matches!(gw_config.tls_mode, orca_core::config::GatewayTlsMode::OrcaCa)
-        && let Err(e) = crate::gateway::apply_config(&gw_config).await
+        && let Err(e) = crate::gateway::apply_config(&state, &gw_config).await
     {
         tracing::warn!("Failed to apply gateway config after adding route: {e}");
     }
@@ -8372,7 +8372,7 @@ async fn gateway_add_route(
 
     // Push updated config to Caddy if running
     if crate::gateway::is_running(&state).await.unwrap_or(false)
-        && let Err(e) = crate::gateway::apply_config(&gw_config).await
+        && let Err(e) = crate::gateway::apply_config(&state, &gw_config).await
     {
         tracing::warn!("Failed to push updated config to Caddy: {e}");
     }
@@ -8421,7 +8421,7 @@ async fn gateway_remove_route(
 
     // Push updated config to Caddy if running
     if crate::gateway::is_running(&state).await.unwrap_or(false) {
-        let _ = crate::gateway::apply_config(&gw_config).await;
+        let _ = crate::gateway::apply_config(&state, &gw_config).await;
     }
 
     Ok(Json(serde_json::json!({ "removed": hostname })))
@@ -8477,7 +8477,7 @@ async fn gateway_update_route(
 
     // Push updated config to Caddy if running
     if crate::gateway::is_running(&state).await.unwrap_or(false) {
-        let _ = crate::gateway::apply_config(&gw_config).await;
+        let _ = crate::gateway::apply_config(&state, &gw_config).await;
     }
 
     Ok(Json(serde_json::json!({ "updated": hostname })))
@@ -8977,7 +8977,7 @@ async fn gateway_set_traefik_mode(
         } else {
             vec![]
         };
-        if let Err(e) = crate::gateway::push_caddy_config_with_k8s(&config.gateway, &k8s_routes).await {
+        if let Err(e) = crate::gateway::push_caddy_config_with_k8s(&state, &config.gateway, &k8s_routes).await {
             tracing::warn!("Failed to rebuild Caddy config: {e}");
         }
     }

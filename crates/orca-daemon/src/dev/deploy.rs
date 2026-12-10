@@ -687,7 +687,7 @@ async fn register_routes(
         .collect();
     if ours.is_empty() {
         if crate::gateway::is_running(state).await.unwrap_or(false) {
-            crate::gateway::apply_config(&gw_config).await?;
+            crate::gateway::apply_config(state, &gw_config).await?;
         }
         return Ok(0);
     }
@@ -697,7 +697,7 @@ async fn register_routes(
             .await
             .context("could not start the gateway")?;
     }
-    crate::gateway::apply_config(&gw_config).await?;
+    crate::gateway::apply_config(state, &gw_config).await?;
     for r in &ours {
         if let Err(e) = crate::gateway::ensure_network_connectivity(state, &r.container_name).await {
             job.log(format!("warning: gateway could not reach {}: {e}", r.container_name))
@@ -728,7 +728,7 @@ async fn sleep_routes(state: &AppState, project: &str, instance: &str) -> Result
         (n, cfg.gateway.clone())
     };
     if crate::gateway::is_running(state).await.unwrap_or(false) {
-        crate::gateway::apply_config(&gw.1).await?;
+        crate::gateway::apply_config(state, &gw.1).await?;
     }
     Ok(gw.0)
 }
@@ -749,7 +749,7 @@ async fn unregister_routes(state: &AppState, project: &str, instance: &str) -> R
         (removed, cfg.gateway.clone())
     };
     if removed > 0 && crate::gateway::is_running(state).await.unwrap_or(false) {
-        crate::gateway::apply_config(&gw_config).await?;
+        crate::gateway::apply_config(state, &gw_config).await?;
     }
     Ok(removed)
 }
@@ -1548,7 +1548,7 @@ pub async fn add_host_route(state: &AppState, project_id: &str, name: &str, serv
             .await
             .context("could not restart the gateway")?;
     }
-    crate::gateway::apply_config(&gw_config).await?;
+    crate::gateway::apply_config(state, &gw_config).await?;
     let url = if gw_config.https_port == 443 {
         format!("https://{hostname}")
     } else {
@@ -1592,7 +1592,7 @@ pub async fn remove_host_route(state: &AppState, project_id: &str, name: &str, s
         cfg.gateway.clone()
     };
     if crate::gateway::is_running(state).await.unwrap_or(false) {
-        crate::gateway::apply_config(&gw).await?;
+        crate::gateway::apply_config(state, &gw).await?;
     }
     Ok(())
 }

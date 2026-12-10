@@ -52,6 +52,8 @@ You can change this with flags when you run `orca-daemon` yourself:
 
 The server package for [remote hosts](/docs/remote-hosts/) binds to `0.0.0.0` so the desktop app can connect.
 
+The [gateway](/docs/gateway/) publishes only ports 80 and 443. Caddy's admin API listens inside the gateway container only, so neither your network nor the containers on the gateway's networks can change its configuration or read its certificates.
+
 > [!WARNING]
 > Anyone who has the token controls Docker on that machine, which is equivalent to root. Don't expose port 9477 to the internet without TLS. Put a reverse proxy in front of it, as described in [Remote hosts](/docs/remote-hosts/#add-tls-with-a-reverse-proxy), or reach it over an SSH tunnel.
 
