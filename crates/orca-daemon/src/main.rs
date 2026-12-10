@@ -25,6 +25,7 @@ mod gateway_sync;
 #[cfg(any(windows, test))]
 mod host_relay;
 mod landing;
+mod lima;
 mod local_ai;
 mod port_probe;
 mod project_config;

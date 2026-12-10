@@ -63,7 +63,7 @@ If the VM is stopped when the daemon starts, the daemon starts it. If it doesn't
 
 ### VM resources
 
-Change CPUs, memory and disk in **Settings** > **General** > **Virtual machine**, then click **Apply changes**. This restarts the VM and stops running containers. Memory must be at least 2 GB and no more than your Mac has; disk must be at least 10 GB.
+Change CPUs, memory and disk in **Settings** > **General** > **Virtual machine**, then click **Apply changes**. This restarts the VM and stops running containers. Memory must be at least 2 GB and no more than your Mac has; disk must be at least 10 GB. If the VM doesn't start with the new settings, Orca puts the previous CPUs and memory back, starts the VM again and tells you what went wrong. A disk that grew stays at its new size: a VM's disk can't shrink.
 
 ## Windows: a WSL distro of Orca's own
 

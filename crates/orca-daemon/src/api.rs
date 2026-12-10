@@ -6350,60 +6350,14 @@ async fn save_lima_settings(Json(body): Json<LimaSettingsRequest>) -> Result<imp
     // Only one Lima edit at a time — `limactl edit --set` rewrites
     // lima.yaml, so concurrent callers can corrupt it.
     let _lima_guard = LIMA_SETTINGS_LOCK.lock().await;
-    let path_env = format!(
-        "/opt/homebrew/bin:/usr/local/bin:{}",
-        std::env::var("PATH").unwrap_or_default()
-    );
-
-    let limactl_timeout = Duration::from_secs(120);
-
-    // Stop the VM
-    let _ = tokio::time::timeout(
-        limactl_timeout,
-        tokio::process::Command::new("limactl")
-            .args(["stop", &body.name])
-            .env("PATH", &path_env)
-            .output(),
-    )
-    .await;
-
-    // Use limactl edit with --set to change resources
-    let set_expr = format!(
-        ".cpus = {} | .memory = \"{}GiB\" | .disk = \"{}GiB\"",
-        body.cpus, body.memory_gib, body.disk_gib
-    );
-    let edit_output = tokio::time::timeout(
-        limactl_timeout,
-        tokio::process::Command::new("limactl")
-            .args(["edit", &body.name, "--set", &set_expr])
-            .env("PATH", &path_env)
-            .output(),
-    )
-    .await
-    .map_err(|_| anyhow::anyhow!("limactl edit timed out"))?
-    .map_err(|e| anyhow::anyhow!("limactl edit failed: {e}"))?;
-
-    if !edit_output.status.success() {
-        let stderr = String::from_utf8_lossy(&edit_output.stderr);
-        return Err(anyhow::anyhow!("limactl edit failed: {stderr}").into());
-    }
-
-    // Start the VM
-    let start_output = tokio::time::timeout(
-        limactl_timeout,
-        tokio::process::Command::new("limactl")
-            .args(["start", &body.name])
-            .env("PATH", &path_env)
-            .output(),
-    )
-    .await
-    .map_err(|_| anyhow::anyhow!("limactl start timed out"))?
-    .map_err(|e| anyhow::anyhow!("limactl start failed: {e}"))?;
-
-    if !start_output.status.success() {
-        let stderr = String::from_utf8_lossy(&start_output.stderr);
-        return Err(anyhow::anyhow!("VM started with errors: {stderr}").into());
-    }
+    // A failed edit or start puts the previous settings back and starts the
+    // VM again, so a change never leaves it stopped.
+    let ctl = crate::lima::RealLimaCtl {
+        timeout: Duration::from_secs(120),
+    };
+    crate::lima::change_resources(&ctl, &body.name, body.cpus, body.memory_gib, body.disk_gib)
+        .await
+        .map_err(|e| anyhow::anyhow!("Couldn't change the VM's resources: {e}"))?;
 
     Ok(Json(serde_json::json!({ "status": "ok" })))
 }
