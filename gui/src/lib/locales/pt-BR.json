@@ -3154,5 +3154,12 @@
   "Joining runs commands from that repository on this computer: its shared services, setup and start commands. Only join workspaces you trust. Later changes to it are shown to you before they're applied.": "Entrar executa comandos desse repositório neste computador: seus serviços compartilhados e comandos de configuração e de início. Só entre em workspaces em que você confia. Mudanças posteriores são mostradas a você antes de serem aplicadas.",
   "This connection isn't encrypted: the token and everything you do travels in plain text. Use an SSH tunnel or HTTPS.": "Esta conexão não é criptografada: o token e tudo o que você faz trafegam em texto puro. Use um túnel SSH ou HTTPS.",
   "How to connect securely": "Como se conectar com segurança",
-  "Not encrypted": "Sem criptografia"
+  "Not encrypted": "Sem criptografia",
+  "Couldn't restart the daemon: {error}": "Não foi possível reiniciar o daemon: {error}",
+  "Orca's daemon is version {daemon}, but this app is version {app}": "O daemon do Orca está na versão {daemon}, mas este app está na versão {app}",
+  "Orca couldn't stop it. Click Restart daemon; if it stays, quit Orca, end {name} (PID {pid}) in Activity Monitor or Task Manager, and open Orca again.": "O Orca não conseguiu pará-lo. Clique em Reiniciar daemon; se continuar, saia do Orca, encerre {name} (PID {pid}) no Monitor de Atividade ou no Gerenciador de Tarefas e abra o Orca novamente.",
+  "Orca couldn't stop it. Click Restart daemon; if it stays, quit Orca, end the orca-daemon process in Activity Monitor or Task Manager, and open Orca again.": "O Orca não conseguiu pará-lo. Clique em Reiniciar daemon; se continuar, saia do Orca, encerre o processo orca-daemon no Monitor de Atividade ou no Gerenciador de Tarefas e abra o Orca novamente.",
+  "Restart daemon": "Reiniciar daemon",
+  "Couldn't cancel: {error}": "Não foi possível cancelar: {error}",
+  "Cancelling...": "Cancelando…"
 }

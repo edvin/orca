@@ -2796,5 +2796,12 @@
   "Joining runs commands from that repository on this computer: its shared services, setup and start commands. Only join workspaces you trust. Later changes to it are shown to you before they're applied.": "加入会在这台电脑上运行该仓库中的命令：它的共享服务、设置和启动命令。只加入你信任的工作区。之后的更改会在应用前先显示给你。",
   "This connection isn't encrypted: the token and everything you do travels in plain text. Use an SSH tunnel or HTTPS.": "此连接未加密：令牌和你的所有操作都以明文传输。请使用 SSH 隧道或 HTTPS。",
   "How to connect securely": "如何安全连接",
-  "Not encrypted": "未加密"
+  "Not encrypted": "未加密",
+  "Couldn't restart the daemon: {error}": "无法重启守护进程：{error}",
+  "Orca's daemon is version {daemon}, but this app is version {app}": "Orca 的守护进程版本为 {daemon}，但此应用版本为 {app}",
+  "Orca couldn't stop it. Click Restart daemon; if it stays, quit Orca, end {name} (PID {pid}) in Activity Monitor or Task Manager, and open Orca again.": "Orca 无法停止它。请点击“重启守护进程”；如果它仍然存在，请退出 Orca，在活动监视器或任务管理器中结束 {name}（PID {pid}），然后重新打开 Orca。",
+  "Orca couldn't stop it. Click Restart daemon; if it stays, quit Orca, end the orca-daemon process in Activity Monitor or Task Manager, and open Orca again.": "Orca 无法停止它。请点击“重启守护进程”；如果它仍然存在，请退出 Orca，在活动监视器或任务管理器中结束 orca-daemon 进程，然后重新打开 Orca。",
+  "Restart daemon": "重启守护进程",
+  "Couldn't cancel: {error}": "无法取消：{error}",
+  "Cancelling...": "正在取消…"
 }

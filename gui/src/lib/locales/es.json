@@ -3154,5 +3154,12 @@
   "Joining runs commands from that repository on this computer: its shared services, setup and start commands. Only join workspaces you trust. Later changes to it are shown to you before they're applied.": "Unirte ejecuta comandos de ese repositorio en este equipo: sus servicios compartidos y sus comandos de configuración e inicio. Únete solo a espacios de trabajo en los que confíes. Los cambios posteriores se te muestran antes de aplicarse.",
   "This connection isn't encrypted: the token and everything you do travels in plain text. Use an SSH tunnel or HTTPS.": "Esta conexión no está cifrada: el token y todo lo que haces viajan en texto plano. Usa un túnel SSH o HTTPS.",
   "How to connect securely": "Cómo conectarse de forma segura",
-  "Not encrypted": "Sin cifrar"
+  "Not encrypted": "Sin cifrar",
+  "Couldn't restart the daemon: {error}": "No se pudo reiniciar el daemon: {error}",
+  "Orca's daemon is version {daemon}, but this app is version {app}": "El daemon de Orca tiene la versión {daemon}, pero esta app tiene la versión {app}",
+  "Orca couldn't stop it. Click Restart daemon; if it stays, quit Orca, end {name} (PID {pid}) in Activity Monitor or Task Manager, and open Orca again.": "Orca no pudo detenerlo. Haz clic en Reiniciar daemon; si sigue ahí, cierra Orca, finaliza {name} (PID {pid}) en el Monitor de Actividad o el Administrador de tareas y vuelve a abrir Orca.",
+  "Orca couldn't stop it. Click Restart daemon; if it stays, quit Orca, end the orca-daemon process in Activity Monitor or Task Manager, and open Orca again.": "Orca no pudo detenerlo. Haz clic en Reiniciar daemon; si sigue ahí, cierra Orca, finaliza el proceso orca-daemon en el Monitor de Actividad o el Administrador de tareas y vuelve a abrir Orca.",
+  "Restart daemon": "Reiniciar daemon",
+  "Couldn't cancel: {error}": "No se pudo cancelar: {error}",
+  "Cancelling...": "Cancelando…"
 }

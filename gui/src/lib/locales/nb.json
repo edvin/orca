@@ -3153,5 +3153,12 @@
   "Joining runs commands from that repository on this computer: its shared services, setup and start commands. Only join workspaces you trust. Later changes to it are shown to you before they're applied.": "Å bli med kjører kommandoer fra det repoet på denne maskinen: delte tjenester, oppsetts- og startkommandoer. Bli bare med i arbeidsområder du stoler på. Senere endringer vises deg før de tas i bruk.",
   "This connection isn't encrypted: the token and everything you do travels in plain text. Use an SSH tunnel or HTTPS.": "Denne tilkoblingen er ikke kryptert: tokenet og alt du gjør, sendes i klartekst. Bruk en SSH-tunnel eller HTTPS.",
   "How to connect securely": "Slik kobler du til sikkert",
-  "Not encrypted": "Ikke kryptert"
+  "Not encrypted": "Ikke kryptert",
+  "Couldn't restart the daemon: {error}": "Kunne ikke starte daemonen på nytt: {error}",
+  "Orca's daemon is version {daemon}, but this app is version {app}": "Orcas daemon har versjon {daemon}, men denne appen har versjon {app}",
+  "Orca couldn't stop it. Click Restart daemon; if it stays, quit Orca, end {name} (PID {pid}) in Activity Monitor or Task Manager, and open Orca again.": "Orca klarte ikke å stoppe den. Klikk Start daemonen på nytt; hvis den blir værende, avslutt Orca, avslutt {name} (PID {pid}) i Aktivitetsmonitor eller Oppgavebehandling, og åpne Orca igjen.",
+  "Orca couldn't stop it. Click Restart daemon; if it stays, quit Orca, end the orca-daemon process in Activity Monitor or Task Manager, and open Orca again.": "Orca klarte ikke å stoppe den. Klikk Start daemonen på nytt; hvis den blir værende, avslutt Orca, avslutt prosessen orca-daemon i Aktivitetsmonitor eller Oppgavebehandling, og åpne Orca igjen.",
+  "Restart daemon": "Start daemonen på nytt",
+  "Couldn't cancel: {error}": "Kunne ikke avbryte: {error}",
+  "Cancelling...": "Avbryter…"
 }
