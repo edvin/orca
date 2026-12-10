@@ -96,8 +96,30 @@ pub(crate) fn git() -> Command {
 }
 
 /// Run a command, every output line into the job's log.
-pub(crate) async fn run_logged(job: &JobHandle, mut cmd: Command, shown: &str) -> Result<()> {
-    job.log(format!("$ {shown}")).await;
+pub(crate) async fn run_logged(job: &JobHandle, cmd: Command, shown: &str) -> Result<()> {
+    let (code, tail) = run_command(Some(job), cmd, shown).await?;
+    if code != 0 {
+        anyhow::bail!("{}", failed_message(shown, &tail));
+    }
+    Ok(())
+}
+
+fn failed_message(shown: &str, tail: &str) -> String {
+    if tail.is_empty() {
+        format!("`{shown}` failed")
+    } else {
+        format!("`{shown}` failed:\n{tail}")
+    }
+}
+
+/// Run a command, every output line into the job's log when there is one,
+/// else the daemon's. Returns its exit code (never 0 when it failed) and the
+/// last lines of its output.
+async fn run_command(job: Option<&JobHandle>, mut cmd: Command, shown: &str) -> Result<(i32, String)> {
+    match job {
+        Some(job) => job.log(format!("$ {shown}")).await,
+        None => tracing::info!("$ {shown}"),
+    }
     let mut child = cmd
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
@@ -108,7 +130,7 @@ pub(crate) async fn run_logged(job: &JobHandle, mut cmd: Command, shown: &str) -
     // to stdout.
     let tail = Arc::new(std::sync::Mutex::new(std::collections::VecDeque::new()));
     let follow = |stream: Box<dyn tokio::io::AsyncRead + Unpin + Send>| {
-        let (job, tail) = (job.clone(), tail.clone());
+        let (job, tail) = (job.cloned(), tail.clone());
         tokio::spawn(async move {
             let mut lines = BufReader::new(stream).lines();
             while let Ok(Some(l)) = lines.next_line().await {
@@ -119,7 +141,10 @@ pub(crate) async fn run_logged(job: &JobHandle, mut cmd: Command, shown: &str) -
                         t.pop_front();
                     }
                 }
-                job.log(l).await;
+                match &job {
+                    Some(job) => job.log(l).await,
+                    None => tracing::info!("{l}"),
+                }
             }
         })
     };
@@ -127,17 +152,12 @@ pub(crate) async fn run_logged(job: &JobHandle, mut cmd: Command, shown: &str) -
     let status = child.wait().await?;
     let _ = tokio::join!(t1, t2);
     let tail = tail.lock().unwrap().iter().cloned().collect::<Vec<_>>().join("\n");
-    if !status.success() {
-        anyhow::bail!(
-            "`{shown}` failed{}",
-            if tail.is_empty() {
-                String::new()
-            } else {
-                format!(":\n{tail}")
-            }
-        );
-    }
-    Ok(())
+    let code = match status.code() {
+        _ if status.success() => 0,
+        Some(c) if c != 0 => c,
+        _ => -1,
+    };
+    Ok((code, tail))
 }
 
 /// A shell command from the workspace file (`setup: just setup`) or an
@@ -1607,8 +1627,8 @@ async fn setup(
             }
 
             j.start("start").await;
-            let stack = match project.start.as_deref().map(str::trim).filter(|c| !c.is_empty()) {
-                Some(cmd) => start_with_command(&state, &j, cmd, &pdir).await?,
+            let stack = match start_of(&project) {
+                Some(cmd) => start_with_command(&state, Some(&j), &cmd, &pdir).await?,
                 None => crate::api::deploy_folder(&state, &pdir).await?,
             };
             if project.worktrees {
@@ -1637,11 +1657,53 @@ async fn setup(
     Ok(accepted(job).await)
 }
 
-/// Start a project with the workspace file's `start:` command (`just up`),
-/// aimed at Orca's engine, then run its orca.yaml hooks as Orca's own start
-/// would. Returns the stack it started: the one whose folder is the
-/// project's, whatever the command named it.
-async fn start_with_command(state: &AppState, job: &JobHandle, command: &str, pdir: &Path) -> Result<String> {
+/// A project's `start:` command, trimmed; None when it has none (or a blank one).
+fn start_of(project: &schema::WorkspaceProject) -> Option<String> {
+    project
+        .start
+        .as_deref()
+        .map(str::trim)
+        .filter(|c| !c.is_empty())
+        .map(String::from)
+}
+
+/// The `start:` command of the joined workspace's project whose folder is
+/// `dir`, if it has one: every place Orca starts that folder's stack (the
+/// stack page, the landing page, Open folder, the MCP tools, the Workspace
+/// page) runs it in place of `docker compose up -d`, as the project's
+/// compose file may only work with what that command sets (`just up`
+/// exporting the image name).
+///
+/// Only the project's own folder counts, not a stack in a subfolder of it:
+/// a `.docker/compose.tooling.yml` stack is another compose project that
+/// `just up` doesn't start.
+pub(crate) async fn start_command_for(state: &AppState, dir: &Path) -> Option<String> {
+    let ws = state.config.lock().await.workspace.clone()?;
+    let file = WorkspaceFile::load(Path::new(&ws.path)).ok()?;
+    start_command_in(&ws, &file, dir)
+}
+
+fn start_command_in(ws: &WorkspaceRef, file: &WorkspaceFile, dir: &Path) -> Option<String> {
+    let here = dir.canonicalize().ok()?;
+    file.projects
+        .iter()
+        .find(|(key, _)| ws.project_dir(file, key).canonicalize().ok().as_deref() == Some(here.as_path()))
+        .and_then(|(_, p)| start_of(p))
+}
+
+/// Run a project's `start:` command in `pdir`, aimed at Orca's engine, as
+/// compose's own up would be run: the output of compose up, for the stack
+/// page, landing page and MCP tools that started it. `profiles`, the stack's
+/// remembered compose profiles, go to it as `COMPOSE_PROFILES`, which compose
+/// reads unless the recipe passes `--profile` itself. Lines go to `job`'s
+/// log when there is one, else the daemon's.
+pub(crate) async fn run_start_command(
+    state: &AppState,
+    job: Option<&JobHandle>,
+    command: &str,
+    pdir: &Path,
+    profiles: Option<&[String]>,
+) -> Result<orca_core::compose::ComposeOutput> {
     let mut cmd = shell(command, pdir);
     // Windows' docker.exe reaches Orca's engine through its own pipe.
     if !cfg!(windows)
@@ -1650,8 +1712,70 @@ async fn start_with_command(state: &AppState, job: &JobHandle, command: &str, pd
         let podman = state.rt().await.detect_runtime().await == orca_core::runtime::RuntimeKind::Podman;
         cmd.env(if podman { "CONTAINER_HOST" } else { "DOCKER_HOST" }, host);
     }
-    run_logged(job, cmd, command).await?;
+    if let Some(p) = profiles {
+        cmd.env("COMPOSE_PROFILES", p.join(","));
+    }
+    let (code, tail) = run_command(job, cmd, command).await?;
     crate::gateway_sync::routes_changed();
+    Ok(orca_core::compose::ComposeOutput {
+        success: code == 0,
+        stdout: String::new(),
+        stderr: if code == 0 {
+            tail
+        } else {
+            failed_message(command, &tail)
+        },
+        exit_code: code,
+    })
+}
+
+/// Start (or, with `restart`, stop and start) a stack that is a workspace
+/// project with a `start:` command through that command, for the stack
+/// list's start and restart buttons. None when it isn't one: those start
+/// and restart its containers themselves. A restart stops the running
+/// containers first (they and their volumes stay), then runs the command,
+/// which brings them up again with whatever it sets.
+pub(crate) async fn start_by_command(
+    state: &AppState,
+    stack: &orca_core::compose::ComposeProject,
+    restart: bool,
+) -> Option<std::result::Result<(), ApiError>> {
+    let dir = stack.working_dir.as_deref()?;
+    start_command_for(state, Path::new(dir)).await?;
+    let name = &stack.name;
+    Some(
+        async {
+            if restart {
+                for service in &stack.services {
+                    if service.state == ContainerState::Running {
+                        state.rt().await.stop_container(&service.container_id, 10).await?;
+                    }
+                }
+            }
+            let out = crate::stack_profiles::up(state, name, dir, stack.config_file.as_deref()).await?;
+            if !out.success {
+                let what = if restart { "Restarting" } else { "Starting" };
+                return Err(ApiError::bad_request(format!("{what} {name} failed:\n{}", out.stderr)));
+            }
+            Ok(())
+        }
+        .await,
+    )
+}
+
+/// Start a project with the workspace file's `start:` command (`just up`),
+/// then run its orca.yaml hooks as Orca's own start would. Returns the stack
+/// it started: the one whose folder is the project's, whatever the command
+/// named it.
+async fn start_with_command(state: &AppState, job: Option<&JobHandle>, command: &str, pdir: &Path) -> Result<String> {
+    let profiles = match crate::folders::stack_name(state, pdir).await {
+        Ok(name) => state.config.lock().await.stack_profiles.get(&name).cloned(),
+        Err(_) => None,
+    };
+    let out = run_start_command(state, job, command, pdir, profiles.as_deref()).await?;
+    if !out.success {
+        anyhow::bail!("{}", out.stderr);
+    }
     let stacks = match state.rt().await.list_containers(true).await {
         Ok(c) => orca_core::compose::extract_projects(&c),
         Err(_) => Vec::new(),
@@ -1990,6 +2114,42 @@ mod tests {
             clone_into: None,
         };
         (ws, orca_core::workspace::WorkspaceFile::load(ws_dir).unwrap())
+    }
+
+    #[test]
+    fn start_command_is_the_project_whose_folder_it_is() {
+        let home = tempfile::tempdir().unwrap();
+        let ws_dir = home.path().join("workspace");
+        let (mut ws, _) = joined(&ws_dir);
+        std::fs::write(
+            ws_dir.join("orca-workspace.yaml"),
+            "name: team\nprojects:\n  crm: { repo: git@x:team/crm.git, start: '  just up  ' }\n  web: { repo: git@x:team/web.git }\n  blank: { repo: git@x:team/blank.git, start: ' ' }\n",
+        )
+        .unwrap();
+        let file = orca_core::workspace::WorkspaceFile::load(&ws_dir).unwrap();
+        for key in ["crm", "web", "blank"] {
+            let d = home.path().join("code").join(key);
+            std::fs::create_dir_all(d.join(".docker")).unwrap();
+            ws.project_paths.insert(key.into(), d.to_string_lossy().to_string());
+        }
+        let crm = home.path().join("code/crm");
+        assert_eq!(super::start_command_in(&ws, &file, &crm).as_deref(), Some("just up"));
+        // The same folder written another way.
+        assert_eq!(
+            super::start_command_in(&ws, &file, &crm.join(".docker/..")).as_deref(),
+            Some("just up")
+        );
+        // A stack in a subfolder is another compose project.
+        assert_eq!(super::start_command_in(&ws, &file, &crm.join(".docker")), None);
+        assert_eq!(super::start_command_in(&ws, &file, &home.path().join("code/web")), None);
+        assert_eq!(
+            super::start_command_in(&ws, &file, &home.path().join("code/blank")),
+            None
+        );
+        assert_eq!(
+            super::start_command_in(&ws, &file, &home.path().join("elsewhere")),
+            None
+        );
     }
 
     #[test]

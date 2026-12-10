@@ -45,7 +45,8 @@ fn enabled<'a>(model: &'a ComposeModel, profiles: &[String]) -> Vec<&'a String> 
         .collect()
 }
 
-/// `compose up -d` with the stack's remembered profiles.
+/// `compose up -d` with the stack's remembered profiles, or the workspace
+/// project's `start:` command for a stack in that project's folder.
 pub async fn up(state: &AppState, name: &str, dir: &str, config: Option<&str>) -> anyhow::Result<ComposeOutput> {
     // The databases its orca.yaml requires: made before it starts, and a
     // server that stands in for one of its services keeps that one out.
@@ -53,6 +54,21 @@ pub async fn up(state: &AppState, name: &str, dir: &str, config: Option<&str>) -
         tracing::info!("{name}: {m}")
     })
     .await?;
+    let profiles = state.config.lock().await.stack_profiles.get(name).cloned();
+    // A workspace project's own `start:` command (`just up`), which may set
+    // what its compose file needs; the remembered profiles go to it as
+    // COMPOSE_PROFILES. Its compose files are the command's to choose, so a
+    // database server standing in for one of its services isn't added here.
+    if let Some(command) = crate::workspace::start_command_for(state, std::path::Path::new(dir)).await {
+        return crate::workspace::run_start_command(
+            state,
+            None,
+            &command,
+            std::path::Path::new(dir),
+            profiles.as_deref(),
+        )
+        .await;
+    }
     // Without a server now, the override it was started with last time
     // (kept in its containers' labels) is left out.
     let without_override = config.map(|c| {
@@ -64,7 +80,6 @@ pub async fn up(state: &AppState, name: &str, dir: &str, config: Option<&str>) -
     let config = with_databases
         .as_deref()
         .or(without_override.as_deref().filter(|c| !c.is_empty()));
-    let profiles = state.config.lock().await.stack_profiles.get(name).cloned();
     let output = match profiles {
         // Never chosen: whatever compose runs by default.
         None if with_databases.is_none() => state.rt().await.compose_up(dir, config).await?,

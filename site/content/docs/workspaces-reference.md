@@ -342,9 +342,19 @@ The command that starts the project in its folder, in place of Orca's own `docke
 start: just up
 ```
 
-- It runs the way [`setup`](#setup) does, every time the project is set up or started with **Start** on its card, `orca workspace setup` or your AI tool. Its `docker` commands reach Orca's engine.
-- Orca then finds the stack by its folder, whatever the command names it, and runs its `orca.yaml` hooks. If the command finished but started no containers from the project's folder, the start fails and says so.
-- **Start**, **Stop** and **Restart** on the stack's page act on its containers directly, so they work as before. Changing its profiles or recreating it from the stack's page still uses `docker compose`.
+- It runs the way [`setup`](#setup) does. Its `docker` commands reach Orca's engine.
+- Orca uses it wherever it starts the stack in the project's folder:
+  - **Start** on the project's card on the Workspace page, `orca workspace setup` and the `setup_project` tool;
+  - **Start** and **Restart** on the stack's page and in the Containers list, and `orca stack up`;
+  - **Start** on the landing page, **Open folder** and `orca deploy` on the project's folder;
+  - the AI tools that start a stack: `compose_up`, `stack_restart` and `deploy_project`, and `set_stack_profiles` when it applies the new profiles.
+- **Restart** stops the stack's running containers (they and their volumes stay), then runs the command.
+- **Stop** and **Down** still use `docker compose` directly: the stack is the compose project the command started.
+- Profiles you chose on the stack's page are passed to the command as `COMPOSE_PROFILES`, which `docker compose` reads unless the recipe passes `--profile` itself. A recipe that sets profiles of its own decides which run.
+- A [database server](/docs/databases/) that stands in for one of the project's services isn't added to the command's compose files: the command picks its own. Its databases and `.env` values are still made before it runs.
+- Only a stack whose folder is the project's folder counts. A stack started from a subfolder, such as `.docker/compose.tooling.yml`, is another compose project and starts with `docker compose`.
+- When the project is set up or started from the Workspace page, Orca then finds the stack by its folder, whatever the command names it, and runs its `orca.yaml` hooks. If the command finished but started no containers from the project's folder, the start fails and says so. Elsewhere the hooks run as for any stack.
+- [Worktree instances](/docs/worktrees/) of the project start as before, with their own compose project.
 
 ### Project routes
 

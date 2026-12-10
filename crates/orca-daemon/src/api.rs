@@ -3312,6 +3312,10 @@ async fn start_stack(
         .iter()
         .find(|s| s.name == name)
         .ok_or_else(|| anyhow::anyhow!("Stack '{name}' not found"))?;
+    // A workspace project with a `start:` command starts through it.
+    if let Some(r) = crate::workspace::start_by_command(&state, stack, false).await {
+        return r.map(|()| StatusCode::NO_CONTENT.into_response());
+    }
 
     let mut errors = Vec::new();
     for service in &stack.services {
@@ -3376,6 +3380,10 @@ async fn restart_stack(
         .iter()
         .find(|s| s.name == name)
         .ok_or_else(|| anyhow::anyhow!("Stack '{name}' not found"))?;
+    // A workspace project with a `start:` command: stopped, then started through it.
+    if let Some(r) = crate::workspace::start_by_command(&state, stack, true).await {
+        return r.map(|()| StatusCode::NO_CONTENT.into_response());
+    }
 
     let mut errors = Vec::new();
     // Stop all running
