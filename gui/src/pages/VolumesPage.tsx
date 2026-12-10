@@ -1,4 +1,5 @@
 import { createSignal, onMount, For, Show } from "solid-js";
+import { createStore, reconcile } from "solid-js/store";
 import { invoke } from "@tauri-apps/api/core";
 import type { Volume } from "../lib/types";
 import { useRefresh } from "../lib/useRefresh";
@@ -26,7 +27,10 @@ const STACK_COLORS = ["#58a6ff", "#3fb950", "#bc8cff", "#f0883e", "#39c5cf", "#f
 const stackColor = (s: string) => STACK_COLORS[[...s].reduce((n, c) => n + c.charCodeAt(0), 0) % STACK_COLORS.length];
 
 export default function VolumesPage(props: VolumesPageProps) {
-  const [volumes, setVolumes] = createSignal<Volume[]>([]);
+  // Reconciled by name, so a refresh keeps the rows that didn't change.
+  const [volumeState, setVolumeState] = createStore<{ list: Volume[] }>({ list: [] });
+  const volumes = () => volumeState.list;
+  const setVolumes = (list: Volume[]) => setVolumeState("list", reconcile(list, { key: "name" }));
   const [volumeSizes, setVolumeSizes] = createSignal<Record<string, number>>({});
   const [showCreate, setShowCreate] = createSignal(false);
   const [createName, setCreateName] = createSignal("");

@@ -1,6 +1,7 @@
 import { createSignal, createEffect, onMount, onCleanup, For, Index, Show, untrack } from "solid-js";
 import DockerUnreachable from "../components/DockerUnreachable";
 import { onIntent } from "../lib/pageIntent";
+import { createStore, reconcile } from "solid-js/store";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import type { Image, ImageSearchResult, ScanResult } from "../lib/types";
@@ -35,7 +36,10 @@ interface ImagesPageProps {
 }
 
 export default function ImagesPage(props: ImagesPageProps) {
-  const [images, setImages] = createSignal<Image[]>([]);
+  // Reconciled by id, so a refresh keeps the rows that didn't change.
+  const [imageState, setImageState] = createStore<{ list: Image[] }>({ list: [] });
+  const images = () => imageState.list;
+  const setImages = (list: Image[]) => setImageState("list", reconcile(list, { key: "id" }));
   const [search, setSearch] = createSignal("");
   const [pullRef, setPullRef] = createSignal("");
   const [pulling, setPulling] = createSignal(false);
