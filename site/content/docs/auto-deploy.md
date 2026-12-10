@@ -151,18 +151,11 @@ The daemon reads the tag from `push_data.tag` and the image from `repository.rep
 
 ## What is preserved
 
-The new container keeps its name and this configuration from the old one:
+A container from a Compose project is recreated by Compose itself: `docker compose up -d --no-deps <service>` in the project's folder, with its compose files, so it comes back exactly as the file describes it. Only that service is recreated.
 
-- Command, entrypoint, environment variables, user and working directory
-- Labels and exposed ports
-- Volume binds and port bindings
-- Network mode and restart policy
-- Memory and CPU limits
+Any other container keeps its name and its whole configuration: command, environment, mounts and volumes (anonymous ones too), every network with its aliases and fixed addresses, port bindings, health check, capabilities, devices, restart policy, limits and logging. Settings the container only had because the old image set them, such as the image's own `CMD` or environment, come from the new image.
 
-Other settings are not copied, including extra networks beyond the primary network mode, mounts not defined as binds, health checks, hostname, added capabilities, devices, privileged mode, extra hosts and logging configuration. Compose containers are recreated one at a time like any other container, with no stack-level handling.
-
-> [!WARNING]
-> The old container is removed before the new one is created. If creation fails, for example because a port is taken, no container is left running and nothing is rolled back. Check the deploy history after the first deploy of a new rule.
+The old container is kept until the new one runs. Orca renames it aside and stops it, then creates and starts the new one. If that fails, or the new container exits with an error within two seconds, Orca removes the new one and puts the old one back under its name, running again. The failure, and whether the old container was put back, shows in the deploy history. A container started with `--rm` is deleted by the engine when it stops, so it can't be put back.
 
 ## Deploy history
 

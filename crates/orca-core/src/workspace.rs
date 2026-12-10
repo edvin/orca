@@ -343,7 +343,18 @@ impl ProjectEnv {
 
 impl WorkspaceFile {
     pub fn parse(text: &str) -> anyhow::Result<Self> {
-        let file: WorkspaceFile = serde_yaml::from_str(text)?;
+        let file: WorkspaceFile = serde_yaml::from_str(text).map_err(|e| {
+            let msg = e.to_string();
+            // A key a newer Orca knows, added by a teammate: say what to do.
+            if msg.contains("unknown field") {
+                anyhow::anyhow!(
+                    "{msg}. If the workspace uses a newer Orca's setting, update Orca (this is {})",
+                    env!("CARGO_PKG_VERSION")
+                )
+            } else {
+                anyhow::Error::from(e)
+            }
+        })?;
         file.validate()?;
         Ok(file)
     }
@@ -775,6 +786,13 @@ pub fn set_env_values(text: &str, values: &BTreeMap<String, String>) -> String {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn an_unknown_key_says_to_update_orca() {
+        let e = super::WorkspaceFile::parse("name: x\nprojects:\n  a:\n    repo: r\n    future_key: 1\n").unwrap_err();
+        let e = e.to_string();
+        assert!(e.contains("future_key") && e.contains("update Orca"), "{e}");
+    }
+
     use super::*;
 
     fn err(yaml: &str) -> String {
