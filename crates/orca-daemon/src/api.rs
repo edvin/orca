@@ -6839,9 +6839,12 @@ async fn execute_auto_deploy(state: &Arc<AppState>, image_ref: &str, rules: &[or
 
             tracing::info!("Auto-deploy: redeploying container '{c_name}' with {image_ref}");
 
-            match redeploy_container(&state.rt().await.docker, c_id, image_ref).await {
+            match crate::redeploy::redeploy_container(state, c_id, image_ref).await {
                 Ok(new_id) => {
-                    tracing::info!("Auto-deploy: container '{c_name}' redeployed as {}", &new_id[..12]);
+                    tracing::info!(
+                        "Auto-deploy: container '{c_name}' redeployed as {}",
+                        new_id.get(..12).unwrap_or(&new_id)
+                    );
                     let mut config = state.config.lock().await;
                     config.add_deploy_record(DeployRecord {
                         id: format!(
@@ -6869,7 +6872,7 @@ async fn execute_auto_deploy(state: &Arc<AppState>, image_ref: &str, rules: &[or
                     }
                 }
                 Err(e) => {
-                    tracing::error!("Auto-deploy: failed to redeploy '{c_name}': {e}");
+                    tracing::error!("Auto-deploy: failed to redeploy '{c_name}': {e:#}");
                     let mut config = state.config.lock().await;
                     config.add_deploy_record(DeployRecord {
                         id: format!(
@@ -6888,7 +6891,7 @@ async fn execute_auto_deploy(state: &Arc<AppState>, image_ref: &str, rules: &[or
                             .duration_since(std::time::UNIX_EPOCH)
                             .map(|d| format!("{}", d.as_secs()))
                             .unwrap_or_default(),
-                        error: Some(format!("{e}")),
+                        error: Some(format!("{e:#}")),
                     });
                     if let Err(save_err) = config.save() {
                         tracing::error!(
@@ -6919,83 +6922,6 @@ async fn pull_image_blocking(
         item.map_err(|e| anyhow::anyhow!("Pull error: {e}"))?;
     }
     Ok(())
-}
-
-/// Redeploy a container: inspect → stop → remove → create new with same config + new image → start.
-async fn redeploy_container(docker: &bollard::Docker, container_id: &str, new_image: &str) -> anyhow::Result<String> {
-    use bollard::container::{Config, CreateContainerOptions, RemoveContainerOptions, StopContainerOptions};
-    use bollard::models::HostConfig;
-
-    // Inspect the running container
-    let info = docker
-        .inspect_container(container_id, None)
-        .await
-        .map_err(|e| anyhow::anyhow!("Failed to inspect container: {e}"))?;
-
-    let old_config = info.config.ok_or_else(|| anyhow::anyhow!("No config found"))?;
-    let old_host_config = info.host_config.unwrap_or_default();
-    let container_name = info.name.unwrap_or_default().trim_start_matches('/').to_string();
-
-    // Stop the old container
-    let _ = docker
-        .stop_container(container_id, Some(StopContainerOptions { t: 10 }))
-        .await;
-
-    // Remove the old container
-    docker
-        .remove_container(
-            container_id,
-            Some(RemoveContainerOptions {
-                force: true,
-                ..Default::default()
-            }),
-        )
-        .await
-        .map_err(|e| anyhow::anyhow!("Failed to remove old container: {e}"))?;
-
-    // Create new container with same config but updated image
-    let new_config = Config {
-        image: Some(new_image.to_string()),
-        cmd: old_config.cmd,
-        env: old_config.env,
-        entrypoint: old_config.entrypoint,
-        exposed_ports: old_config.exposed_ports,
-        labels: old_config.labels,
-        user: old_config.user,
-        working_dir: old_config.working_dir,
-        host_config: Some(HostConfig {
-            binds: old_host_config.binds,
-            port_bindings: old_host_config.port_bindings,
-            network_mode: old_host_config.network_mode,
-            restart_policy: old_host_config.restart_policy,
-            memory: old_host_config.memory,
-            nano_cpus: old_host_config.nano_cpus,
-            ..Default::default()
-        }),
-        ..Default::default()
-    };
-
-    let create_opts = if container_name.is_empty() {
-        None
-    } else {
-        Some(CreateContainerOptions {
-            name: container_name.as_str(),
-            platform: None,
-        })
-    };
-
-    let created = docker
-        .create_container(create_opts, new_config)
-        .await
-        .map_err(|e| anyhow::anyhow!("Failed to create new container: {e}"))?;
-
-    // Start the new container
-    docker
-        .start_container::<String>(&created.id, None)
-        .await
-        .map_err(|e| anyhow::anyhow!("Failed to start new container: {e}"))?;
-
-    Ok(created.id)
 }
 
 // --- Deploy Rules CRUD ---

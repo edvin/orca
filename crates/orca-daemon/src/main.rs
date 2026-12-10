@@ -30,6 +30,7 @@ mod landing;
 mod local_ai;
 mod port_probe;
 mod project_config;
+mod redeploy;
 mod requests;
 mod secrets;
 mod stack_files;
