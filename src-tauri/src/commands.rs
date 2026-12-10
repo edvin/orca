@@ -227,16 +227,30 @@ fn load_api_token() -> Option<String> {
     Some(token)
 }
 
-/// What to show for a failed daemon request: the daemon's own message, or
-/// the status when it sent none (a 401 has an empty body, and an empty error
-/// left pages loading forever).
+/// What to show for a failed daemon request. Every command that calls the
+/// daemon reports a non-2xx response through this, so toasts show one kind
+/// of message.
 async fn daemon_error(resp: reqwest::Response) -> String {
     let status = resp.status();
     let body = resp.text().await.unwrap_or_default();
+    daemon_error_text(status, &body)
+}
+
+/// The daemon's own message: the `error` field of its JSON body (never the
+/// raw JSON), else the body's text, else the status (a 401 has an empty
+/// body, and an empty error left pages loading forever).
+fn daemon_error_text(status: reqwest::StatusCode, body: &str) -> String {
     if status == reqwest::StatusCode::UNAUTHORIZED {
         return "Orca could not sign in to its background service (401 Unauthorized). \
                 Quit and reopen Orca; if this keeps happening, the API token in Orca's config may have changed."
             .to_string();
+    }
+    let from_json = serde_json::from_str::<serde_json::Value>(body)
+        .ok()
+        .and_then(|v| v.get("error").and_then(|e| e.as_str()).map(str::to_string))
+        .filter(|e| !e.trim().is_empty());
+    if let Some(msg) = from_json {
+        return msg;
     }
     let body = body.trim();
     if body.is_empty() {
@@ -535,7 +549,7 @@ pub async fn save_stack_orca_yaml(name: String, text: String) -> Result<serde_js
         .await
         .map_err(|e| format!("Daemon connection failed: {e}"))?;
     if !resp.status().is_success() {
-        return Err(resp.text().await.unwrap_or_default());
+        return Err(daemon_error(resp).await);
     }
     resp.daemon_json().await
 }
@@ -784,7 +798,7 @@ pub async fn subscribe_container_logs(app: tauri::AppHandle, id: String, tail: O
         };
 
         if !resp.status().is_success() {
-            let body = resp.text().await.unwrap_or_default();
+            let body = daemon_error(resp).await;
             emit_log_lines(&app, &container_id, vec![format!("Log stream error: {body}")]);
             return;
         }
@@ -958,7 +972,7 @@ pub async fn create_and_run_container(
         .map_err(|e| format!("Failed to create container: {e}"))?;
 
     if !create_resp.status().is_success() {
-        let err_body = create_resp.text().await.unwrap_or_default();
+        let err_body = daemon_error(create_resp).await;
         return Err(err_body);
     }
 
@@ -1095,7 +1109,7 @@ pub async fn pull_image_stream(
         .map_err(|e| format!("Pull failed: {e}"))?;
 
     if !resp.status().is_success() {
-        let body = resp.text().await.unwrap_or_default();
+        let body = daemon_error(resp).await;
         let _ = app.emit("pull-progress", serde_json::json!({ "event": "error", "error": body }));
         return Err(body);
     }
@@ -1166,7 +1180,7 @@ pub async fn tag_image(source: String, repo: String, tag: String) -> Result<(), 
         .await
         .map_err(|e| format!("Tag failed: {e}"))?;
     if !resp.status().is_success() {
-        let text = resp.text().await.unwrap_or_default();
+        let text = daemon_error(resp).await;
         return Err(format!("Tag failed: {text}"));
     }
     Ok(())
@@ -1459,7 +1473,7 @@ pub async fn export_container_tar(id: String, path: String) -> Result<serde_json
         .map_err(|e| format!("Export failed: {e}"))?;
 
     if !resp.status().is_success() {
-        let body = resp.text().await.unwrap_or_default();
+        let body = daemon_error(resp).await;
         return Err(format!("Export failed: {body}"));
     }
 
@@ -1481,7 +1495,7 @@ pub async fn save_image_tar(id: String, path: String) -> Result<serde_json::Valu
         .map_err(|e| format!("Save failed: {e}"))?;
 
     if !resp.status().is_success() {
-        let body = resp.text().await.unwrap_or_default();
+        let body = daemon_error(resp).await;
         return Err(format!("Save failed: {body}"));
     }
 
@@ -1504,7 +1518,7 @@ pub async fn scan_image(id: String) -> Result<serde_json::Value, String> {
         .map_err(|e| format!("Scan failed: {e}"))?;
 
     if !resp.status().is_success() {
-        let body = resp.text().await.unwrap_or_default();
+        let body = daemon_error(resp).await;
         return Err(format!("Scan failed: {body}"));
     }
 
@@ -1588,7 +1602,7 @@ pub async fn gateway_app_action(url: String, action: String) -> Result<serde_jso
         .await
         .map_err(|e| format!("{e}"))?;
     if !resp.status().is_success() {
-        return Err(resp.text().await.unwrap_or_default());
+        return Err(daemon_error(resp).await);
     }
     resp.json().await.map_err(|e| format!("{e}"))
 }
@@ -1603,7 +1617,7 @@ pub async fn compose_deploy_path(path: String) -> Result<serde_json::Value, Stri
         .await
         .map_err(|e| format!("{e}"))?;
     if !resp.status().is_success() {
-        return Err(resp.text().await.unwrap_or_default());
+        return Err(daemon_error(resp).await);
     }
     resp.json().await.map_err(|e| format!("{e}"))
 }
@@ -1618,7 +1632,7 @@ pub async fn validate_compose(path: String) -> Result<serde_json::Value, String>
         .await
         .map_err(|e| format!("{e}"))?;
     if !resp.status().is_success() {
-        return Err(resp.text().await.unwrap_or_default());
+        return Err(daemon_error(resp).await);
     }
     resp.json().await.map_err(|e| format!("{e}"))
 }
@@ -1788,7 +1802,7 @@ pub async fn k8s_set_runtime(runtime: String) -> Result<(), String> {
     if resp.status().is_success() {
         Ok(())
     } else {
-        Err(resp.text().await.unwrap_or_default())
+        Err(daemon_error(resp).await)
     }
 }
 
@@ -2907,13 +2921,7 @@ pub async fn deploy_template(
         .map_err(|e| format!("Deploy failed: {e}"))?;
 
     if !resp.status().is_success() {
-        let body = resp.text().await.unwrap_or_default();
-        // Try to extract a readable error from Docker's JSON response
-        let msg = serde_json::from_str::<serde_json::Value>(&body)
-            .ok()
-            .and_then(|v| v.get("error").and_then(|e| e.as_str().map(String::from)))
-            .unwrap_or(body);
-        return Err(msg);
+        return Err(daemon_error(resp).await);
     }
 
     resp.daemon_json().await
@@ -2994,11 +3002,7 @@ pub async fn deploy_template_to_hosts(
                     }));
                 }
                 Ok(r) => {
-                    let body_text = r.text().await.unwrap_or_default();
-                    let msg = serde_json::from_str::<serde_json::Value>(&body_text)
-                        .ok()
-                        .and_then(|v| v.get("error").and_then(|e| e.as_str().map(String::from)))
-                        .unwrap_or(body_text);
+                    let msg = daemon_error(r).await;
                     results.push(serde_json::json!({
                         "host_id": "__local__",
                         "host_name": "Local",
@@ -3053,11 +3057,7 @@ pub async fn deploy_template_to_hosts(
                     }));
                 }
                 Ok(r) => {
-                    let body_text = r.text().await.unwrap_or_default();
-                    let msg = serde_json::from_str::<serde_json::Value>(&body_text)
-                        .ok()
-                        .and_then(|v| v.get("error").and_then(|e| e.as_str().map(String::from)))
-                        .unwrap_or(body_text);
+                    let msg = daemon_error(r).await;
                     results.push(serde_json::json!({
                         "host_id": host.id,
                         "host_name": host.name,
@@ -3154,7 +3154,7 @@ pub async fn ai_ask(
         .map_err(|e| format!("AI request failed: {e}"))?;
 
     if !resp.status().is_success() {
-        let body = resp.text().await.unwrap_or_default();
+        let body = daemon_error(resp).await;
         return Err(format!("AI error: {body}"));
     }
 
@@ -3649,7 +3649,7 @@ pub async fn get_ca_certificate() -> Result<String, String> {
         .await
         .map_err(|e| format!("Failed to fetch CA certificate: {e}"))?;
     if !resp.status().is_success() {
-        return Err(format!("Daemon returned status {}", resp.status()));
+        return Err(daemon_error(resp).await);
     }
     resp.text()
         .await
@@ -4606,7 +4606,7 @@ pub async fn save_deploy_rule(
         .await
         .map_err(|e| format!("{e}"))?;
     if !resp.status().is_success() {
-        return Err(resp.text().await.unwrap_or_default());
+        return Err(daemon_error(resp).await);
     }
     resp.json().await.map_err(|e| format!("{e}"))
 }
@@ -4631,7 +4631,7 @@ pub async fn test_deploy_webhook(image: String, tag: String) -> Result<serde_jso
         .await
         .map_err(|e| format!("{e}"))?;
     if !resp.status().is_success() {
-        return Err(resp.text().await.unwrap_or_default());
+        return Err(daemon_error(resp).await);
     }
     resp.json().await.map_err(|e| format!("{e}"))
 }
@@ -4646,7 +4646,7 @@ pub async fn save_webhook_secret(secret: Option<String>) -> Result<(), String> {
         .await
         .map_err(|e| format!("{e}"))?;
     if !resp.status().is_success() {
-        return Err(resp.text().await.unwrap_or_default());
+        return Err(daemon_error(resp).await);
     }
     Ok(())
 }
@@ -4716,7 +4716,7 @@ pub async fn save_schedule(
         .await
         .map_err(|e| format!("{e}"))?;
     if !resp.status().is_success() {
-        return Err(resp.text().await.unwrap_or_default());
+        return Err(daemon_error(resp).await);
     }
     resp.json().await.map_err(|e| format!("{e}"))
 }
@@ -5093,22 +5093,15 @@ async fn daemon_call_with_timeout(
         None => req,
     };
     let resp = req.send().await.map_err(|e| format!("Daemon connection failed: {e}"))?;
-    let status = resp.status();
+    if !resp.status().is_success() {
+        return Err(daemon_error(resp).await);
+    }
     let text = resp.text().await.unwrap_or_default();
-    let value: serde_json::Value = if text.trim().is_empty() {
+    Ok(if text.trim().is_empty() {
         serde_json::Value::Null
     } else {
         serde_json::from_str(&text).unwrap_or(serde_json::Value::String(text))
-    };
-    if status.is_success() {
-        Ok(value)
-    } else {
-        Err(value
-            .get("error")
-            .and_then(|e| e.as_str())
-            .map(str::to_string)
-            .unwrap_or_else(|| format!("request failed ({status})")))
-    }
+    })
 }
 
 /// Native folder picker. Returns `None` when cancelled.
@@ -5340,4 +5333,32 @@ pub(crate) async fn running_instances_for_tray() -> Vec<(String, Vec<String>)> {
 #[tauri::command]
 pub fn set_tray_labels(app: tauri::AppHandle, labels: std::collections::HashMap<String, String>) {
     crate::tray::set_labels(&app, labels);
+}
+
+#[cfg(test)]
+mod daemon_error_tests {
+    use super::daemon_error_text;
+    use reqwest::StatusCode;
+
+    #[test]
+    fn shows_the_error_field_not_the_json() {
+        let body = r#"{"error":"Starting web failed:\nport is already allocated"}"#;
+        assert_eq!(
+            daemon_error_text(StatusCode::BAD_REQUEST, body),
+            "Starting web failed:\nport is already allocated"
+        );
+    }
+
+    #[test]
+    fn falls_back_to_the_text_then_the_status() {
+        assert_eq!(daemon_error_text(StatusCode::BAD_GATEWAY, " upstream down \n"), "upstream down");
+        assert_eq!(
+            daemon_error_text(StatusCode::BAD_REQUEST, r#"{"message":"x"}"#),
+            r#"{"message":"x"}"#
+        );
+        assert_eq!(
+            daemon_error_text(StatusCode::INTERNAL_SERVER_ERROR, ""),
+            "Request failed (500 Internal Server Error)"
+        );
+    }
 }
