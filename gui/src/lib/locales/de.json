@@ -296,7 +296,6 @@
   "Changes require a WSL2 restart to take effect ({command})": "Änderungen werden erst nach einem Neustart von WSL2 wirksam ({command})",
   "Chart": "Chart",
   "Check": "Prüfen",
-  "Check container logs for details": "Details findest du in den Container-Logs",
   "Check for more": "Nach weiteren suchen",
   "Check ports": "Ports prüfen",
   "Check this machine": "Diesen Rechner prüfen",
@@ -648,10 +647,6 @@
   "Deleted {count} images": {
     "one": "{count} Image gelöscht",
     "other": "{count} Images gelöscht"
-  },
-  "Deleted {count} images, {failed} could not be removed": {
-    "one": "{count} Image gelöscht, {failed} konnten nicht entfernt werden",
-    "other": "{count} Images gelöscht, {failed} konnten nicht entfernt werden"
   },
   "Deleting containers... ({done}/{total})": "Container werden gelöscht... ({done}/{total})",
   "Deleting images... ({done}/{total})": "Images werden gelöscht... ({done}/{total})",
@@ -2382,7 +2377,6 @@
   "Uninstall '{name}' from namespace '{namespace}'?": "'{name}' aus Namespace '{namespace}' deinstallieren?",
   "Uninstall Helm release": "Helm-Release deinstallieren",
   "Unknown": "Unbekannt",
-  "Unknown error": "Unbekannter Fehler",
   "Unknown variable {variable}; use {service}, {instance}, {project} or {domain}.": "Unbekannte Variable {variable}; verwende {service}, {instance}, {project} oder {domain}.",
   "Unless stopped": "Außer gestoppt",
   "Unpin": "Nicht mehr anheften",
@@ -2876,6 +2870,10 @@
     "one": "{count} Queue",
     "other": "{count} Queues"
   },
+  "{count} removed, {failed} failed: {error}": {
+    "one": "{count} entfernt, {failed} fehlgeschlagen: {error}",
+    "other": "{count} entfernt, {failed} fehlgeschlagen: {error}"
+  },
   "{count} replicas": {
     "one": "{count} Replica",
     "other": "{count} Replicas"
@@ -2924,9 +2922,17 @@
     "one": "{count} Stack",
     "other": "{count} Stacks"
   },
+  "{count} started, {failed} failed: {error}": {
+    "one": "{count} gestartet, {failed} fehlgeschlagen: {error}",
+    "other": "{count} gestartet, {failed} fehlgeschlagen: {error}"
+  },
   "{count} stopped": {
     "one": "{count} gestoppt",
     "other": "{count} gestoppt"
+  },
+  "{count} stopped, {failed} failed: {error}": {
+    "one": "{count} gestoppt, {failed} fehlgeschlagen: {error}",
+    "other": "{count} gestoppt, {failed} fehlgeschlagen: {error}"
   },
   "{count} suggestions dismissed": {
     "one": "{count} Vorschlag verworfen",

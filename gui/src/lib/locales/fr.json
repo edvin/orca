@@ -201,6 +201,10 @@
     "one": "{count} file d'attente",
     "other": "{count} files d'attente"
   },
+  "{count} removed, {failed} failed: {error}": {
+    "one": "{count} supprimé, {failed} en échec : {error}",
+    "other": "{count} supprimés, {failed} en échec : {error}"
+  },
   "{count} replicas": {
     "one": "{count} réplica",
     "other": "{count} réplicas"
@@ -249,9 +253,17 @@
     "one": "{count} stack",
     "other": "{count} stacks"
   },
+  "{count} started, {failed} failed: {error}": {
+    "one": "{count} démarré, {failed} en échec : {error}",
+    "other": "{count} démarrés, {failed} en échec : {error}"
+  },
   "{count} stopped": {
     "one": "{count} arrêté",
     "other": "{count} arrêtés"
+  },
+  "{count} stopped, {failed} failed: {error}": {
+    "one": "{count} arrêté, {failed} en échec : {error}",
+    "other": "{count} arrêtés, {failed} en échec : {error}"
   },
   "{count} suggestions dismissed": {
     "one": "{count} suggestion ignorée",
@@ -691,7 +703,6 @@
   "Changes require a WSL2 restart to take effect ({command})": "Les modifications nécessitent un redémarrage de WSL2 pour prendre effet ({command})",
   "Chart": "Chart",
   "Check": "Vérifier",
-  "Check container logs for details": "Consultez les journaux du conteneur pour plus de détails",
   "Check for more": "Rechercher d'autres",
   "Check ports": "Vérifier les ports",
   "Check this machine": "Vérifier cette machine",
@@ -1066,10 +1077,6 @@
   "Deleted {count} images": {
     "one": "{count} image supprimée",
     "other": "{count} images supprimées"
-  },
-  "Deleted {count} images, {failed} could not be removed": {
-    "one": "{count} image supprimée, {failed} n'ont pas pu être supprimées",
-    "other": "{count} images supprimées, {failed} n'ont pas pu être supprimées"
   },
   "Deleted HPA {name}": "HPA {name} supprimé",
   "Deleted network policy {name}": "Network policy {name} supprimée",
@@ -2946,7 +2953,6 @@
   "unknown": "inconnu",
   "Unknown": "Inconnu",
   "unknown error": "erreur inconnue",
-  "Unknown error": "Erreur inconnue",
   "Unknown variable {variable}; use {service}, {instance}, {project} or {domain}.": "Variable inconnue {variable} ; utilisez {service}, {instance}, {project} ou {domain}.",
   "Unless stopped": "Sauf si arrêté",
   "Unpin": "Désépingler",

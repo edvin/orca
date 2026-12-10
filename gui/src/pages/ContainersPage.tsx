@@ -252,15 +252,9 @@ export default function ContainersPage(props: ContainersPageProps) {
   const pullStack = async (name: string) => {
     setStackActionInProgress(name);
     try {
-      const result = await invoke("compose_pull", { name });
-      if (result && typeof result === "object") {
-        const output = result as any;
-        if (!output.success) {
-          showToast(t("Pull failed: {error}", { error: output.stderr || t("Unknown error") }), "error");
-        } else {
-          showToast(t("Images pulled successfully"), "success");
-        }
-      }
+      // A failed pull rejects, with Compose's reason.
+      await invoke("compose_pull", { name });
+      showToast(t("Images pulled successfully"), "success");
       setTimeout(refresh, 500);
     } catch (err) {
       logError(`Failed to pull stack images: ${err}`, `Stack "${name}"`);
@@ -449,15 +443,21 @@ export default function ContainersPage(props: ContainersPageProps) {
       return;
     }
     let started = 0;
+    const errors: string[] = [];
     for (const id of ids) {
       try {
         await invoke("start_container", { id });
         started++;
       } catch (err) {
+        errors.push(String(err));
         logError(`Failed to start container: ${err}`, `Container ${id}`);
       }
     }
-    showToast(tn(started, "Started {count} container", "Started {count} containers"), "success");
+    if (errors.length) {
+      showToast(tn(started, "{count} started, {failed} failed: {error}", "{count} started, {failed} failed: {error}", { failed: errors.length, error: errors[0] }), "error");
+    } else {
+      showToast(tn(started, "Started {count} container", "Started {count} containers"), "success");
+    }
     setSelected(new Set<string>());
     await refresh();
   };
@@ -472,15 +472,21 @@ export default function ContainersPage(props: ContainersPageProps) {
       return;
     }
     let stopped = 0;
+    const errors: string[] = [];
     for (const id of ids) {
       try {
         await invoke("stop_container", { id });
         stopped++;
       } catch (err) {
+        errors.push(String(err));
         logError(`Failed to stop container: ${err}`, `Container ${id}`);
       }
     }
-    showToast(tn(stopped, "Stopped {count} container", "Stopped {count} containers"), "success");
+    if (errors.length) {
+      showToast(tn(stopped, "{count} stopped, {failed} failed: {error}", "{count} stopped, {failed} failed: {error}", { failed: errors.length, error: errors[0] }), "error");
+    } else {
+      showToast(tn(stopped, "Stopped {count} container", "Stopped {count} containers"), "success");
+    }
     setSelected(new Set<string>());
     await refresh();
   };
@@ -495,12 +501,14 @@ export default function ContainersPage(props: ContainersPageProps) {
     )) return;
     setBatchDeleteProgress({ done: 0, total: count });
     let deleted = 0;
+    const errors: string[] = [];
     try {
       for (const id of ids) {
         try {
           await invoke("remove_container", { id, force: true });
           deleted++;
         } catch (err) {
+          errors.push(String(err));
           logError(`Failed to remove container: ${err}`, `Container ${id}`);
         }
         setBatchDeleteProgress({ done: deleted, total: count });
@@ -508,7 +516,11 @@ export default function ContainersPage(props: ContainersPageProps) {
     } finally {
       setBatchDeleteProgress(null);
     }
-    showToast(tn(deleted, "Deleted {count} container", "Deleted {count} containers"), "success");
+    if (errors.length) {
+      showToast(tn(deleted, "{count} removed, {failed} failed: {error}", "{count} removed, {failed} failed: {error}", { failed: errors.length, error: errors[0] }), "error");
+    } else {
+      showToast(tn(deleted, "Deleted {count} container", "Deleted {count} containers"), "success");
+    }
     setSelected(new Set<string>());
     await refresh();
   };
@@ -589,17 +601,9 @@ export default function ContainersPage(props: ContainersPageProps) {
     const completed = () => (starting ? t("Stack start completed") : t("Stack stop completed"));
     setStackActionInProgress(name);
     try {
-      const result = await invoke(action, { name });
-      if (result && typeof result === "object") {
-        const output = result as any;
-        if (output.success === false) {
-          showToast(failed(output.stderr || output.stdout || t("Check container logs for details")), "error");
-        } else {
-          showToast(completed(), "success");
-        }
-      } else {
-        showToast(completed(), "success");
-      }
+      // A service that fails to start or stop rejects, naming it.
+      await invoke(action, { name });
+      showToast(completed(), "success");
       setTimeout(refresh, 500);
     } catch (err) {
       const errStr = String(err);

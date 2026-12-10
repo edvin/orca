@@ -201,6 +201,10 @@
     "one": "{count} cola",
     "other": "{count} colas"
   },
+  "{count} removed, {failed} failed: {error}": {
+    "one": "{count} eliminado, {failed} con errores: {error}",
+    "other": "{count} eliminados, {failed} con errores: {error}"
+  },
   "{count} replicas": {
     "one": "{count} réplica",
     "other": "{count} réplicas"
@@ -249,9 +253,17 @@
     "one": "{count} stack",
     "other": "{count} stacks"
   },
+  "{count} started, {failed} failed: {error}": {
+    "one": "{count} iniciado, {failed} con errores: {error}",
+    "other": "{count} iniciados, {failed} con errores: {error}"
+  },
   "{count} stopped": {
     "one": "{count} detenido",
     "other": "{count} detenidos"
+  },
+  "{count} stopped, {failed} failed: {error}": {
+    "one": "{count} detenido, {failed} con errores: {error}",
+    "other": "{count} detenidos, {failed} con errores: {error}"
   },
   "{count} suggestions dismissed": {
     "one": "{count} sugerencia descartada",
@@ -691,7 +703,6 @@
   "Changes require a WSL2 restart to take effect ({command})": "Los cambios requieren reiniciar WSL2 para surtir efecto ({command})",
   "Chart": "Chart",
   "Check": "Comprobar",
-  "Check container logs for details": "Revisa los logs del contenedor para ver los detalles",
   "Check for more": "Buscar más",
   "Check ports": "Comprobar puertos",
   "Check this machine": "Comprobar este equipo",
@@ -1066,10 +1077,6 @@
   "Deleted {count} images": {
     "one": "Se eliminó {count} imagen",
     "other": "Se eliminaron {count} imágenes"
-  },
-  "Deleted {count} images, {failed} could not be removed": {
-    "one": "Se eliminó {count} imagen, {failed} no se pudieron eliminar",
-    "other": "Se eliminaron {count} imágenes, {failed} no se pudieron eliminar"
   },
   "Deleted HPA {name}": "HPA {name} eliminado",
   "Deleted network policy {name}": "Network policy {name} eliminada",
@@ -2946,7 +2953,6 @@
   "unknown": "desconocido",
   "Unknown": "Desconocido",
   "unknown error": "error desconocido",
-  "Unknown error": "Error desconocido",
   "Unknown variable {variable}; use {service}, {instance}, {project} or {domain}.": "Variable desconocida {variable}; usa {service}, {instance}, {project} o {domain}.",
   "Unless stopped": "Salvo si se detiene",
   "Unpin": "Dejar de fijar",

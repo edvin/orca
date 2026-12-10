@@ -203,6 +203,10 @@
     "one": "{count} kø",
     "other": "{count} køer"
   },
+  "{count} removed, {failed} failed: {error}": {
+    "one": "{count} fjernet, {failed} mislyktes: {error}",
+    "other": "{count} fjernet, {failed} mislyktes: {error}"
+  },
   "{count} replicas": {
     "one": "{count} replika",
     "other": "{count} replikaer"
@@ -251,9 +255,17 @@
     "one": "{count} stack",
     "other": "{count} stacker"
   },
+  "{count} started, {failed} failed: {error}": {
+    "one": "{count} startet, {failed} mislyktes: {error}",
+    "other": "{count} startet, {failed} mislyktes: {error}"
+  },
   "{count} stopped": {
     "one": "{count} stoppet",
     "other": "{count} stoppet"
+  },
+  "{count} stopped, {failed} failed: {error}": {
+    "one": "{count} stoppet, {failed} mislyktes: {error}",
+    "other": "{count} stoppet, {failed} mislyktes: {error}"
   },
   "{count} suggestions dismissed": {
     "one": "{count} forslag avvist",
@@ -693,7 +705,6 @@
   "Changes require a WSL2 restart to take effect ({command})": "Endringene krever at WSL2 startes på nytt for å tre i kraft ({command})",
   "Chart": "Chart",
   "Check": "Sjekk",
-  "Check container logs for details": "Sjekk containerloggene for detaljer",
   "Check for more": "Se etter flere",
   "Check ports": "Sjekk porter",
   "Check this machine": "Sjekk denne maskinen",
@@ -1068,10 +1079,6 @@
   "Deleted {count} images": {
     "one": "Slettet {count} image",
     "other": "Slettet {count} images"
-  },
-  "Deleted {count} images, {failed} could not be removed": {
-    "one": "Slettet {count} image, {failed} kunne ikke fjernes",
-    "other": "Slettet {count} images, {failed} kunne ikke fjernes"
   },
   "Deleted HPA {name}": "Slettet HPA {name}",
   "Deleted network policy {name}": "Slettet nettverkspolicyen {name}",
@@ -2948,7 +2955,6 @@
   "unknown": "ukjent",
   "Unknown": "Ukjent",
   "unknown error": "ukjent feil",
-  "Unknown error": "Ukjent feil",
   "Unknown variable {variable}; use {service}, {instance}, {project} or {domain}.": "Ukjent variabel {variable}; bruk {service}, {instance}, {project} eller {domain}.",
   "Unless stopped": "Med mindre stoppet",
   "Unpin": "Løsne",

@@ -201,6 +201,10 @@
     "one": "{count} fila",
     "other": "{count} filas"
   },
+  "{count} removed, {failed} failed: {error}": {
+    "one": "{count} removido, {failed} com falha: {error}",
+    "other": "{count} removidos, {failed} com falha: {error}"
+  },
   "{count} replicas": {
     "one": "{count} réplica",
     "other": "{count} réplicas"
@@ -249,9 +253,17 @@
     "one": "{count} stack",
     "other": "{count} stacks"
   },
+  "{count} started, {failed} failed: {error}": {
+    "one": "{count} iniciado, {failed} com falha: {error}",
+    "other": "{count} iniciados, {failed} com falha: {error}"
+  },
   "{count} stopped": {
     "one": "{count} parado",
     "other": "{count} parados"
+  },
+  "{count} stopped, {failed} failed: {error}": {
+    "one": "{count} parado, {failed} com falha: {error}",
+    "other": "{count} parados, {failed} com falha: {error}"
   },
   "{count} suggestions dismissed": {
     "one": "{count} sugestão descartada",
@@ -691,7 +703,6 @@
   "Changes require a WSL2 restart to take effect ({command})": "As alterações exigem reiniciar o WSL2 para ter efeito ({command})",
   "Chart": "Chart",
   "Check": "Verificar",
-  "Check container logs for details": "Verifique os logs do contêiner para mais detalhes",
   "Check for more": "Verificar mais",
   "Check ports": "Verificar portas",
   "Check this machine": "Verificar esta máquina",
@@ -1066,10 +1077,6 @@
   "Deleted {count} images": {
     "one": "{count} imagem apagada",
     "other": "{count} imagens apagadas"
-  },
-  "Deleted {count} images, {failed} could not be removed": {
-    "one": "{count} imagem apagada, {failed} não puderam ser removidas",
-    "other": "{count} imagens apagadas, {failed} não puderam ser removidas"
   },
   "Deleted HPA {name}": "HPA {name} apagado",
   "Deleted network policy {name}": "Network policy {name} apagada",
@@ -2946,7 +2953,6 @@
   "unknown": "desconhecido",
   "Unknown": "Desconhecido",
   "unknown error": "erro desconhecido",
-  "Unknown error": "Erro desconhecido",
   "Unknown variable {variable}; use {service}, {instance}, {project} or {domain}.": "Variável desconhecida {variable}; use {service}, {instance}, {project} ou {domain}.",
   "Unless stopped": "A menos que parado",
   "Unpin": "Desafixar",

@@ -288,7 +288,8 @@ export default function ImagesPage(props: ImagesPageProps) {
     setBatchDeleteProgress({ done: 0, total: count });
     // Delete in multiple passes — child images may block parent deletion
     let totalDeleted = 0;
-    let lastErrors = 0;
+    // The last pass's failures: earlier ones may have cleared once a child went.
+    let lastErrors: string[] = [];
     try {
       for (let pass = 0; pass < 3; pass++) {
         const remaining = Array.from(selected());
@@ -300,15 +301,16 @@ export default function ImagesPage(props: ImagesPageProps) {
           })) as any;
           const deleted = result.deleted?.length || 0;
           totalDeleted += deleted;
-          lastErrors = result.errors?.length || 0;
+          lastErrors = (result.errors ?? []).map(String);
           setBatchDeleteProgress({ done: totalDeleted, total: count });
           // Remove successfully deleted from selection
           const deletedSet = new Set(result.deleted || []);
           setSelected(new Set(remaining.filter((id: string) => !deletedSet.has(id))));
           await refresh();
-          if (lastErrors === 0) break; // All done
+          if (lastErrors.length === 0) break; // All done
         } catch (e) {
           logError(`Failed to batch delete images: ${e}`, `${remaining.length} images remaining`);
+          lastErrors = remaining.map(() => String(e));
           break;
         }
       }
@@ -316,10 +318,10 @@ export default function ImagesPage(props: ImagesPageProps) {
       setBatchDeleteProgress(null);
     }
     showToast(
-      lastErrors
-        ? tn(totalDeleted, "Deleted {count} image, {failed} could not be removed", "Deleted {count} images, {failed} could not be removed", { failed: lastErrors })
+      lastErrors.length
+        ? tn(totalDeleted, "{count} removed, {failed} failed: {error}", "{count} removed, {failed} failed: {error}", { failed: lastErrors.length, error: lastErrors[0] })
         : tn(totalDeleted, "Deleted {count} image", "Deleted {count} images"),
-      lastErrors ? "info" : "success"
+      lastErrors.length ? "error" : "success"
     );
     setSelected(new Set<string>());
     await refresh();

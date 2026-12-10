@@ -247,16 +247,22 @@ export default function FleetPage(props: FleetPageProps) {
     );
     if (!ok) return;
 
+    const errors: string[] = [];
     for (const host of toRemove) {
       try {
         await invoke("remove_remote_host", { id: host.id });
       } catch (e) {
-        showToast(t("Failed to remove {name}: {error}", { name: host.name, error: String(e) }), "error");
+        errors.push(t("Failed to remove {name}: {error}", { name: host.name, error: String(e) }));
       }
     }
     setSelectedHosts(new Set<string | null>());
     setSelectMode(false);
-    showToast(tn(toRemove.length, "Removed {count} host", "Removed {count} hosts"), "success");
+    const removed = toRemove.length - errors.length;
+    if (errors.length) {
+      showToast(tn(removed, "{count} removed, {failed} failed: {error}", "{count} removed, {failed} failed: {error}", { failed: errors.length, error: errors[0] }), "error");
+    } else {
+      showToast(tn(removed, "Removed {count} host", "Removed {count} hosts"), "success");
+    }
     await probeAll();
   };
 
