@@ -38,6 +38,7 @@ import ConfirmDialog, { confirm } from "./components/ConfirmDialog";
 import DashboardPage from "./pages/DashboardPage";
 import ConnectionScreen from "./components/ConnectionScreen";
 import ConnectionBanner from "./components/ConnectionBanner";
+import DaemonVersionBanner from "./components/DaemonVersionBanner";
 import CommandPalette from "./components/CommandPalette";
 import AiAssistant from "./components/AiAssistant";
 import type { AiAssistantApi } from "./components/AiAssistant";
@@ -675,6 +676,7 @@ export default function App() {
             />
             <main class="app-main">
               <ConnectionBanner status={daemonStatus()} />
+              <DaemonVersionBanner />
               {page() === "fleet" && <FleetPage onNavigate={(p) => navigate(p)} />}
               {page() === "dashboard" && <DashboardPage onNavigate={(p) => navigate(p)} />}
               {page() === "templates" && <TemplatesPage onNavigate={(p) => navigate(p)} />}

@@ -3547,6 +3547,16 @@ pub async fn quit_port_holder(pid: u32) -> Result<String, String> {
     }
 }
 
+/// The local daemon's version when it differs from this app's, and what
+/// holds its port; `null` when they match, or when a remote host is in use.
+#[tauri::command]
+pub async fn daemon_version_mismatch() -> Option<daemon::VersionMismatch> {
+    if DAEMON_URL_OVERRIDE.read().map(|g| g.is_some()).unwrap_or(false) {
+        return None;
+    }
+    daemon::version_mismatch().await
+}
+
 #[tauri::command]
 pub async fn stop_daemon(app: tauri::AppHandle) -> Result<String, String> {
     let dm = app.state::<Arc<daemon::DaemonManager>>();

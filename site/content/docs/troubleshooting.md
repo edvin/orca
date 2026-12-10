@@ -43,7 +43,7 @@ You see this when you start `orca-daemon` by hand while one is already serving o
 To run your own daemon instead, quit the app with **Quit Orca** from the tray or menu bar icon first. Closing the window isn't enough: it only hides it, and the daemon keeps running. Then check that the port is free with `lsof -i :9477` before starting yours.
 
 > [!TIP]
-> To see which version is answering, run `curl -s http://127.0.0.1:9477/api/v1/health`. When the app starts and finds a daemon of a different version, it replaces it with its own.
+> To see which version is answering, run `curl -s http://127.0.0.1:9477/api/v1/health`. When the app starts and finds a daemon of a different version, it replaces it with its own. If it can't stop that daemon (another user's, or one it isn't allowed to quit), a red banner names both versions and the process holding the port, with a **Restart daemon** button; if the banner stays, end that process in Activity Monitor or Task Manager and open Orca again.
 
 ## Pages show 401 Unauthorized on first start
 

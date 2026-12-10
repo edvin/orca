@@ -221,6 +221,7 @@ pub fn run() {
             commands::ai_local_servers,
             commands::start_daemon,
             commands::quit_port_holder,
+            commands::daemon_version_mismatch,
             commands::vm_console,
             commands::vm_diagnosis,
             commands::ask_ai_about_engine,

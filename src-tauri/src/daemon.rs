@@ -100,13 +100,21 @@ impl DaemonManager {
                 }
                 Some(v) => {
                     tracing::info!("Daemon version mismatch: running v{v}, app is v{expected_version} — restarting");
-                    self.kill_existing_daemon().await;
+                    if !self.kill_existing_daemon().await {
+                        // Starting another would only find the port taken. The
+                        // GUI shows the mismatch (`version_mismatch`) and what to do.
+                        tracing::error!("The v{v} daemon didn't stop; the app keeps using it");
+                        return Ok(());
+                    }
                 }
                 None => {
                     tracing::info!(
                         "Orca daemon already running (version unknown) — restarting to ensure correct version"
                     );
-                    self.kill_existing_daemon().await;
+                    if !self.kill_existing_daemon().await {
+                        tracing::error!("The running daemon didn't stop; the app keeps using it");
+                        return Ok(());
+                    }
                 }
             }
         }
@@ -225,8 +233,9 @@ impl DaemonManager {
         }
     }
 
-    /// Kill any existing daemon process — even one spawned by a previous app version.
-    async fn kill_existing_daemon(&self) {
+    /// Kill any existing daemon process — even one spawned by a previous app
+    /// version. False when a daemon still answers afterwards.
+    async fn kill_existing_daemon(&self) -> bool {
         // First try our tracked child
         self.stop();
 
@@ -252,10 +261,11 @@ impl DaemonManager {
             tokio::time::sleep(std::time::Duration::from_millis(300)).await;
             if !self.health_check().await {
                 tracing::info!("Old daemon has exited");
-                return;
+                return true;
             }
         }
         tracing::warn!("Old daemon may still be running after kill attempts");
+        false
     }
 
     /// Get the version of the running daemon, if available.
@@ -404,6 +414,45 @@ fn last_log_line() -> Option<String> {
         .rev()
         .find(|l| !l.trim().is_empty())
         .map(|l| l.trim().to_string())
+}
+
+/// The local daemon's version when it isn't this app's, with the program
+/// that holds its port: one the app couldn't stop (another user's, an
+/// older install's) keeps answering with its own API.
+#[derive(Debug, Clone, PartialEq, serde::Serialize)]
+pub struct VersionMismatch {
+    pub daemon: String,
+    pub app: String,
+    pub holder: Option<PortHolder>,
+}
+
+pub async fn version_mismatch() -> Option<VersionMismatch> {
+    let resp = local_client()
+        .get("http://127.0.0.1:9477/api/v1/health")
+        .timeout(Duration::from_secs(2))
+        .send()
+        .await
+        .ok()?;
+    let header = resp
+        .headers()
+        .get("x-orca-version")
+        .and_then(|v| v.to_str().ok())
+        .map(str::to_string);
+    let json: serde_json::Value = resp.json().await.ok()?;
+    if json["status"].as_str() != Some("ok") {
+        return None;
+    }
+    let daemon = json["version"].as_str().map(str::to_string).or(header)?;
+    let app = env!("CARGO_PKG_VERSION");
+    if daemon == app {
+        return None;
+    }
+    let holder = tokio::task::spawn_blocking(|| port_holder(PORT)).await.ok().flatten();
+    Some(VersionMismatch {
+        daemon,
+        app: app.to_string(),
+        holder,
+    })
 }
 
 /// A program listening on a port.
