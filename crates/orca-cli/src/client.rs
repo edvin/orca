@@ -182,7 +182,7 @@ impl DaemonClient {
 
     pub async fn health(&self) -> anyhow::Result<HealthResponse> {
         let resp = self.http.get(self.url("/health")).send().await?;
-        check_status(&resp)?;
+        let resp = check_status(resp).await?;
         Ok(resp.json().await?)
     }
 
@@ -190,7 +190,7 @@ impl DaemonClient {
 
     pub async fn list_containers(&self) -> anyhow::Result<Vec<Container>> {
         let resp = self.http.get(self.url("/containers")).send().await?;
-        check_status(&resp)?;
+        let resp = check_status(resp).await?;
         Ok(resp.json().await?)
     }
 
@@ -200,7 +200,7 @@ impl DaemonClient {
             .post(self.url(&format!("/containers/{}/start", encode_segment(id))))
             .send()
             .await?;
-        check_status(&resp)?;
+        check_status(resp).await?;
         Ok(())
     }
 
@@ -210,7 +210,7 @@ impl DaemonClient {
             .post(self.url(&format!("/containers/{}/stop", encode_segment(id))))
             .send()
             .await?;
-        check_status(&resp)?;
+        check_status(resp).await?;
         Ok(())
     }
 
@@ -221,7 +221,7 @@ impl DaemonClient {
             .delete(self.url(&format!("/containers/{}", encode_segment(id))))
             .send()
             .await?;
-        check_status(&resp)?;
+        check_status(resp).await?;
         Ok(())
     }
 
@@ -235,7 +235,7 @@ impl DaemonClient {
             url.push_str(&format!("&tail={n}"));
         }
         let resp = self.http.get(&url).send().await?;
-        check_status(&resp)?;
+        let resp = check_status(resp).await?;
         // The logs endpoint is SSE — read the body as text and extract data lines.
         let body = resp.text().await?;
         let lines: Vec<String> = body
@@ -253,7 +253,7 @@ impl DaemonClient {
             .json(&serde_json::json!({ "command": command }))
             .send()
             .await?;
-        check_status(&resp)?;
+        let resp = check_status(resp).await?;
         Ok(resp.json().await?)
     }
 
@@ -261,7 +261,7 @@ impl DaemonClient {
 
     pub async fn list_images(&self) -> anyhow::Result<Vec<Image>> {
         let resp = self.http.get(self.url("/images")).send().await?;
-        check_status(&resp)?;
+        let resp = check_status(resp).await?;
         Ok(resp.json().await?)
     }
 
@@ -272,7 +272,7 @@ impl DaemonClient {
             .json(&serde_json::json!({ "reference": reference }))
             .send()
             .await?;
-        check_status(&resp)?;
+        let resp = check_status(resp).await?;
         // SSE stream — collect all progress lines and return final body
         Ok(resp.text().await?)
     }
@@ -283,13 +283,13 @@ impl DaemonClient {
             .delete(self.url(&format!("/images/{}", encode_segment(id))))
             .send()
             .await?;
-        check_status(&resp)?;
+        check_status(resp).await?;
         Ok(())
     }
 
     pub async fn prune_images(&self) -> anyhow::Result<PruneResult> {
         let resp = self.http.post(self.url("/images/prune")).send().await?;
-        check_status(&resp)?;
+        let resp = check_status(resp).await?;
         Ok(resp.json().await?)
     }
 
@@ -297,18 +297,20 @@ impl DaemonClient {
 
     pub async fn list_stacks(&self) -> anyhow::Result<Vec<ComposeProject>> {
         let resp = self.http.get(self.url("/stacks")).send().await?;
-        check_status(&resp)?;
+        let resp = check_status(resp).await?;
         Ok(resp.json().await?)
     }
 
-    pub async fn stack_up(&self, name: &str) -> anyhow::Result<()> {
+    /// Start a stack. A failed `compose up` is an error carrying Compose's
+    /// reason; the body lists the orca.yaml hooks that ran.
+    pub async fn stack_up(&self, name: &str) -> anyhow::Result<serde_json::Value> {
         let resp = self
             .http
             .post(self.url(&format!("/stacks/{}/up", encode_segment(name))))
             .send()
-            .await?;
-        check_status(&resp)?;
-        Ok(())
+            .await
+            .map_err(connect_err)?;
+        json_or_error(resp).await
     }
 
     pub async fn stack_down(&self, name: &str) -> anyhow::Result<()> {
@@ -317,7 +319,7 @@ impl DaemonClient {
             .post(self.url(&format!("/stacks/{}/down", encode_segment(name))))
             .send()
             .await?;
-        check_status(&resp)?;
+        check_status(resp).await?;
         Ok(())
     }
 
@@ -325,25 +327,25 @@ impl DaemonClient {
 
     pub async fn k8s_status(&self) -> anyhow::Result<ClusterStatus> {
         let resp = self.http.get(self.url("/k8s/status")).send().await?;
-        check_status(&resp)?;
+        let resp = check_status(resp).await?;
         Ok(resp.json().await?)
     }
 
     pub async fn k8s_enable(&self) -> anyhow::Result<()> {
         let resp = self.http.post(self.url("/k8s/enable")).send().await?;
-        check_status(&resp)?;
+        check_status(resp).await?;
         Ok(())
     }
 
     pub async fn k8s_disable(&self) -> anyhow::Result<()> {
         let resp = self.http.post(self.url("/k8s/disable")).send().await?;
-        check_status(&resp)?;
+        check_status(resp).await?;
         Ok(())
     }
 
     pub async fn k8s_get_runtime(&self) -> anyhow::Result<String> {
         let resp = self.http.get(self.url("/k8s/runtime")).send().await?;
-        check_status(&resp)?;
+        let resp = check_status(resp).await?;
         let body: serde_json::Value = resp.json().await?;
         Ok(body
             .get("runtime")
@@ -359,7 +361,7 @@ impl DaemonClient {
             .json(&serde_json::json!({ "runtime": runtime }))
             .send()
             .await?;
-        check_status(&resp)?;
+        check_status(resp).await?;
         Ok(())
     }
 
@@ -367,7 +369,7 @@ impl DaemonClient {
 
     pub async fn list_machines(&self) -> anyhow::Result<Vec<MachineInfo>> {
         let resp = self.http.get(self.url("/machines")).send().await?;
-        check_status(&resp)?;
+        let resp = check_status(resp).await?;
         Ok(resp.json().await?)
     }
 
@@ -375,25 +377,25 @@ impl DaemonClient {
 
     pub async fn gateway_status(&self) -> anyhow::Result<serde_json::Value> {
         let resp = self.http.get(self.url("/gateway/status")).send().await?;
-        check_status(&resp)?;
+        let resp = check_status(resp).await?;
         Ok(resp.json().await?)
     }
 
     pub async fn gateway_start(&self) -> anyhow::Result<serde_json::Value> {
         let resp = self.http.post(self.url("/gateway/start")).send().await?;
-        check_status(&resp)?;
+        let resp = check_status(resp).await?;
         Ok(resp.json().await?)
     }
 
     pub async fn gateway_stop(&self) -> anyhow::Result<()> {
         let resp = self.http.post(self.url("/gateway/stop")).send().await?;
-        check_status(&resp)?;
+        check_status(resp).await?;
         Ok(())
     }
 
     pub async fn gateway_routes(&self) -> anyhow::Result<Vec<serde_json::Value>> {
         let resp = self.http.get(self.url("/gateway/routes")).send().await?;
-        check_status(&resp)?;
+        let resp = check_status(resp).await?;
         Ok(resp.json().await?)
     }
 
@@ -413,7 +415,7 @@ impl DaemonClient {
             }))
             .send()
             .await?;
-        check_status(&resp)?;
+        let resp = check_status(resp).await?;
         Ok(resp.json().await?)
     }
 
@@ -423,19 +425,19 @@ impl DaemonClient {
             .delete(self.url(&format!("/gateway/routes/{}", encode_segment(hostname))))
             .send()
             .await?;
-        check_status(&resp)?;
+        check_status(resp).await?;
         Ok(())
     }
 
     pub async fn gateway_get_config(&self) -> anyhow::Result<serde_json::Value> {
         let resp = self.http.get(self.url("/gateway/config")).send().await?;
-        check_status(&resp)?;
+        let resp = check_status(resp).await?;
         Ok(resp.json().await?)
     }
 
     pub async fn gateway_update_config(&self, config: &serde_json::Value) -> anyhow::Result<()> {
         let resp = self.http.put(self.url("/gateway/config")).json(config).send().await?;
-        check_status(&resp)?;
+        check_status(resp).await?;
         Ok(())
     }
 
@@ -445,13 +447,13 @@ impl DaemonClient {
         // The /ca/certificate endpoint doesn't require auth and returns plain text PEM.
         let url = format!("{}/api/v1/ca/certificate", self.base_url);
         let resp = reqwest::Client::new().get(&url).send().await?;
-        check_status(&resp)?;
+        let resp = check_status(resp).await?;
         Ok(resp.text().await?)
     }
 
     pub async fn ca_info(&self) -> anyhow::Result<serde_json::Value> {
         let resp = self.http.get(self.url("/ca/info")).send().await?;
-        check_status(&resp)?;
+        let resp = check_status(resp).await?;
         Ok(resp.json().await?)
     }
 
@@ -459,7 +461,7 @@ impl DaemonClient {
 
     pub async fn list_templates(&self) -> anyhow::Result<Vec<serde_json::Value>> {
         let resp = self.http.get(self.url("/templates")).send().await?;
-        check_status(&resp)?;
+        let resp = check_status(resp).await?;
         Ok(resp.json().await?)
     }
 
@@ -472,7 +474,7 @@ impl DaemonClient {
             .json(&serde_json::json!({ "path": path }))
             .send()
             .await?;
-        check_status(&resp)?;
+        let resp = check_status(resp).await?;
         Ok(resp.json().await?)
     }
 
@@ -483,7 +485,7 @@ impl DaemonClient {
             .json(&serde_json::json!({}))
             .send()
             .await?;
-        check_status(&resp)?;
+        let resp = check_status(resp).await?;
         Ok(resp.json().await?)
     }
 }
@@ -517,16 +519,53 @@ async fn json_or_error(resp: reqwest::Response) -> anyhow::Result<serde_json::Va
     anyhow::bail!("{msg}")
 }
 
-fn check_status(resp: &reqwest::Response) -> anyhow::Result<()> {
+/// Accept a 2xx response; anything else becomes an error carrying the
+/// daemon's own message (its `{"error": "..."}` body, else the text).
+async fn check_status(resp: reqwest::Response) -> anyhow::Result<reqwest::Response> {
     // Only accept 2xx. 1xx informational responses don't mean "success"
     // (e.g., 101 Switching Protocols leaves no usable body for us) — and
     // reqwest normally absorbs 100 Continue before we see it anyway.
-    if !resp.status().is_success() {
-        anyhow::bail!(
+    if resp.status().is_success() {
+        return Ok(resp);
+    }
+    let status = resp.status();
+    let text = resp.text().await.unwrap_or_default();
+    anyhow::bail!("{}", error_message(status, &text))
+}
+
+/// The daemon's error text from a failed response: the `error` field of a
+/// JSON body, else the body itself, else the status.
+fn error_message(status: reqwest::StatusCode, text: &str) -> String {
+    let from_json = serde_json::from_str::<serde_json::Value>(text)
+        .ok()
+        .and_then(|v| v.get("error").and_then(|e| e.as_str()).map(str::to_string));
+    match from_json {
+        Some(msg) => msg,
+        None if !text.trim().is_empty() => text.trim().to_string(),
+        None => format!(
             "API request failed: {} {}",
-            resp.status().as_u16(),
-            resp.status().canonical_reason().unwrap_or("Unknown")
+            status.as_u16(),
+            status.canonical_reason().unwrap_or("Unknown")
+        ),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::error_message;
+    use reqwest::StatusCode;
+
+    #[test]
+    fn error_message_is_the_daemons_own() {
+        let body = r#"{"error":"Starting web failed:\nno such image"}"#;
+        assert_eq!(
+            error_message(StatusCode::BAD_REQUEST, body),
+            "Starting web failed:\nno such image"
+        );
+        assert_eq!(error_message(StatusCode::BAD_GATEWAY, "down\n"), "down");
+        assert_eq!(
+            error_message(StatusCode::UNAUTHORIZED, ""),
+            "API request failed: 401 Unauthorized"
         );
     }
-    Ok(())
 }

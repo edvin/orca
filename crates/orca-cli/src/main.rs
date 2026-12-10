@@ -761,9 +761,23 @@ async fn cmd_stacks_list(client: &client::DaemonClient) -> anyhow::Result<()> {
 
 async fn cmd_stack_up(client: &client::DaemonClient, name: &str) -> anyhow::Result<()> {
     println!("Starting stack '{name}'...");
-    client.stack_up(name).await?;
-    println!("Stack '{name}' is up.");
-    Ok(())
+    let body = client.stack_up(name).await?;
+    let failed: Vec<&serde_json::Value> = body["hooks"]
+        .as_array()
+        .map(|hooks| hooks.iter().filter(|h| h["success"] == false).collect())
+        .unwrap_or_default();
+    if failed.is_empty() {
+        println!("Stack '{name}' is up.");
+        return Ok(());
+    }
+    for h in &failed {
+        eprintln!(
+            "Hook '{}' failed:\n{}",
+            h["hook"].as_str().unwrap_or("?"),
+            h["output"].as_str().unwrap_or("").trim()
+        );
+    }
+    anyhow::bail!("stack '{name}' is up, but {} of its orca.yaml hooks failed", failed.len())
 }
 
 async fn cmd_stack_down(client: &client::DaemonClient, name: &str) -> anyhow::Result<()> {
