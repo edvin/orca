@@ -9507,6 +9507,21 @@ mod http_tests {
     }
 
     #[tokio::test]
+    async fn a_container_or_pod_named_terminal_still_needs_a_token() {
+        for path in [
+            "/api/v1/containers/terminal",
+            "/api/v1/k8s/pods/default/terminal",
+            "/api/v1/containers//terminal",
+        ] {
+            let (status, _) = send(get(path, None)).await;
+            assert_eq!(status, StatusCode::UNAUTHORIZED, "{path} without a token");
+            let del = Request::delete(path).body(Body::empty()).unwrap();
+            let (status, _) = send(del).await;
+            assert_eq!(status, StatusCode::UNAUTHORIZED, "DELETE {path} without a token");
+        }
+    }
+
+    #[tokio::test]
     async fn authenticated_routes_refuse_a_missing_or_wrong_token() {
         for path in ["/api/v1/containers", "/api/v1/stacks", "/api/v1/stacks/web/up"] {
             let (status, _) = send(get(path, None)).await;
