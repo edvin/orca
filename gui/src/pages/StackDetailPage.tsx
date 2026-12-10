@@ -82,20 +82,19 @@ export default function StackDetailPage(props: StackDetailPageProps) {
   const saveProfiles = async (list: string[], apply: boolean) => {
     setProfilesBusy(true);
     try {
-      const r = await invoke<StackProfilesReport & { output?: { success: boolean; stderr: string } | null }>(
+      // Applying them failing rejects (the choice is saved either way).
+      const r = await invoke<StackProfilesReport>(
         "set_stack_profiles",
         { name: props.stackName, profiles: list, apply },
       );
       setProfiles(r);
-      if (r.output && !r.output.success) {
-        logError(`Could not apply profiles to ${props.stackName}`, r.output.stderr);
-        showToast(t("Could not apply: {error}", { error: r.output.stderr.trim().split("\n").pop() }), "error");
-      } else {
-        showToast(apply ? t("Profiles applied") : t("Saved. Orca starts this set from now on."), "success");
-      }
+      showToast(apply ? t("Profiles applied") : t("Saved. Orca starts this set from now on."), "success");
       void fetchStack();
     } catch (e) {
-      showToast(String(e), "error");
+      logError(`Could not apply profiles to ${props.stackName}`, String(e));
+      showToast(apply ? t("Could not apply: {error}", { error: String(e) }) : String(e), "error");
+      void refetchProfiles();
+      void fetchStack();
     }
     setProfilesBusy(false);
   };
@@ -127,21 +126,14 @@ export default function StackDetailPage(props: StackDetailPageProps) {
     setActionInProgress(true);
     let ok = false;
     try {
-      const result = await invoke(action, { name: props.stackName });
-      if (result && typeof result === "object") {
-        const output = result as any;
-        const failedHooks = ((output.hooks ?? []) as Array<{ hook: string; success: boolean; output: string }>).filter((h) => !h.success);
-        ok = output.success !== false;
-        if (!output.success) {
-          showToast(t(text.failed, { error: output.stderr || t("Unknown error") }), "error");
-        } else if (failedHooks.length > 0) {
-          for (const h of failedHooks) logError(`Stack hook failed: ${h.hook}`, h.output);
-          showToast(tn(failedHooks.length, "Stack is up, but {count} hook from orca.yaml failed. See Activity for the output.", "Stack is up, but {count} hooks from orca.yaml failed. See Activity for the output."), "error");
-        } else {
-          showToast(t(text.done), "success");
-        }
+      // A failed compose command rejects, with Compose's reason.
+      const result = await invoke<{ hooks?: Array<{ hook: string; success: boolean; output: string }> } | null>(action, { name: props.stackName });
+      ok = true;
+      const failedHooks = (result?.hooks ?? []).filter((h) => !h.success);
+      if (failedHooks.length > 0) {
+        for (const h of failedHooks) logError(`Stack hook failed: ${h.hook}`, h.output);
+        showToast(tn(failedHooks.length, "Stack is up, but {count} hook from orca.yaml failed. See Activity for the output.", "Stack is up, but {count} hooks from orca.yaml failed. See Activity for the output."), "error");
       } else {
-        ok = true;
         showToast(t(text.done), "success");
       }
       setTimeout(fetchStack, 500);
