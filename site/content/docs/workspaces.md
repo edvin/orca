@@ -34,7 +34,7 @@ Think of the workspace as two layers.
 
 **The projects** are a menu. Joining doesn't clone any of them. Each project card on the **Workspace** page shows whether it's **Running**, **Cloned** or **Not cloned**, and you set up only the ones you work on. Setting one up clones it, writes its `.env`, fills in secrets, runs its setup command once, starts the shared services it needs and starts it.
 
-The workspace file is the single source of truth. When a team lead adds a project or a hostname and pushes, everyone's Orca pulls the change the next time it starts.
+The workspace file is the single source of truth. When a team lead adds a project or a hostname and pushes, everyone's Orca fetches the change the next time it starts, and each developer reviews it and clicks **Apply update** before it takes effect on their machine. See [Review updates](#review-updates).
 
 ## What happens when you join
 
@@ -74,6 +74,18 @@ With Orca [connected to your AI tool](/docs/agents/), a developer can say *"spin
 
 > [!NOTE]
 > Only join workspaces you trust. Joining starts the services in the workspace's compose file, and setting up a project runs its setup command on your computer.
+
+## Review updates
+
+A workspace runs code on every developer's computer: the shared services' compose file and its hooks, each project's `setup:` and `start:` commands, and the gateway's certificate all come from the repository. So anyone who can push to it, or a teammate's account someone else took over, could run something on everyone's machine. Orca doesn't let a push do that on its own.
+
+Orca only **fetches** the workspace, when it starts and when you click **Update**. Your workspace folder stays at the commit you last applied. When upstream has something new, the **Workspace** page shows **The workspace has N new commits to review**, and nothing from them runs until you apply them:
+
+1. Click **Review…**. The dialog lists the new commits with their authors, the files they change, and the diff: `orca-workspace.yaml` first, then what it runs or mounts (the shared services' folder, the certificate, `orca.yaml`, compose files and scripts), then the rest.
+2. Read it. A diff too large to show is cut short, and the dialog names the files to look at in the folder with `git diff`.
+3. Click **Apply update** to bring in exactly that commit, not anything pushed since, and apply the workspace. **Skip this update** hides the banner until a newer update arrives; **Not now** keeps it.
+
+Commits you make in the workspace folder yourself count as reviewed, and so does a `git pull` you run there. AI tools can't apply an update: `update_workspace` returns what's pending and tells you to apply it on the **Workspace** page. In a terminal, `orca workspace update` prints the commits and the diff, and `orca workspace update --apply <commit>` applies it. See [Stay up to date](/docs/workspaces-join/#stay-up-to-date).
 
 ## Where next
 

@@ -64,7 +64,7 @@ Then click **Update** on the **Workspace** page. See also [Gateway: port 80 or 4
 
 ## Certificate problems
 
-**The browser says the certificate expired.** The workspace's certificate needs renewing. The team lead replaces both files in the repo and pushes; then everyone clicks **Update**. Orca applies it when it next starts, or right away with **Update**. Check a certificate's dates with:
+**The browser says the certificate expired.** The workspace's certificate needs renewing. The team lead replaces both files in the repo and pushes. Orca fetches it when it next starts, or right away with **Update**, and each developer applies it with **Review…** and **Apply update**. Check a certificate's dates with:
 
 ```bash
 openssl x509 -in certs/local.acme.dev.crt -noout -subject -dates -ext subjectAltName
@@ -195,13 +195,15 @@ Once the file is fixed, click **Update**. Until then, the routes Orca already ha
 
 ## Update fails
 
-**Update** fails at **Get the latest workspace** when `git pull --ff-only` can't fast-forward. Common causes:
+**Apply update** fails at **Get the latest workspace** when the workspace folder can't be fast-forwarded to the reviewed commit. Common causes:
 
-- You committed something to the workspace's branch yourself. Push it, or reset to the remote branch: `git -C ~/code/dev-workspace reset --hard @{upstream}` (this discards your commits).
-- The workspace folder has no remote branch, for example when you joined from a local folder you created yourself. Join again with the same path instead.
-- You're offline, or lost access to the repository.
+- You committed something to the workspace's branch yourself, and upstream has new commits too. Push yours, or reset to the remote branch: `git -C ~/code/dev-workspace reset --hard @{upstream}` (this discards your commits, and counts as applying upstream's).
+- The folder changed since the update was shown, for example you pulled or committed in a terminal. Close the dialog and click **Review…** again.
+- Files you changed but didn't commit are in the way. Commit or stash them.
 
-When Orca starts, the same pull is skipped quietly on failure and Orca keeps using the version you have.
+**Update** says *Couldn't fetch* on its first step when you're offline or lost access to the repository, and applies the workspace as it is in its folder. When the workspace folder has no remote branch (you joined from a local folder you created yourself), there's nothing to fetch, and **Update** uses the folder as it is.
+
+When Orca starts, a failed fetch is skipped quietly and Orca keeps using the version you have.
 
 ## Starting the project fails
 

@@ -19,7 +19,7 @@ This page shows how to move such a setup over without changing your projects: im
 | The shared services in the proxy's compose file | `shared.compose`: the same compose file, minus the proxy |
 | A static dashboard page listing every app | The gateway's [landing page](/docs/gateway/#the-landing-page), built from the routes, with `links` per environment from the shared stack's `orca.yaml` |
 | A JSON or YAML file the dashboard reads links from | `links` in the shared stack's `orca.yaml` |
-| "Update" or version-watch scripts that pull the repo | Orca pulls the workspace on every start; **Update** applies it at once |
+| "Update" or version-watch scripts that pull the repo | Orca fetches the workspace on every start and shows what's new; each developer reviews it and clicks **Apply update** |
 | Post-start scripts, such as creating Temporal search attributes | `hooks.after_up` in the shared stack's `orca.yaml` |
 | The proxy's stats page | The **Gateway** page in Orca |
 | Network aliases on the proxy so containers reach `https://app.<domain>` | Automatic: the gateway carries every route hostname as an alias on the workspace network |

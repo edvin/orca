@@ -87,7 +87,7 @@ If the workspace has no certificate of its own, the gateway uses Orca's certific
 Once you've joined, the **Workspace** page shows the workspace's name and description, and at the top right:
 
 - buttons that open the workspace folder in your editor, your terminal and your file manager (**Finder** on macOS), when Orca finds them;
-- **Update**, which pulls the workspace and applies it again;
+- **Update**, which fetches the workspace and applies it again, or shows what's new for you to review first;
 - **Leave**, which forgets the workspace.
 
 ### Check this machine
@@ -223,7 +223,7 @@ With Orca [connected to your AI tool](/docs/agents/), ask in plain words:
 - *"spin up billing"*
 - *"set up the CRM project and give me its URL"*
 - *"which workspace projects are running?"*
-- *"pull the latest workspace"*
+- *"is there a workspace update?"*
 
 The tool mostly uses these of Orca's tools:
 
@@ -231,7 +231,7 @@ The tool mostly uses these of Orca's tools:
 |---|---|
 | `workspace_status` | The workspace's shared services and every project: its repo, whether it's cloned and running, its URLs and which secrets are still missing. The tool uses it to find a project by name or description. |
 | `setup_project` | Runs the setup steps for a project by its key and waits for them, up to 20 minutes. Returns the URLs, or the missing secrets with links. `rerun_setup` runs the setup command again. |
-| `update_workspace` | Pulls the workspace and applies it again, like **Update**. |
+| `update_workspace` | Fetches the workspace and applies it again, like **Update**. When there are new commits, it applies nothing and returns them; you review and apply them on the **Workspace** page. |
 | `join_workspace` | Joins a workspace from scratch, so *"set me up with the Acme workspace"* works on a new machine. Your AI tool asks you first. |
 | `check_workspace` | The same check as **Check this machine** on the Workspace page. |
 | `fetch_project_secrets` | Fetches a project's secrets with your Passbolt or 1Password CLI. Only the names of the secrets reach the AI tool. |
@@ -247,7 +247,8 @@ orca workspace status                    # the workspace and its projects
 orca workspace status --json             # the same, as JSON for scripts
 orca workspace setup billing             # set up and start a project
 orca workspace setup billing --rerun-setup
-orca workspace update                    # pull the workspace and apply it
+orca workspace update                    # fetch the workspace; show new commits, or apply it again
+orca workspace update --apply <commit>   # apply the update you reviewed
 ```
 
 `orca workspace status` prints the domain, how many shared services run, registries you're not logged in to, and a line per project with its state (`running`, `cloned` or `not cloned`), its URLs when it runs, and its missing secrets when it's cloned.
@@ -256,15 +257,17 @@ orca workspace update                    # pull the workspace and apply it
 
 ## Stay up to date
 
-Every time Orca starts, it pulls the workspace with `git pull --ff-only`. When the pull brought something new, Orca applies the whole workspace, as **Update** does, so a new project, route, shared service or renewed certificate arrives without anyone doing anything. When nothing changed, it only refreshes the routes.
+Every time Orca starts, it fetches the workspace with `git fetch`, and refreshes the routes from the version you have. It doesn't apply what it fetched: a new project, route, shared service or certificate from upstream waits for you to review it, because applying it runs commands on your computer.
 
-The pull is fast-forward only: it never merges, rebases or touches your local changes. If you have commits of your own on the workspace's branch, or the pull fails for another reason (offline, no access), Orca keeps using what you have and tries again on the next start.
+When upstream has new commits, the **Workspace** page shows **The workspace has N new commits to review**. **Review…** opens the commits with their authors, the changed files and the diff, with `orca-workspace.yaml` and the files it runs or mounts first. **Apply update** fast-forwards the workspace folder to that commit (only that one, even if more was pushed since) and applies the whole workspace. **Skip this update** hides the banner until a newer update arrives. See [Review updates](/docs/workspaces/#review-updates).
 
-After a pull that brought something new, the **Workspace** page shows **Workspace updated** with the subject of each new commit, such as *Add Gravity* or *Renew the certificate*, until you dismiss it. **Update** also says how many new changes it got.
+Commits you make in the workspace folder yourself are yours, so they count as reviewed, and so does a `git pull` you run there yourself; **Update** then applies what's in the folder.
 
-When the pull can't fast-forward (you have commits of your own, the history was rewritten, or you're offline), **Update** says so on its first step and applies the workspace as it is in its folder, including any edits you made there.
+After an update is applied, the **Workspace** page shows **Workspace updated** with the subject of each new commit, such as *Add Gravity* or *Renew the certificate*, until you dismiss it.
 
-To get a change before Orca next starts, click **Update** on the **Workspace** page, run `orca workspace update`, or ask your AI tool. **Update** runs the join steps again, starting with **Get the latest workspace**, and restarts the gateway, so routes are briefly unavailable.
+When you have commits of your own and upstream has new ones too, the update can't be fast-forwarded: the dialog says so, and you rebase or reset your commits in the folder first. When Orca can't fetch (offline, no access), **Update** says so on its first step and applies the workspace as it is in its folder, including any edits you made there.
+
+To look for a change before Orca next starts, click **Update** on the **Workspace** page, run `orca workspace update`, or ask your AI tool. With nothing new to review, **Update** runs the join steps again, starting with **Get the latest workspace**, and restarts the gateway, so routes are briefly unavailable. With new commits, it shows them for review instead.
 
 If the workspace file has a mistake, the page shows **The workspace file has a problem** with the error, and **Update** to try again once it's fixed.
 

@@ -299,7 +299,7 @@ Ask *"is my Orca up to date?"* or *"update Orca"*. When you ask about a feature 
 |------|--------------|
 | `workspace_status` | The joined [workspace](/docs/workspaces/): shared services and every project, with whether it's cloned and running, its URLs and missing secrets. |
 | `setup_project` | Clone, configure and start a workspace project by its key, and return its URLs. Stops and lists missing secrets, which the developer fills in on the Workspace page. |
-| `update_workspace` | Pull the workspace file and apply it again. |
+| `update_workspace` | Fetch the workspace and apply it again. New commits from upstream aren't applied: it returns them, and you review and apply them on the Workspace page. |
 | `join_workspace` | Join a workspace by its git URL, or a folder that has it. It changes the gateway for the whole machine, so clients ask first. |
 | `check_workspace` | What this machine still needs: gateway ports, the domain, the certificate's expiry, Orca's certificate authority, registry logins, the secret manager's CLI and access to every repository, each problem with what to do. |
 | `fetch_project_secrets` | Fill in a project's secrets from Passbolt or 1Password with your own CLI. Returns which were filled; the values never reach the AI tool. |

@@ -132,7 +132,7 @@ This is the smoothest option for a team. Developers trust nothing extra, and eve
 > [!WARNING]
 > Keep the repository private. A certificate authority must revoke a certificate whose private key becomes public, which breaks every developer's setup at once.
 
-**Renewing.** Before the certificate expires, get a new one, replace both files and push. Everyone's Orca pulls and applies it when it next starts; **Update** on the **Workspace** page does it right away. A note with the expiry date in the file, as above, helps the next person. Certificates that last 90 days, like Let's Encrypt's, mean doing this every couple of months; a yearly certificate is less work.
+**Renewing.** Before the certificate expires, get a new one, replace both files and push. Everyone's Orca fetches it when it next starts (or on **Update**), and each developer applies it with **Review…** and **Apply update** on the **Workspace** page. A note with the expiry date in the file, as above, helps the next person. Certificates that last 90 days, like Let's Encrypt's, mean doing this every couple of months; a yearly certificate is less work.
 
 ### Orca's certificate authority
 
@@ -317,27 +317,28 @@ Put it in the workspace's README and your onboarding page, with the plain git UR
 1. **Pilot it** with one or two developers on different machines and operating systems. They'll find what works on yours by accident: a tool missing from `PATH`, a Passbolt entry not shared with their group, a setup command that prompts.
 2. **Tell the team what changes.** Ports 80 and 443 must be free, so anything that used them, such as an old proxy stack, has to stop first. Say which hostnames, if any, change.
 3. **Share the link**, and how to fill in secrets, by hand or with [the Passbolt CLI](/docs/workspaces-secrets/#passbolt-go-passbolt-cli).
-4. **Collect problems in one place** for the first week, and fix them in the workspace file. Everyone gets the fixes on their next Orca start.
+4. **Collect problems in one place** for the first week, and fix them in the workspace file. Everyone gets the fixes to review and apply on their next Orca start.
 
 ## Maintain it
 
-Edit `orca-workspace.yaml`, push, and the change reaches everyone:
+Edit `orca-workspace.yaml`, push, and the change reaches everyone once they've looked at it:
 
-- **When Orca starts**, it pulls the workspace (fast-forward only) and refreshes the routes. New and changed projects and routes appear without anyone doing anything.
-- **Changes reach everyone when their Orca next starts**, all of them: projects, routes, `compose.yaml`, the network, the domain and the certificate. To hurry it along, ask the team to click **Update** on the **Workspace** page, or to run `orca workspace update`.
+- **When Orca starts**, it fetches the workspace and refreshes the routes from the version each developer has. It doesn't apply what it fetched.
+- **Each developer reviews and applies the change**: the **Workspace** page shows the new commits, their diff, and **Apply update**. Everything waits for that: projects, routes, `compose.yaml`, the network, the domain and the certificate. A push can't run anything on a teammate's machine by itself. See [Review updates](/docs/workspaces/#review-updates).
+- To hurry it along, ask the team to click **Update** on the **Workspace** page, or to run `orca workspace update`. Write commit messages that say what changed and why: they're what your team reads before applying.
 
 Common changes:
 
 | Change | What to do | What developers notice |
 |---|---|---|
 | Add a project | Add it under `projects`. | A new **Not cloned** card. |
-| Add or change a route | Edit `routes`. | The hostname works on the next start. |
-| Add a shared service | Add it to `compose.yaml`, and a route if it has a page. | It starts when each Orca next starts, or on **Update**. |
+| Add or change a route | Edit `routes`. | The hostname works once they apply the update. |
+| Add a shared service | Add it to `compose.yaml`, and a route if it has a page. | It starts once they apply the update. |
 | Change a setup command | Edit `setup`. | It doesn't rerun by itself; tell people to click **Run setup again** if they need it. |
 | Rename a project's key | Rename it, and set `path` to the old folder name. | Without `path`, the project looks **Not cloned** and setup would clone it again into a new folder. Its setup command also runs again once. |
 | Remove a project | Delete its entry. | The card and its routes go away. Clones, `.env` files and containers stay on each machine. |
 | Move routes into the project's `orca.yaml` | Remove them from the workspace file in the same change. | Nothing, if the hostnames stay the same. See [Conflicts](/docs/workspaces-routes/#conflicts). |
-| Renew the certificate | Replace both files. | Nothing. |
+| Renew the certificate | Replace both files. | An update to apply; then nothing. |
 
 Keep comments in the file: why a route exists, when the certificate expires, which secrets a project still lacks. It's the team's documentation of its local environment.
 

@@ -143,7 +143,7 @@ A [workspace](/docs/workspaces/) sets up a team's local environment from one rep
 | `orca workspace setup <project>` | Clone, configure and start a project. `--rerun-setup` runs its setup command again. |
 | `orca workspace folder <project> <folder>` | Use a checkout you already have for a project, whatever its folder is called. `--reset` forgets the choice, and Orca looks for the project again. |
 | `orca workspace clone-into <folder>` | Clone new projects into this folder on your machine, in place of the workspace file's. `--reset` goes back to it. |
-| `orca workspace update` | Pull the workspace and apply it again. |
+| `orca workspace update` | Fetch the workspace. New commits are printed with their diff for you to review, and not applied; with nothing new, the workspace is applied again. `--apply <commit>` applies the update you reviewed. |
 | `orca workspace leave` | Forget the workspace, remove its routes and put the gateway's domain and certificate back. |
 | `orca workspace import-haproxy <file>` | Print workspace routes for an HAProxy config. `--domain` shortens hostnames under it. |
 

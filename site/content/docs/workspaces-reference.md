@@ -133,7 +133,7 @@ What Orca does with it:
 - With a `gateway` section but no `certificate`, the gateway uses Orca's own certificate authority (the **Orca CA (automatic)** mode), which issues a certificate per hostname.
 - Without a `gateway` section, Orca keeps the gateway's current domain and TLS mode, and only makes sure it runs.
 
-These are the gateway's settings for the whole machine, not only for the workspace. Orca reads the certificate files when it applies the workspace, so a renewed certificate takes effect after **Update**. See [Choose a domain and certificate](/docs/workspaces-create/#4-choose-a-domain-and-certificate).
+These are the gateway's settings for the whole machine, not only for the workspace. Orca reads the certificate files when it applies the workspace, so a renewed certificate takes effect once each developer has reviewed and applied the update. See [Choose a domain and certificate](/docs/workspaces-create/#4-choose-a-domain-and-certificate).
 
 Rules:
 

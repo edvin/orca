@@ -131,7 +131,7 @@ routes:
         "Shared services as a compose file, started on join and per project as needed",
         "Your own domain, with a real wildcard certificate or Orca's own",
         "Projects reuse an existing checkout, or clone with each developer's own git access",
-        "Everyone's Orca pulls the workspace on start, so new projects show up by themselves",
+        "Everyone's Orca fetches the workspace on start and shows what changed, applied once they've reviewed it",
       ])}</ul>
       <a class="link-arrow" href="/docs/workspaces-reference/">The file, key by key ${ICONS.arrow}</a>
     </div>
@@ -237,7 +237,7 @@ routes:
         ["Where do secrets end up?", "Only in each project's <code>.env</code> on the developer's own computer, created readable only by them. The workspace repo holds references to your password manager, never values."],
         ["Do we need a certificate?", "No. Without one, Orca's own certificate authority signs your domain's names, and Orca trusts it on first start. If your domain resolves to 127.0.0.1 in public DNS, a real wildcard certificate in the repo also works in tools that ignore the system's trust store."],
         ["Does it work without AI?", "Yes. The Workspace page and the <code>orca workspace</code> commands do everything; the AI tools use the same steps."],
-        ["What does joining run on my machine?", "The shared services' compose file, and each project's setup command when you set it up. Only join workspaces from people you trust, as you would only run their scripts."],
+        ["What does joining run on my machine?", "The shared services' compose file, and each project's setup command when you set it up. Only join workspaces from people you trust, as you would only run their scripts. Later changes are shown to each developer, commits and diff, and only applied when they click Apply."],
         ["Which platforms?", "macOS, Windows and Linux, wherever Orca runs. Git uses each developer's own SSH keys or credential helper."],
       ]
         .map(([q, a]) => `<details class="faq-item"><summary>${esc(q)}</summary><p>${a}</p></details>`)
