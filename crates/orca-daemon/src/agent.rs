@@ -276,12 +276,11 @@ async fn run_tool(
         "remove_container" => {
             let id = get_str(&arguments, "id")?;
             let force = arguments.get("force").and_then(|v| v.as_bool()).unwrap_or(false);
-            state
-                .rt()
-                .await
-                .remove_container(id, force)
-                .await
-                .map_err(|e| e.to_string())?;
+            // Not through the API route: it has no `force`. Like it, the
+            // disk usage it freed is recomputed.
+            let rt = state.rt().await;
+            rt.remove_container(id, force).await.map_err(|e| e.to_string())?;
+            rt.forget_disk();
             Ok(json!({ "status": "removed" }))
         }
 
@@ -374,18 +373,17 @@ async fn run_tool(
         "remove_image" => {
             let id = get_str(&arguments, "id")?;
             let force = arguments.get("force").and_then(|v| v.as_bool()).unwrap_or(false);
-            ImageManager::remove(state.rt().await.as_ref(), id, force)
+            // Not through the API route: it has no `force`. Like it, the
+            // disk usage it freed is recomputed.
+            let rt = state.rt().await;
+            ImageManager::remove(rt.as_ref(), id, force)
                 .await
                 .map_err(|e| e.to_string())?;
+            rt.forget_disk();
             Ok(json!({ "status": "removed" }))
         }
 
-        "prune_images" => {
-            let result = ImageManager::prune(state.rt().await.as_ref())
-                .await
-                .map_err(|e| e.to_string())?;
-            Ok(serde_json::to_value(result).unwrap_or_default())
-        }
+        "prune_images" => api(state, "POST", "/images/prune", None).await,
 
         // === Compose Stacks ===
         "list_stacks" => {
@@ -413,14 +411,13 @@ async fn run_tool(
         }
 
         "compose_down" => {
-            let name = get_str(&arguments, "name")?;
-            let (dir, config) = resolve_stack_dir(state, name).await?;
-            let output =
-                orca_core::compose::ComposeRunner::compose_down(state.rt().await.as_ref(), &dir, config.as_deref())
-                    .await
-                    .map_err(|e| e.to_string())?;
-            crate::api::compose_check(&format!("Removing {name}"), &output)?;
-            Ok(serde_json::to_value(output).unwrap_or_default())
+            api(
+                state,
+                "POST",
+                &format!("/stacks/{}/down", seg(&arguments, "name")?),
+                None,
+            )
+            .await
         }
 
         // === Volumes & Networks ===
