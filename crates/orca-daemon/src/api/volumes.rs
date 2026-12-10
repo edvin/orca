@@ -17,6 +17,7 @@ use serde::Deserialize;
 
 use crate::state::AppState;
 
+use super::system::HealthQuery;
 use super::*;
 
 pub(super) fn routes() -> Router<Arc<AppState>> {
