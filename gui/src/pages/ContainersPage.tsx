@@ -263,16 +263,20 @@ export default function ContainersPage(props: ContainersPageProps) {
     setStackActionInProgress(null);
   };
 
-  const deleteStack = async (name: string) => {
-    if (!await confirmDanger(t("Delete stack"), t("Delete stack \"{name}\"? This will stop and remove all containers in the stack.", { name }))) return;
+  const removeStack = async (name: string) => {
+    if (!await confirmDanger({
+      title: t("Remove stack {name}?", { name }),
+      message: t("This stops and removes the stack's containers and networks (docker compose down). Volumes and the compose files are kept, so Start creates the containers again."),
+      confirmLabel: t("Remove stack"),
+    })) return;
     setStackActionInProgress(name);
     try {
       await invoke("compose_down", { name });
       showToast(t("Stack \"{name}\" removed", { name }), "success");
       await refresh();
     } catch (err) {
-      logError(`Failed to delete stack: ${err}`, `Stack "${name}"`);
-      showToast(t("Failed to delete stack: {error}", { error: String(err) }), "error");
+      logError(`Failed to remove stack: ${err}`, `Stack "${name}"`);
+      showToast(t("Removing the stack failed: {error}", { error: String(err) }), "error");
     }
     setStackActionInProgress(null);
   };
@@ -954,7 +958,7 @@ export default function ContainersPage(props: ContainersPageProps) {
                   </button>
                 }
               >
-                <button class="action-icon action-icon-stop" onClick={(e) => doStackAction("stop_stack", group.name, e)} disabled={isLoading()} title={t("Stop {name}", { name: group.name })}>
+                <button class="action-icon action-icon-stop" onClick={(e) => doStackAction("stop_stack", group.name, e)} disabled={isLoading()} title={t("Stop {name}. Its containers are kept.", { name: group.name })}>
                   <svg width="11" height="11" viewBox="0 0 24 24" fill="currentColor"><rect x="4" y="4" width="16" height="16" rx="3" /></svg>
                 </button>
               </Show>
@@ -978,8 +982,8 @@ export default function ContainersPage(props: ContainersPageProps) {
                       <MenuIcon><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></MenuIcon> {t("Pull images")}
                     </button>
                     <div class="dropdown-divider" />
-                    <button class="dropdown-item dropdown-item-danger ctr-menu-item" onClick={() => { deleteStack(group.name); setMenuOpen(null); }}>
-                      <MenuIcon><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></MenuIcon> {t("Delete stack")}
+                    <button class="dropdown-item dropdown-item-danger ctr-menu-item" title={t("Stop and remove the stack's containers (docker compose down). Volumes are kept.")} onClick={() => { removeStack(group.name); setMenuOpen(null); }}>
+                      <MenuIcon><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></MenuIcon> {t("Remove stack")}
                     </button>
                   </div>
                 </Show>

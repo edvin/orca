@@ -147,7 +147,7 @@ function Overview(props: Props) {
   const urls = () => instanceUrls(props.inst.routes);
   const envPath = () => `${props.inst.path}/.orca/env`;
   const actionLabel = (a: string) =>
-    ({ up: t("Start"), down: t("Stop"), remove: t("Remove"), shared_up: t("Start shared"), shared_down: t("Stop shared") } as Record<string, string>)[a] ?? a;
+    ({ up: t("Start"), down: t("Stop"), remove: t("Remove"), shared_up: t("Start shared"), shared_down: t("Remove shared") } as Record<string, string>)[a] ?? a;
 
   return (
     <>

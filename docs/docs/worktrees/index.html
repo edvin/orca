@@ -108,7 +108,7 @@
 <p>Which services are shared, their data defaults, <code>start</code>, <code>idle_stop</code> and <code>max_running</code> are read from the main checkout. The rest (<code>dev.instance</code> and <code>dev.naming</code>) is read from each worktree&#39;s own <code>orca.yaml</code>, so a branch can add a service, an environment variable or a hook without touching the main branch. An <code>orca.local.yaml</code> next to it is merged on top, for settings that differ per machine.</p>
 <h2 id="shared-and-per-instance-services"><a class="anchor" href="#shared-and-per-instance-services" aria-hidden="true" tabindex="-1">#</a>Shared and per-instance services</h2>
 <p>The shared stack starts with the first instance, or with <strong>Start shared</strong> on the Worktrees page. Orca waits until its services are healthy before it starts an instance.</p>
-<p><strong>Stop shared</strong> stops the shared stack and keeps its data volumes. Running instances lose their database until it starts again.</p>
+<p><strong>Remove shared</strong> stops and removes the shared stack's containers (<code>docker compose down</code>) and keeps its data volumes; <strong>Start shared</strong> creates them again. Running instances lose their database until it starts again.</p>
 <p>To keep instances apart, Orca adjusts the per-instance services in the override:</p>
 <ul>
 <li>Services built from your repository get their own image tag per instance, so instances never overwrite each other&#39;s build.</li>

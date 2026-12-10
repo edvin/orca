@@ -498,8 +498,8 @@ export default function ProjectsPage(props: Props) {
                       when={p().shared.some((s) => s.status === "running")}
                       fallback={<button class="btn btn-sm" disabled={sharedBusy()} onClick={() => sharedAction(p(), true)}>{t("Start shared")}</button>}
                     >
-                      <button class="btn btn-sm btn-outline" disabled={sharedBusy()} onClick={() => sharedAction(p(), false)} title={t("Instances lose their database until it starts again")}>
-                        {t("Stop shared")}
+                      <button class="btn btn-sm btn-outline" disabled={sharedBusy()} onClick={() => sharedAction(p(), false)} title={t("Stops and removes the shared services' containers (docker compose down). Their data volumes are kept. Instances lose their database until it starts again.")}>
+                        {t("Remove shared")}
                       </button>
                     </Show>
                   </div>

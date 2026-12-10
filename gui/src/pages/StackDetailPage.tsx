@@ -35,7 +35,8 @@ type StackTab = "services" | "logs" | "compose" | "orca";
 /** What each stack action's toasts say. */
 const STACK_ACTION_TEXT = {
   compose_up: { done: msg("Stack started"), failed: msg("Starting the stack failed: {error}") },
-  compose_down: { done: msg("Stack stopped"), failed: msg("Stopping the stack failed: {error}") },
+  stop_stack: { done: msg("Stack stopped"), failed: msg("Stopping the stack failed: {error}") },
+  compose_down: { done: msg("Stack removed"), failed: msg("Removing the stack failed: {error}") },
   restart_stack: { done: msg("Stack restarted"), failed: msg("Restarting the stack failed: {error}") },
   compose_pull: { done: msg("Images pulled"), failed: msg("Pulling the images failed: {error}") },
 };
@@ -137,7 +138,7 @@ export default function StackDetailPage(props: StackDetailPageProps) {
         showToast(t(text.done), "success");
       }
       setTimeout(fetchStack, 500);
-      if (action === "compose_up" || action === "compose_down") setTimeout(() => void refetchProfiles(), 600);
+      if (action !== "restart_stack" && action !== "compose_pull") setTimeout(() => void refetchProfiles(), 600);
     } catch (err) {
       logError(`Failed to ${action.replace(/_/g, " ")} stack: ${err}`, `Stack "${props.stackName}"`);
       showToast(t(text.failed, { error: String(err) }), "error");
@@ -261,17 +262,9 @@ export default function StackDetailPage(props: StackDetailPageProps) {
                 <Show when={s().status === "Running"}>
                   <button
                     class="btn btn-sm"
-                    onClick={async () => {
-                      const ok = await confirmDanger({
-                        title: t("Compose down"),
-                        message: t("This will stop and remove the stack's containers. Continue?"),
-                        confirmLabel: t("Down"),
-                      });
-                      if (!ok) return;
-                      doStackAction("compose_down");
-                    }}
+                    onClick={() => doStackAction("stop_stack")}
                     disabled={actionInProgress()}
-                    title={t("Stop stack")}
+                    title={t("Stop the stack's containers. They're kept, and Start runs them again.")}
                   >
                     &#9632; {t("Stop")}
                   </button>
@@ -302,6 +295,22 @@ export default function StackDetailPage(props: StackDetailPageProps) {
                     title={t("Pull images")}
                   >
                     &#8595; {t("Pull")}
+                  </button>
+                  <button
+                    class="btn btn-sm"
+                    onClick={async () => {
+                      const ok = await confirmDanger({
+                        title: t("Remove stack {name}?", { name: props.stackName }),
+                        message: t("This stops and removes the stack's containers and networks (docker compose down). Volumes and the compose files are kept, so Start creates the containers again."),
+                        confirmLabel: t("Remove stack"),
+                      });
+                      if (!ok) return;
+                      doStackAction("compose_down");
+                    }}
+                    disabled={actionInProgress()}
+                    title={t("Stop and remove the stack's containers (docker compose down). Volumes are kept.")}
+                  >
+                    {t("Remove")}
                   </button>
                 </Show>
               </div>
