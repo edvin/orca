@@ -2804,5 +2804,7 @@
   "Stop and remove the stack's containers (docker compose down). Volumes are kept.": "停止并移除堆栈的容器（docker compose down）。卷会保留。",
   "Stops and removes the shared services' containers (docker compose down). Their data volumes are kept. Instances lose their database until it starts again.": "停止并移除共享服务的容器（docker compose down）。其数据卷会保留。在它再次启动之前，实例将无法使用数据库。",
   "Stack removed": "堆栈已移除",
-  "Stop the stack's containers. They're kept, and Start runs them again.": "停止堆栈的容器。容器会保留，启动会再次运行它们。"
+  "Stop the stack's containers. They're kept, and Start runs them again.": "停止堆栈的容器。容器会保留，启动会再次运行它们。",
+  "Couldn't load the gateway settings": "无法加载网关设置",
+  "Saving is off until they load, so the defaults can't replace your settings.": "在加载完成之前无法保存，以免默认值覆盖你的设置。"
 }

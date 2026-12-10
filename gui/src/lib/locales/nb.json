@@ -3161,5 +3161,7 @@
   "Stop and remove the stack's containers (docker compose down). Volumes are kept.": "Stopp og fjern stackens containere (docker compose down). Volumene beholdes.",
   "Stops and removes the shared services' containers (docker compose down). Their data volumes are kept. Instances lose their database until it starts again.": "Stopper og fjerner containerne til de delte tjenestene (docker compose down). Datavolumene beholdes. Instansene mister databasen sin til den starter igjen.",
   "Stack removed": "Stacken er fjernet",
-  "Stop the stack's containers. They're kept, and Start runs them again.": "Stopp stackens containere. De beholdes, og Start kjører dem igjen."
+  "Stop the stack's containers. They're kept, and Start runs them again.": "Stopp stackens containere. De beholdes, og Start kjører dem igjen.",
+  "Couldn't load the gateway settings": "Kunne ikke laste inn gateway-innstillingene",
+  "Saving is off until they load, so the defaults can't replace your settings.": "Lagring er av til de er lastet inn, så standardverdiene ikke kan erstatte innstillingene dine."
 }

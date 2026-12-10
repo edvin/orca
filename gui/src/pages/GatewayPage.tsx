@@ -130,6 +130,9 @@ export default function GatewayPage(props: GatewayPageProps) {
   const [cfgCustomKeySet, setCfgCustomKeySet] = createSignal(false);
   const [cfgSaving, setCfgSaving] = createSignal(false);
   const [cfgLoaded, setCfgLoaded] = createSignal(false);
+  // Why the configuration couldn't be read. The form stays hidden then: its
+  // defaults saved over the real configuration would replace it.
+  const [cfgError, setCfgError] = createSignal<string | null>(null);
   const [portConflicts, setPortConflicts] = createSignal<string[]>([]);
   const [checkingPorts, setCheckingPorts] = createSignal(false);
   const [statusLoaded, setStatusLoaded] = createSignal(false);
@@ -158,11 +161,15 @@ export default function GatewayPage(props: GatewayPageProps) {
       setCfgCustomCert(config.custom_cert || "");
       setCfgCustomKey("");
       setCfgCustomKeySet(!!config.custom_key_set);
+      setCfgError(null);
       setCfgLoaded(true);
-    } catch { setCfgLoaded(true); }
+    } catch (e) {
+      if (!cfgLoaded()) setCfgError(String(e));
+    }
   };
 
   const saveConfig = async () => {
+    if (!cfgLoaded()) return;
     setCfgSaving(true);
     try {
       const r = await invoke<{ restarted?: boolean }>("gateway_update_config", {
@@ -1404,7 +1411,18 @@ export default function GatewayPage(props: GatewayPageProps) {
 
       {/* ============ TAB 3: Settings ============ */}
       <Show when={activeTab() === "settings"}>
-        <Show when={cfgLoaded()} fallback={<SkeletonCard height="200px" />}>
+        <Show when={cfgLoaded()} fallback={
+          <Show when={cfgError()} fallback={<SkeletonCard height="200px" />}>
+            {(err) => (
+              <div class="card" role="alert" style={{ padding: "20px", display: "flex", "flex-direction": "column", gap: "10px", "align-items": "flex-start" }}>
+                <div style={{ "font-size": "13px", "font-weight": "600", color: "#f85149" }}>{t("Couldn't load the gateway settings")}</div>
+                <div class="selectable mono" style={{ "font-size": "12px", color: "#8b949e", "white-space": "pre-wrap" }}>{err()}</div>
+                <div style={{ "font-size": "12px", color: "#8b949e" }}>{t("Saving is off until they load, so the defaults can't replace your settings.")}</div>
+                <button class="btn btn-primary" onClick={() => { setCfgError(null); void loadConfig(); }}>{t("Retry")}</button>
+              </div>
+            )}
+          </Show>
+        }>
           <div class="card" style={{ padding: "20px" }}>
             <h3 class="gw-settings-heading gw-settings-heading-first">{t("Domain and ports")}</h3>
             <div class="form-group">
@@ -1463,7 +1481,7 @@ export default function GatewayPage(props: GatewayPageProps) {
             </Show>
 
             <div style={{ display: "flex", "align-items": "center", "justify-content": "space-between", "margin-top": "16px" }}>
-              <button class="btn btn-primary" onClick={saveConfig} disabled={cfgSaving()}>
+              <button class="btn btn-primary" onClick={saveConfig} disabled={cfgSaving() || !cfgLoaded()}>
                 {cfgSaving() ? t("Saving...") : t("Save settings")}
               </button>
               <span style={{ "font-size": "11px", color: "#6e7681" }}>{t("Changes may require restarting the gateway")}</span>

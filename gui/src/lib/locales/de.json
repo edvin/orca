@@ -3159,5 +3159,7 @@
   "Stop and remove the stack's containers (docker compose down). Volumes are kept.": "Die Container des Stacks stoppen und entfernen (docker compose down). Volumes bleiben erhalten.",
   "Stops and removes the shared services' containers (docker compose down). Their data volumes are kept. Instances lose their database until it starts again.": "Stoppt und entfernt die Container der gemeinsamen Dienste (docker compose down). Ihre Daten-Volumes bleiben erhalten. Instanzen verlieren ihre Datenbank, bis sie wieder läuft.",
   "Stack removed": "Stack entfernt",
-  "Stop the stack's containers. They're kept, and Start runs them again.": "Die Container des Stacks stoppen. Sie bleiben erhalten, und Starten führt sie wieder aus."
+  "Stop the stack's containers. They're kept, and Start runs them again.": "Die Container des Stacks stoppen. Sie bleiben erhalten, und Starten führt sie wieder aus.",
+  "Couldn't load the gateway settings": "Die Gateway-Einstellungen konnten nicht geladen werden",
+  "Saving is off until they load, so the defaults can't replace your settings.": "Speichern ist deaktiviert, bis sie geladen sind, damit die Standardwerte deine Einstellungen nicht ersetzen."
 }

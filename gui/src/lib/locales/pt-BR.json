@@ -3162,5 +3162,7 @@
   "Stop and remove the stack's containers (docker compose down). Volumes are kept.": "Parar e remover os contêineres da stack (docker compose down). Os volumes são mantidos.",
   "Stops and removes the shared services' containers (docker compose down). Their data volumes are kept. Instances lose their database until it starts again.": "Para e remove os contêineres dos serviços compartilhados (docker compose down). Os volumes de dados são mantidos. As instâncias perdem o banco de dados até que ele inicie de novo.",
   "Stack removed": "Stack removida",
-  "Stop the stack's containers. They're kept, and Start runs them again.": "Parar os contêineres da stack. Eles são mantidos, e Iniciar os executa de novo."
+  "Stop the stack's containers. They're kept, and Start runs them again.": "Parar os contêineres da stack. Eles são mantidos, e Iniciar os executa de novo.",
+  "Couldn't load the gateway settings": "Não foi possível carregar as configurações do gateway",
+  "Saving is off until they load, so the defaults can't replace your settings.": "Salvar fica desativado até que carreguem, para que os valores padrão não substituam suas configurações."
 }

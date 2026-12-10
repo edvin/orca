@@ -2802,5 +2802,7 @@
   "Stop and remove the stack's containers (docker compose down). Volumes are kept.": "スタックのコンテナを停止して削除します (docker compose down)。ボリュームは残ります。",
   "Stops and removes the shared services' containers (docker compose down). Their data volumes are kept. Instances lose their database until it starts again.": "共有サービスのコンテナを停止して削除します (docker compose down)。データボリュームは残ります。再び起動するまで、インスタンスはデータベースを使えません。",
   "Stack removed": "スタックを削除しました",
-  "Stop the stack's containers. They're kept, and Start runs them again.": "スタックのコンテナを停止します。コンテナは残り、起動すると再び実行されます。"
+  "Stop the stack's containers. They're kept, and Start runs them again.": "スタックのコンテナを停止します。コンテナは残り、起動すると再び実行されます。",
+  "Couldn't load the gateway settings": "ゲートウェイの設定を読み込めませんでした",
+  "Saving is off until they load, so the defaults can't replace your settings.": "読み込まれるまで保存は無効です。既定値で設定が上書きされるのを防ぐためです。"
 }
