@@ -5,6 +5,7 @@ import Dropdown from "./Dropdown";
 import Spinner from "./Spinner";
 import YamlEditor from "./YamlEditor";
 import { msg, t } from "../lib/i18n";
+import Modal from "./Modal";
 
 interface PortMapping {
   host: string;
@@ -374,18 +375,17 @@ export default function ComposeWizard(props: ComposeWizardProps) {
   ];
 
   return (
-    <div class="modal-overlay"
-      onMouseDown={(e) => { (e.currentTarget as any).__mdTarget = e.target; }}
-      onClick={(e) => { if ((e.currentTarget as any).__mdTarget === e.target && (e.target as HTMLElement).classList.contains("modal-overlay") && !deploying() && !saving()) props.onClose(); }}>
-      <div class="modal-dialog" style={{ "max-width": "900px", height: "85vh", display: "flex", "flex-direction": "column" }}>
-        <div class="modal-header">
-          <h2 class="modal-title">
-            {step() === 1 && t("Create compose stack — Name")}
-            {step() === 2 && t("Create compose stack — Services")}
-            {step() === 3 && t("Create compose stack — Review & Deploy")}
-          </h2>
-          <button class="modal-close" onClick={() => { if (!deploying() && !saving()) props.onClose(); }}>{"\u00d7"}</button>
-        </div>
+    <Modal
+      onClose={() => props.onClose()}
+      busy={deploying() || saving()}
+      style={{ "max-width": "900px", height: "85vh", display: "flex", "flex-direction": "column" }}
+      title={<>
+        {step() === 1 && t("Create compose stack — Name")}
+        {step() === 2 && t("Create compose stack — Services")}
+        {step() === 3 && t("Create compose stack — Review & Deploy")}
+      </>}
+      raw
+    >
 
         {/* Step indicators */}
         <div style={{ display: "flex", gap: "4px", padding: "0 20px 12px", "align-items": "center" }}>
@@ -792,7 +792,6 @@ export default function ComposeWizard(props: ComposeWizardProps) {
             </button>
           </Show>
         </div>
-      </div>
-    </div>
+    </Modal>
   );
 }

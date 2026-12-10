@@ -7,6 +7,7 @@ import { containerStateLabel, formatPorts } from "../lib/format";
 import { showToast } from "../components/Toast";
 import { t, tn, msg } from "../lib/i18n";
 import LogViewer from "../components/LogViewer";
+import Modal from "../components/Modal";
 import Spinner from "../components/Spinner";
 import Breadcrumb from "../components/Breadcrumb";
 import YamlEditor from "../components/YamlEditor";
@@ -700,14 +701,12 @@ export default function StackDetailPage(props: StackDetailPageProps) {
       {/* Log viewer modal */}
       <Show when={logsFor()}>
         {(lf) => (
-          <div
-            class="modal-overlay"
-            onClick={(e) => {
-              if (
-                (e.target as HTMLElement).classList.contains("modal-overlay")
-              )
-                setLogsFor(null);
-            }}
+          <Modal
+            onClose={() => setLogsFor(null)}
+            noHeader
+            raw
+            class="modal-bare"
+            aria-label={t("Logs: {name}", { name: lf().name })}
           >
             <div
               style={{
@@ -722,7 +721,7 @@ export default function StackDetailPage(props: StackDetailPageProps) {
                 onClose={() => setLogsFor(null)}
               />
             </div>
-          </div>
+          </Modal>
         )}
       </Show>
     </div>

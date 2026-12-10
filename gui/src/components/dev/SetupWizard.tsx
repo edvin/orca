@@ -11,6 +11,7 @@ import { DataSection, ProfilesSection, ReachSection, SharedSection, TopologyPrev
 import type { SectionProps } from "./SetupSections";
 import T from "../T";
 import { msg, t } from "../../lib/i18n";
+import Modal from "../Modal";
 
 interface Props {
   project: DevProject;
@@ -65,21 +66,19 @@ export default function SetupWizard(props: Props) {
   });
 
   return (
-    <div class="modal-overlay" onClick={props.onClose}>
-      <div class="modal-dialog dev-wizard" onClick={(e) => e.stopPropagation()}>
-        <div class="modal-header">
-          <div>
-            <div class="modal-title">{t("Set up {project} for worktrees", { project: props.project.id })}</div>
-            <div style={{ "font-size": "12px", color: "#8b949e", "margin-top": "3px" }}>
-              <T
-                text="Saved as the {section} section of orca.yaml, so teammates and every worktree get the same setup."
-                section={<span class="mono">dev:</span>}
-              />{" "}
-              <HelpLink path="/docs/worktrees/#the-setup-wizard" />
-            </div>
-          </div>
-          <button class="modal-close" onClick={props.onClose}>×</button>
-        </div>
+    <Modal
+      class="dev-wizard"
+      onClose={props.onClose}
+      title={t("Set up {project} for worktrees", { project: props.project.id })}
+      subtitle={<>
+        <T
+          text="Saved as the {section} section of orca.yaml, so teammates and every worktree get the same setup."
+          section={<span class="mono">dev:</span>}
+        />{" "}
+        <HelpLink path="/docs/worktrees/#the-setup-wizard" />
+      </>}
+      raw
+    >
         <Show when={error()}>
           <div class="dev-error" style={{ margin: "16px" }}>{error()}</div>
         </Show>
@@ -136,8 +135,7 @@ export default function SetupWizard(props: Props) {
             </Show>
           </div>
         </Show>
-      </div>
-    </div>
+    </Modal>
   );
 }
 

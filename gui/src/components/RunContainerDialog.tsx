@@ -5,6 +5,7 @@ import Spinner from "./Spinner";
 import Dropdown from "./Dropdown";
 import { t } from "../lib/i18n";
 import T from "./T";
+import Modal from "./Modal";
 
 interface RunContainerDialogProps {
   onClose: () => void;
@@ -26,17 +27,7 @@ export default function RunContainerDialog(props: RunContainerDialogProps) {
   // don't write to signals after the dialog is closed.
   let disposed = false;
 
-  const handleEscape = (e: KeyboardEvent) => {
-    if (e.key === "Escape" && stage() === "form") {
-      if (showTagSuggestions()) {
-        setShowTagSuggestions(false);
-      } else {
-        props.onClose();
-      }
-    }
-  };
   onMount(() => {
-    document.addEventListener("keydown", handleEscape);
     // Fetch available networks
     (async () => {
       try {
@@ -57,7 +48,6 @@ export default function RunContainerDialog(props: RunContainerDialogProps) {
   });
   onCleanup(() => {
     disposed = true;
-    document.removeEventListener("keydown", handleEscape);
     if (tagFetchTimer) clearTimeout(tagFetchTimer);
   });
 
@@ -142,6 +132,12 @@ export default function RunContainerDialog(props: RunContainerDialogProps) {
 
   const handleImageKeyDown = (e: KeyboardEvent) => {
     if (!showTagSuggestions()) return;
+    // Escape closes the suggestions first, the dialog on the next press.
+    if (e.key === "Escape") {
+      e.preventDefault();
+      setShowTagSuggestions(false);
+      return;
+    }
     const tags = tagSuggestions();
     if (tags.length === 0) return;
 
@@ -230,32 +226,23 @@ export default function RunContainerDialog(props: RunContainerDialogProps) {
     }
   };
 
-  let mouseDownOnOverlay = false;
-  const handleOverlayMouseDown = (e: MouseEvent) => {
-    mouseDownOnOverlay = (e.target as HTMLElement).classList.contains("modal-overlay");
-  };
-  const handleOverlayClick = (e: MouseEvent) => {
-    if (mouseDownOnOverlay && (e.target as HTMLElement).classList.contains("modal-overlay") && stage() === "form") {
-      props.onClose();
-    }
-    mouseDownOnOverlay = false;
-  };
+  // Pulling, creating, starting: nothing closes it. Escape and the overlay
+  // close only the form; an error closes with its buttons.
+  const working = () => stage() !== "form" && stage() !== "error";
 
   return (
-    <div class="modal-overlay" data-own-escape onMouseDown={handleOverlayMouseDown} onClick={handleOverlayClick}>
-      <div class="modal-dialog" style={{ width: "760px", "max-width": "92vw" }}>
-        <div class="modal-header">
-          <div class="modal-head-main">
-            <span class="modal-icon"><svg viewBox="0 0 24 24"><path d="M12 2l9 5v10l-9 5-9-5V7z" /><path d="M3 7l9 5 9-5M12 12v10" /></svg></span>
-            <div>
-              <h2 class="modal-title">{t("Run container")}</h2>
-              <div class="modal-subtitle">{t("Orca pulls the image if it isn't here yet, then creates and starts the container.")}</div>
-            </div>
-          </div>
-          <Show when={stage() === "form" || stage() === "error"}>
-            <button class="modal-close" onClick={() => props.onClose()}>{"\u00d7"}</button>
-          </Show>
-        </div>
+    <Modal
+      onClose={() => props.onClose()}
+      style={{ width: "760px", "max-width": "92vw" }}
+      icon={<svg viewBox="0 0 24 24"><path d="M12 2l9 5v10l-9 5-9-5V7z" /><path d="M3 7l9 5 9-5M12 12v10" /></svg>}
+      title={t("Run container")}
+      subtitle={t("Orca pulls the image if it isn't here yet, then creates and starts the container.")}
+      busy={working()}
+      hideClose={working()}
+      closeOnEscape={stage() === "form"}
+      closeOnOverlayClick={stage() === "form"}
+      raw
+    >
 
         {/* Progress view */}
         <Show when={stage() !== "form" && stage() !== "error"}>
@@ -487,7 +474,6 @@ export default function RunContainerDialog(props: RunContainerDialogProps) {
             </div>
           </form>
         </Show>
-      </div>
-    </div>
+    </Modal>
   );
 }

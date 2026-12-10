@@ -1589,6 +1589,19 @@ input[type="checkbox"]:checked::after {
   color: #f0f6fc;
 }
 
+/* A dialog whose content has its own frame (a log viewer): no box around it. */
+.modal-dialog.modal-bare {
+  background: none;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  border: none;
+  border-radius: 0;
+  box-shadow: none;
+  width: auto;
+  max-width: none;
+  max-height: none;
+}
+
 /* The dialog takes focus when it has no field to focus; no ring for that. */
 .modal-dialog:focus {
   outline: none;

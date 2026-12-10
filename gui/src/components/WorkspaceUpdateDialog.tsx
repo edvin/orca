@@ -8,6 +8,7 @@ import Spinner from "./Spinner";
 import T from "./T";
 import { t, tn } from "../lib/i18n";
 import { workspaceApi } from "../lib/workspace";
+import Modal from "./Modal";
 
 /** The command that shows the whole update in the workspace folder. */
 const diffCommand = (sha: string) => `git diff HEAD...${sha.slice(0, 12)}`;
@@ -33,12 +34,7 @@ export default function WorkspaceUpdateDialog(props: {
   const lines = () => (pending()?.diff ?? "").split("\n");
 
   return (
-    <div class="modal-overlay" onMouseDown={(e) => { if (e.target === e.currentTarget && !props.busy) props.onClose(); }}>
-      <div class="modal-dialog ws-review-dialog">
-        <div class="modal-header">
-          <h2 class="modal-title">{t("Review the workspace update")}</h2>
-          <button class="modal-close" onClick={() => props.onClose()} aria-label={t("Close")}>×</button>
-        </div>
+    <Modal class="ws-review-dialog" onClose={() => props.onClose()} busy={props.busy} title={t("Review the workspace update")} raw>
         <div class="modal-body">
           <Show when={!pending.loading} fallback={<div class="ws-muted"><Spinner /> {t("Loading…")}</div>}>
             <Show when={pending()} fallback={<p class="ws-muted">{t("There's no update waiting: the workspace is up to date.")}</p>}>
@@ -103,7 +99,6 @@ export default function WorkspaceUpdateDialog(props: {
             <button class="btn" onClick={() => props.onClose()}>{t("Close")}</button>
           </Show>
         </div>
-      </div>
-    </div>
+    </Modal>
   );
 }

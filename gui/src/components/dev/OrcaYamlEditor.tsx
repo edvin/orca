@@ -14,6 +14,7 @@ import OrcaYamlStudio from "../orcayaml/OrcaYamlStudio";
 import { DataSection, ProfilesSection, ReachSection, SharedSection, TopologyPreview } from "./SetupSections";
 import type { SectionProps } from "./SetupSections";
 import { msg, t } from "../../lib/i18n";
+import Modal from "../Modal";
 
 interface Props {
   project: DevProject;
@@ -164,27 +165,27 @@ export default function OrcaYamlEditor(props: Props) {
   });
 
   return (
-    <div class="modal-overlay" onClick={props.onClose}>
-      <div class="modal-dialog dev-wizard" onClick={(e) => e.stopPropagation()}>
-        <div class="modal-header">
-          <div>
-            <div class="modal-title">orca.yaml</div>
-            <div class="mono" style={{ "font-size": "11.5px", color: "#8b949e", "margin-top": "3px" }}>{analysis()?.orca_yaml.path}</div>
-          </div>
-          <button
-            class="btn btn-sm"
-            style={{ "margin-left": "auto", "margin-right": "10px" }}
-            onClick={() => void openDocs("/docs/orca-yaml/")}
-          >
-            {t("Reference")}
-          </button>
-          <div class="dev-seg" style={{ "margin-right": "12px" }}>
-            <button classList={{ active: view() === "form" }} onClick={() => switchView("form")}>{t("Worktrees")}</button>
-            <button classList={{ active: view() === "project" }} onClick={() => switchView("project")}>{t("Routes, links…")}</button>
-            <button classList={{ active: view() === "yaml" }} onClick={() => switchView("yaml")}>{t("YAML")}</button>
-          </div>
-          <button class="modal-close" onClick={props.onClose}>×</button>
+    <Modal
+      class="dev-wizard"
+      onClose={props.onClose}
+      title="orca.yaml"
+      subtitle={<span class="mono" style={{ "font-size": "11.5px" }}>{analysis()?.orca_yaml.path}</span>}
+      headerExtra={<>
+        <button
+          class="btn btn-sm"
+          style={{ "margin-left": "auto", "margin-right": "10px" }}
+          onClick={() => void openDocs("/docs/orca-yaml/")}
+        >
+          {t("Reference")}
+        </button>
+        <div class="dev-seg" style={{ "margin-right": "12px" }}>
+          <button classList={{ active: view() === "form" }} onClick={() => switchView("form")}>{t("Worktrees")}</button>
+          <button classList={{ active: view() === "project" }} onClick={() => switchView("project")}>{t("Routes, links…")}</button>
+          <button classList={{ active: view() === "yaml" }} onClick={() => switchView("yaml")}>{t("YAML")}</button>
         </div>
+      </>}
+      raw
+    >
         <Show when={analysis()} fallback={<div style={{ padding: "40px", color: "#8b949e", "text-align": "center" }}>{t("Loading…")}</div>}>
           <div class="dev-wizard-body" style={{ "grid-template-columns": "1fr 340px" }}>
             <div class="dev-wizard-main">
@@ -288,8 +289,7 @@ export default function OrcaYamlEditor(props: Props) {
             </button>
           </div>
         </Show>
-      </div>
-    </div>
+    </Modal>
   );
 }
 
