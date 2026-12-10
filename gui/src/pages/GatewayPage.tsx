@@ -21,6 +21,7 @@ import { requestWorkspaceSetup } from "../lib/workspace";
 import "../styles/polish-a.css";
 import { t, tn } from "../lib/i18n";
 import T from "../components/T";
+import Modal from "../components/Modal";
 
 /** A route's group and whether its service runs, as the landing page sees it. */
 interface RouteState {
@@ -678,17 +679,6 @@ export default function GatewayPage(props: GatewayPageProps) {
 
   const toggleGroup = (key: string) => {
     setCollapsedGroups((prev) => ({ ...prev, [key]: !prev[key] }));
-  };
-
-  let mouseDownOnOverlay = false;
-  const handleOverlayMouseDown = (e: MouseEvent) => {
-    mouseDownOnOverlay = (e.target as HTMLElement).classList.contains("modal-overlay");
-  };
-  const handleOverlayClick = (e: MouseEvent) => {
-    if (mouseDownOnOverlay && (e.target as HTMLElement).classList.contains("modal-overlay")) {
-      setShowAdd(false);
-    }
-    mouseDownOnOverlay = false;
   };
 
   const previewUrl = () => {
@@ -1652,196 +1642,146 @@ export default function GatewayPage(props: GatewayPageProps) {
 
       {/* Add Route Dialog */}
       <Show when={showAdd()}>
-        <div class="modal-overlay" onMouseDown={handleOverlayMouseDown} onClick={handleOverlayClick}>
-          <div class="modal-dialog">
-            <div class="modal-header">
-              <h2 class="modal-title">{t("Add route")}</h2>
-              <button class="modal-close" onClick={() => setShowAdd(false)}>
-                {"\u00d7"}
-              </button>
-            </div>
-            <form onSubmit={handleAddRoute}>
-              <div class="modal-body">
-                <p style={{ "font-size": "12px", color: "#8b949e", "margin-bottom": "16px", "line-height": "1.6" }}>
-                  {t("Map a hostname to a container's internal port. The Gateway serves it over HTTPS on ports {ports}.", { ports: `${status()?.http_port || 80}/${status()?.https_port || 443}` })}
-                </p>
-                <div class="form-group">
-                  <label class="form-label">
-                    {t("Hostname")} <span style={{ color: "#f85149" }}>*</span>
-                  </label>
-                  <div style={{ display: "flex", "align-items": "center", gap: "4px" }}>
-                    <input
-                      class="form-input"
-                      type="text"
-                      placeholder={HOSTNAME_EXAMPLE}
-                      value={addHostname()}
-                      onInput={(e) => setAddHostname(e.currentTarget.value)}
-                      autofocus
-                      style={{ flex: "1" }}
-                    />
-                    <span style={{ color: "#8b949e", "font-size": "13px", "white-space": "nowrap" }}>
-                      .{status()?.domain || "localhost"}
-                    </span>
-                  </div>
-                </div>
-
-                <div class="form-group">
-                  <label class="form-label">{t("Path (optional)")}</label>
+        <Modal onClose={() => setShowAdd(false)} title={t("Add route")} raw>
+          <form onSubmit={handleAddRoute}>
+            <div class="modal-body">
+              <p style={{ "font-size": "12px", color: "#8b949e", "margin-bottom": "16px", "line-height": "1.6" }}>
+                {t("Map a hostname to a container's internal port. The Gateway serves it over HTTPS on ports {ports}.", { ports: `${status()?.http_port || 80}/${status()?.https_port || 443}` })}
+              </p>
+              <div class="form-group">
+                <label class="form-label">
+                  {t("Hostname")} <span style={{ color: "#f85149" }}>*</span>
+                </label>
+                <div style={{ display: "flex", "align-items": "center", gap: "4px" }}>
                   <input
                     class="form-input"
                     type="text"
-                    placeholder="/api/*"
-                    value={addPath()}
-                    onInput={(e) => setAddPath(e.currentTarget.value)}
+                    placeholder={HOSTNAME_EXAMPLE}
+                    value={addHostname()}
+                    onInput={(e) => setAddHostname(e.currentTarget.value)}
+                    autofocus
+                    style={{ flex: "1" }}
                   />
-                  <p style={{ "font-size": "11px", color: "#6e7681", "margin-top": "4px" }}>
-                    {t("Optional. Route a specific path to this container (e.g., {examples})", { examples: "/api/*, /ws/*" })}
-                  </p>
+                  <span style={{ color: "#8b949e", "font-size": "13px", "white-space": "nowrap" }}>
+                    .{status()?.domain || "localhost"}
+                  </span>
                 </div>
-                <div class="form-group">
-                  <label class="form-label" for="add-route-title">{t("Title on the landing page")}</label>
-                  <input id="add-route-title" class="form-input" type="text" placeholder={t("From the hostname")} value={addTitle()} onInput={(e) => setAddTitle(e.currentTarget.value)} />
-                  <p style={{ "font-size": "11px", color: "#6e7681", "margin-top": "4px" }}>
-                    {t("Optional. Description, group and icon are on the Landing page tab.")}
-                  </p>
-                </div>
-
-                <div class="form-group">
-                  <label class="form-label">
-                    {t("Container")} <span style={{ color: "#f85149" }}>*</span>
-                  </label>
-                  <button
-                    type="button"
-                    class="form-input"
-                    style={{
-                      "text-align": "left",
-                      cursor: "pointer",
-                      display: "flex",
-                      "align-items": "center",
-                      "justify-content": "space-between",
-                      color: addContainer() ? "#e6edf3" : "#6e7681",
-                    }}
-                    onClick={() => { setPickerSearch(""); setShowContainerPicker(true); }}
-                  >
-                    <span>{addContainer() || t("Select container...")}</span>
-                    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                      <polyline points="6 9 12 15 18 9" />
-                    </svg>
-                  </button>
-                </div>
-
-                <div class="form-group">
-                  <label class="form-label">
-                    {t("Container Port")} <span style={{ color: "#f85149" }}>*</span>
-                  </label>
-                  <input
-                    class="form-input"
-                    type="number"
-                    placeholder="80"
-                    value={addPort()}
-                    onInput={(e) => setAddPort(e.currentTarget.value)}
-                    min="1"
-                    max="65535"
-                  />
-                  <p style={{ "font-size": "11px", color: "#6e7681", "margin-top": "4px" }}>
-                    {t("The port your app listens on inside the container (e.g., 8080, 3000)")}
-                  </p>
-                </div>
-
-                <Show when={previewUrl()}>
-                  <div style={{ background: "#161b22", "border-radius": "6px", padding: "10px 14px", "margin-top": "12px", "font-size": "12px", "line-height": "1.6" }}>
-                    <span style={{ color: "#8b949e" }}>{t("Routing:")} </span>
-                    <span class="mono" style={{ color: "#58a6ff" }}>{previewUrl()}</span>
-                    <Show when={addContainer() && addPort()}>
-                      <span style={{ color: "#6e7681" }}>{" \u2192 "}</span>
-                      <span class="mono" style={{ color: "#3fb950" }}>{addContainer()}:{addPort()}</span>
-                    </Show>
-                  </div>
-                </Show>
               </div>
 
-              <div class="modal-footer">
-                <button type="button" class="btn" onClick={() => setShowAdd(false)} disabled={adding()}>
-                  {t("Cancel")}
-                </button>
+              <div class="form-group">
+                <label class="form-label">{t("Path (optional)")}</label>
+                <input
+                  class="form-input"
+                  type="text"
+                  placeholder="/api/*"
+                  value={addPath()}
+                  onInput={(e) => setAddPath(e.currentTarget.value)}
+                />
+                <p style={{ "font-size": "11px", color: "#6e7681", "margin-top": "4px" }}>
+                  {t("Optional. Route a specific path to this container (e.g., {examples})", { examples: "/api/*, /ws/*" })}
+                </p>
+              </div>
+              <div class="form-group">
+                <label class="form-label" for="add-route-title">{t("Title on the landing page")}</label>
+                <input id="add-route-title" class="form-input" type="text" placeholder={t("From the hostname")} value={addTitle()} onInput={(e) => setAddTitle(e.currentTarget.value)} />
+                <p style={{ "font-size": "11px", color: "#6e7681", "margin-top": "4px" }}>
+                  {t("Optional. Description, group and icon are on the Landing page tab.")}
+                </p>
+              </div>
+
+              <div class="form-group">
+                <label class="form-label">
+                  {t("Container")} <span style={{ color: "#f85149" }}>*</span>
+                </label>
                 <button
-                  type="submit"
-                  class="btn btn-primary"
-                  disabled={adding() || !addHostname().trim() || !addContainer()}
+                  type="button"
+                  class="form-input"
+                  style={{
+                    "text-align": "left",
+                    cursor: "pointer",
+                    display: "flex",
+                    "align-items": "center",
+                    "justify-content": "space-between",
+                    color: addContainer() ? "#e6edf3" : "#6e7681",
+                  }}
+                  onClick={() => { setPickerSearch(""); setShowContainerPicker(true); }}
                 >
-                  {adding() ? t("Adding...") : t("Add route")}
+                  <span>{addContainer() || t("Select container...")}</span>
+                  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <polyline points="6 9 12 15 18 9" />
+                  </svg>
                 </button>
               </div>
-            </form>
-          </div>
-        </div>
+
+              <div class="form-group">
+                <label class="form-label">
+                  {t("Container Port")} <span style={{ color: "#f85149" }}>*</span>
+                </label>
+                <input
+                  class="form-input"
+                  type="number"
+                  placeholder="80"
+                  value={addPort()}
+                  onInput={(e) => setAddPort(e.currentTarget.value)}
+                  min="1"
+                  max="65535"
+                />
+                <p style={{ "font-size": "11px", color: "#6e7681", "margin-top": "4px" }}>
+                  {t("The port your app listens on inside the container (e.g., 8080, 3000)")}
+                </p>
+              </div>
+
+              <Show when={previewUrl()}>
+                <div style={{ background: "#161b22", "border-radius": "6px", padding: "10px 14px", "margin-top": "12px", "font-size": "12px", "line-height": "1.6" }}>
+                  <span style={{ color: "#8b949e" }}>{t("Routing:")} </span>
+                  <span class="mono" style={{ color: "#58a6ff" }}>{previewUrl()}</span>
+                  <Show when={addContainer() && addPort()}>
+                    <span style={{ color: "#6e7681" }}>{" \u2192 "}</span>
+                    <span class="mono" style={{ color: "#3fb950" }}>{addContainer()}:{addPort()}</span>
+                  </Show>
+                </div>
+              </Show>
+            </div>
+
+            <div class="modal-footer">
+              <button type="button" class="btn" onClick={() => setShowAdd(false)} disabled={adding()}>
+                {t("Cancel")}
+              </button>
+              <button
+                type="submit"
+                class="btn btn-primary"
+                disabled={adding() || !addHostname().trim() || !addContainer()}
+              >
+                {adding() ? t("Adding...") : t("Add route")}
+              </button>
+            </div>
+          </form>
+        </Modal>
       </Show>
 
       {/* Container Picker Modal */}
       <Show when={showContainerPicker()}>
-        <div class="modal-overlay" onMouseDown={(e) => { mouseDownOnOverlay = (e.target as HTMLElement).classList.contains("modal-overlay"); }} onClick={(e) => { if (mouseDownOnOverlay && (e.target as HTMLElement).classList.contains("modal-overlay")) setShowContainerPicker(false); mouseDownOnOverlay = false; }}>
-          <div class="modal-dialog" style={{ "max-width": "620px", "max-height": "70vh", display: "flex", "flex-direction": "column" }}>
-            <div class="modal-header">
-              <h2 class="modal-title">{t("Select container")}</h2>
-              <button class="modal-close" onClick={() => setShowContainerPicker(false)}>{"\u00d7"}</button>
-            </div>
-            <div style={{ padding: "16px 20px 8px" }}>
-              <input
-                class="form-input"
-                type="text"
-                placeholder={t("Search containers...")}
-                value={pickerSearch()}
-                onInput={(e) => setPickerSearch(e.currentTarget.value)}
-                autofocus
-                style={{ width: "100%" }}
-              />
-            </div>
-            <div style={{ padding: "0 20px 16px", "overflow-y": "auto", flex: "1" }}>
-              <For each={pickerGrouped().stacks}>
-                {(group) => (
-                  <div style={{ "margin-top": "12px" }}>
-                    <div style={{ "font-size": "11px", "font-weight": "600", color: "#8b949e", "text-transform": "uppercase", "letter-spacing": "0.5px", "margin-bottom": "6px", "padding-bottom": "4px", "border-bottom": "1px solid #21262d" }}>
-                      {group.name} <span style={{ "font-weight": "400", "text-transform": "none" }}>{t("(stack)")}</span>
-                    </div>
-                    <div style={{ border: "1px solid #21262d", "border-radius": "6px", overflow: "hidden" }}>
-                      <For each={group.containers}>
-                        {(c, i) => (
-                          <div
-                            onClick={() => selectContainer(c)}
-                            style={{
-                              display: "flex",
-                              "align-items": "center",
-                              gap: "10px",
-                              padding: "8px 12px",
-                              cursor: "pointer",
-                              "font-size": "13px",
-                              "border-top": i() > 0 ? "1px solid #21262d" : "none",
-                              background: c.name === addContainer() ? "#1a2233" : "transparent",
-                            }}
-                            onMouseEnter={(e) => { e.currentTarget.style.background = "#161b22"; }}
-                            onMouseLeave={(e) => { e.currentTarget.style.background = c.name === addContainer() ? "#1a2233" : "transparent"; }}
-                          >
-                            <span style={{ width: "8px", height: "8px", "border-radius": "50%", background: c.state === "Running" ? "#3fb950" : "#484f58", "flex-shrink": "0" }} />
-                            <span style={{ "font-weight": "600", color: "#e6edf3", "min-width": "0", overflow: "hidden", "text-overflow": "ellipsis", "white-space": "nowrap" }}>{c.name}</span>
-                            <span class="mono" style={{ color: "#6e7681", "font-size": "12px", "min-width": "0", overflow: "hidden", "text-overflow": "ellipsis", "white-space": "nowrap", flex: "1" }}>{c.image}</span>
-                            <Show when={c.ports.length > 0}>
-                              <span class="mono" style={{ color: "#6e7681", "font-size": "11px", "white-space": "nowrap", "flex-shrink": "0" }}>{formatPortsList(c.ports)}</span>
-                            </Show>
-                          </div>
-                        )}
-                      </For>
-                    </div>
-                  </div>
-                )}
-              </For>
-
-              <Show when={pickerGrouped().standalone.length > 0}>
+        <Modal onClose={() => setShowContainerPicker(false)} style={{ "max-width": "620px", "max-height": "70vh", display: "flex", "flex-direction": "column" }} title={t("Select container")} raw>
+          <div style={{ padding: "16px 20px 8px" }}>
+            <input
+              class="form-input"
+              type="text"
+              placeholder={t("Search containers...")}
+              value={pickerSearch()}
+              onInput={(e) => setPickerSearch(e.currentTarget.value)}
+              autofocus
+              style={{ width: "100%" }}
+            />
+          </div>
+          <div style={{ padding: "0 20px 16px", "overflow-y": "auto", flex: "1" }}>
+            <For each={pickerGrouped().stacks}>
+              {(group) => (
                 <div style={{ "margin-top": "12px" }}>
                   <div style={{ "font-size": "11px", "font-weight": "600", color: "#8b949e", "text-transform": "uppercase", "letter-spacing": "0.5px", "margin-bottom": "6px", "padding-bottom": "4px", "border-bottom": "1px solid #21262d" }}>
-                    {t("Standalone")}
+                    {group.name} <span style={{ "font-weight": "400", "text-transform": "none" }}>{t("(stack)")}</span>
                   </div>
                   <div style={{ border: "1px solid #21262d", "border-radius": "6px", overflow: "hidden" }}>
-                    <For each={pickerGrouped().standalone}>
+                    <For each={group.containers}>
                       {(c, i) => (
                         <div
                           onClick={() => selectContainer(c)}
@@ -1869,90 +1809,116 @@ export default function GatewayPage(props: GatewayPageProps) {
                     </For>
                   </div>
                 </div>
-              </Show>
+              )}
+            </For>
 
-              <Show when={pickerGrouped().stacks.length === 0 && pickerGrouped().standalone.length === 0}>
-                <div style={{ "text-align": "center", padding: "24px", color: "#6e7681", "font-size": "13px" }}>
-                  {pickerSearch() ? t("No containers match your search") : t("No containers found")}
+            <Show when={pickerGrouped().standalone.length > 0}>
+              <div style={{ "margin-top": "12px" }}>
+                <div style={{ "font-size": "11px", "font-weight": "600", color: "#8b949e", "text-transform": "uppercase", "letter-spacing": "0.5px", "margin-bottom": "6px", "padding-bottom": "4px", "border-bottom": "1px solid #21262d" }}>
+                  {t("Standalone")}
                 </div>
-              </Show>
-            </div>
-            <div class="modal-footer">
-              <button type="button" class="btn" onClick={() => setShowContainerPicker(false)}>{t("Cancel")}</button>
-            </div>
+                <div style={{ border: "1px solid #21262d", "border-radius": "6px", overflow: "hidden" }}>
+                  <For each={pickerGrouped().standalone}>
+                    {(c, i) => (
+                      <div
+                        onClick={() => selectContainer(c)}
+                        style={{
+                          display: "flex",
+                          "align-items": "center",
+                          gap: "10px",
+                          padding: "8px 12px",
+                          cursor: "pointer",
+                          "font-size": "13px",
+                          "border-top": i() > 0 ? "1px solid #21262d" : "none",
+                          background: c.name === addContainer() ? "#1a2233" : "transparent",
+                        }}
+                        onMouseEnter={(e) => { e.currentTarget.style.background = "#161b22"; }}
+                        onMouseLeave={(e) => { e.currentTarget.style.background = c.name === addContainer() ? "#1a2233" : "transparent"; }}
+                      >
+                        <span style={{ width: "8px", height: "8px", "border-radius": "50%", background: c.state === "Running" ? "#3fb950" : "#484f58", "flex-shrink": "0" }} />
+                        <span style={{ "font-weight": "600", color: "#e6edf3", "min-width": "0", overflow: "hidden", "text-overflow": "ellipsis", "white-space": "nowrap" }}>{c.name}</span>
+                        <span class="mono" style={{ color: "#6e7681", "font-size": "12px", "min-width": "0", overflow: "hidden", "text-overflow": "ellipsis", "white-space": "nowrap", flex: "1" }}>{c.image}</span>
+                        <Show when={c.ports.length > 0}>
+                          <span class="mono" style={{ color: "#6e7681", "font-size": "11px", "white-space": "nowrap", "flex-shrink": "0" }}>{formatPortsList(c.ports)}</span>
+                        </Show>
+                      </div>
+                    )}
+                  </For>
+                </div>
+              </div>
+            </Show>
+
+            <Show when={pickerGrouped().stacks.length === 0 && pickerGrouped().standalone.length === 0}>
+              <div style={{ "text-align": "center", padding: "24px", color: "#6e7681", "font-size": "13px" }}>
+                {pickerSearch() ? t("No containers match your search") : t("No containers found")}
+              </div>
+            </Show>
           </div>
-        </div>
+          <div class="modal-footer">
+            <button type="button" class="btn" onClick={() => setShowContainerPicker(false)}>{t("Cancel")}</button>
+          </div>
+        </Modal>
       </Show>
 
       {/* Edit Route Dialog */}
       <Show when={editRoute()}>
-        <div class="modal-overlay"
-          onMouseDown={(e) => { (e.currentTarget as any).__mdTarget = e.target; }}
-          onClick={(e) => { if ((e.currentTarget as any).__mdTarget === e.target && (e.target as HTMLElement).classList.contains("modal-overlay")) setEditRoute(null); }}>
-          <div class="modal-dialog" style={{ "max-width": "480px" }}>
-            <div class="modal-header">
-              <h2 class="modal-title">{t("Edit route")}</h2>
-              <button class="modal-close" onClick={() => setEditRoute(null)}>
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
-              </button>
-            </div>
-            <div class="modal-body" style={{ overflow: "visible" }}>
-              <div class="form-group">
-                <label class="form-label">{t("Hostname")}</label>
-                <div style={{ display: "flex", "align-items": "center", gap: "4px" }}>
-                  <input class="form-input" type="text" value={editHostname()} onInput={(e) => setEditHostname(e.currentTarget.value)} style={{ flex: "1" }} />
-                </div>
-              </div>
-              <div class="form-group">
-                <label class="form-label">{t("Container")}</label>
-                <input class="form-input" type="text" value={editContainer()} onInput={(e) => setEditContainer(e.currentTarget.value)} />
-              </div>
-              <div class="form-group">
-                <label class="form-label">{t("Container port")}</label>
-                <input class="form-input" type="number" value={editPort()} onInput={(e) => setEditPort(e.currentTarget.value)} min="1" max="65535" />
-              </div>
-              <div class="form-group">
-                <label class="form-label">{t("Path (optional)")}</label>
-                <input class="form-input" type="text" value={editPath()} onInput={(e) => setEditPath(e.currentTarget.value)} placeholder="/api/*" />
-                <p style={{ "font-size": "11px", color: "#6e7681", "margin-top": "4px" }}>{t("Route a specific path to this container")}</p>
-              </div>
-              <div style={{ "border-top": "1px solid #21262d", "padding-top": "14px", "margin-top": "4px", display: "flex", "flex-direction": "column", gap: "12px" }}>
-                <div style={{ color: "#e6edf3", "font-size": "13px", "font-weight": "600" }}>{t("On the landing page")}</div>
-                <div class="form-group" style={{ "margin-bottom": "0" }}>
-                  <label class="form-label" for="edit-route-title">{t("Title")}</label>
-                  <input id="edit-route-title" class="form-input" type="text" value={editTitle()} onInput={(e) => setEditTitle(e.currentTarget.value)} placeholder={t("From the hostname")} />
-                </div>
-                <div class="form-group" style={{ "margin-bottom": "0" }}>
-                  <label class="form-label" for="edit-route-description">{t("Description")}</label>
-                  <input id="edit-route-description" class="form-input" type="text" value={editDescription()} onInput={(e) => setEditDescription(e.currentTarget.value)} placeholder={t("What it is, in a few words")} />
-                </div>
-                <div style={{ display: "grid", "grid-template-columns": "1fr 1fr", gap: "10px" }}>
-                  <div class="form-group" style={{ "margin-bottom": "0" }}>
-                    <label class="form-label" for="edit-route-group">{t("Group")}</label>
-                    <input id="edit-route-group" class="form-input" type="text" value={editGroup()} onInput={(e) => setEditGroup(e.currentTarget.value)} placeholder={t("Its project")} />
-                  </div>
-                  <div class="form-group" style={{ "margin-bottom": "0" }}>
-                    <label class="form-label" for="edit-route-icon">{t("Icon")}</label>
-                    <div style={{ display: "flex", gap: "8px", "align-items": "center" }}>
-                      <AppIcon src={iconSrc(editIcon())} name={editTitle() || "?"} size={30} />
-                      <input id="edit-route-icon" class="form-input" type="text" value={editIcon()} onInput={(e) => setEditIcon(e.currentTarget.value)} placeholder={t("grafana, postgres, mail… or https://…/logo.png")} />
-                    </div>
-                  </div>
-                </div>
-                <label style={{ display: "flex", "align-items": "center", gap: "8px", "font-size": "13px", color: "#c9d1d9", cursor: "pointer" }}>
-                  <input type="checkbox" checked={editHidden()} onChange={(e) => setEditHidden(e.currentTarget.checked)} />
-                  {t("Hide from the landing page (it still routes)")}
-                </label>
+        <Modal onClose={() => setEditRoute(null)} style={{ "max-width": "480px" }} title={t("Edit route")} raw>
+          <div class="modal-body" style={{ overflow: "visible" }}>
+            <div class="form-group">
+              <label class="form-label">{t("Hostname")}</label>
+              <div style={{ display: "flex", "align-items": "center", gap: "4px" }}>
+                <input class="form-input" type="text" value={editHostname()} onInput={(e) => setEditHostname(e.currentTarget.value)} style={{ flex: "1" }} />
               </div>
             </div>
-            <div class="modal-footer">
-              <button class="btn" onClick={() => setEditRoute(null)} disabled={editSaving()}>{t("Cancel")}</button>
-              <button class="btn btn-primary" onClick={handleSaveEdit} disabled={editSaving() || !editHostname().trim() || !editContainer().trim() || isNaN(parseInt(editPort(), 10))}>
-                {editSaving() ? t("Saving...") : t("Save changes")}
-              </button>
+            <div class="form-group">
+              <label class="form-label">{t("Container")}</label>
+              <input class="form-input" type="text" value={editContainer()} onInput={(e) => setEditContainer(e.currentTarget.value)} />
+            </div>
+            <div class="form-group">
+              <label class="form-label">{t("Container port")}</label>
+              <input class="form-input" type="number" value={editPort()} onInput={(e) => setEditPort(e.currentTarget.value)} min="1" max="65535" />
+            </div>
+            <div class="form-group">
+              <label class="form-label">{t("Path (optional)")}</label>
+              <input class="form-input" type="text" value={editPath()} onInput={(e) => setEditPath(e.currentTarget.value)} placeholder="/api/*" />
+              <p style={{ "font-size": "11px", color: "#6e7681", "margin-top": "4px" }}>{t("Route a specific path to this container")}</p>
+            </div>
+            <div style={{ "border-top": "1px solid #21262d", "padding-top": "14px", "margin-top": "4px", display: "flex", "flex-direction": "column", gap: "12px" }}>
+              <div style={{ color: "#e6edf3", "font-size": "13px", "font-weight": "600" }}>{t("On the landing page")}</div>
+              <div class="form-group" style={{ "margin-bottom": "0" }}>
+                <label class="form-label" for="edit-route-title">{t("Title")}</label>
+                <input id="edit-route-title" class="form-input" type="text" value={editTitle()} onInput={(e) => setEditTitle(e.currentTarget.value)} placeholder={t("From the hostname")} />
+              </div>
+              <div class="form-group" style={{ "margin-bottom": "0" }}>
+                <label class="form-label" for="edit-route-description">{t("Description")}</label>
+                <input id="edit-route-description" class="form-input" type="text" value={editDescription()} onInput={(e) => setEditDescription(e.currentTarget.value)} placeholder={t("What it is, in a few words")} />
+              </div>
+              <div style={{ display: "grid", "grid-template-columns": "1fr 1fr", gap: "10px" }}>
+                <div class="form-group" style={{ "margin-bottom": "0" }}>
+                  <label class="form-label" for="edit-route-group">{t("Group")}</label>
+                  <input id="edit-route-group" class="form-input" type="text" value={editGroup()} onInput={(e) => setEditGroup(e.currentTarget.value)} placeholder={t("Its project")} />
+                </div>
+                <div class="form-group" style={{ "margin-bottom": "0" }}>
+                  <label class="form-label" for="edit-route-icon">{t("Icon")}</label>
+                  <div style={{ display: "flex", gap: "8px", "align-items": "center" }}>
+                    <AppIcon src={iconSrc(editIcon())} name={editTitle() || "?"} size={30} />
+                    <input id="edit-route-icon" class="form-input" type="text" value={editIcon()} onInput={(e) => setEditIcon(e.currentTarget.value)} placeholder={t("grafana, postgres, mail… or https://…/logo.png")} />
+                  </div>
+                </div>
+              </div>
+              <label style={{ display: "flex", "align-items": "center", gap: "8px", "font-size": "13px", color: "#c9d1d9", cursor: "pointer" }}>
+                <input type="checkbox" checked={editHidden()} onChange={(e) => setEditHidden(e.currentTarget.checked)} />
+                {t("Hide from the landing page (it still routes)")}
+              </label>
             </div>
           </div>
-        </div>
+          <div class="modal-footer">
+            <button class="btn" onClick={() => setEditRoute(null)} disabled={editSaving()}>{t("Cancel")}</button>
+            <button class="btn btn-primary" onClick={handleSaveEdit} disabled={editSaving() || !editHostname().trim() || !editContainer().trim() || isNaN(parseInt(editPort(), 10))}>
+              {editSaving() ? t("Saving...") : t("Save changes")}
+            </button>
+          </div>
+        </Modal>
       </Show>
     </div>
   );

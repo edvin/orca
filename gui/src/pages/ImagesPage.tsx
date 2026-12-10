@@ -19,6 +19,7 @@ import { escapeHtml, safeHref } from "../lib/sanitize";
 import { logError } from "../lib/activityStore";
 import T from "../components/T";
 import { t, tn } from "../lib/i18n";
+import Modal from "../components/Modal";
 
 // Docker's own names, shown as written.
 const DOCKERFILE = "Dockerfile";
@@ -1525,138 +1526,111 @@ export default function ImagesPage(props: ImagesPageProps) {
 
       {/* Tag Image Dialog */}
       <Show when={showTagDialog()}>
-        <div class="modal-overlay"
-          onMouseDown={(e) => { (e.currentTarget as any).__mdOverlay = (e.target as HTMLElement).classList.contains("modal-overlay"); }}
-          onClick={(e) => { if ((e.currentTarget as any).__mdOverlay && (e.target as HTMLElement).classList.contains("modal-overlay") && !tagging()) setShowTagDialog(false); (e.currentTarget as any).__mdOverlay = false; }}
-        >
-          <div class="modal-dialog" style={{ "max-width": "500px" }}>
-            <div class="modal-header">
-              <span class="modal-title">{t("Tag image")}</span>
-              <button class="modal-close" onClick={() => { if (!tagging()) setShowTagDialog(false); }}>{"\u00d7"}</button>
+        <Modal onClose={() => setShowTagDialog(false)} busy={tagging()} style={{ "max-width": "500px" }} title={t("Tag image")} raw>
+          <div class="modal-body">
+            <div style={{ "margin-bottom": "14px", color: "#8b949e", "font-size": "13px" }}>
+              <T text="Source: {image}" image={<span class="mono" style={{ color: "#e6edf3" }}>{tagSourceLabel()}</span>} />
             </div>
-            <div class="modal-body">
-              <div style={{ "margin-bottom": "14px", color: "#8b949e", "font-size": "13px" }}>
-                <T text="Source: {image}" image={<span class="mono" style={{ color: "#e6edf3" }}>{tagSourceLabel()}</span>} />
-              </div>
-              <div class="form-group" style={{ "margin-bottom": "12px" }}>
-                <label class="form-label">{t("Repository")}</label>
-                <input
-                  class="form-input"
-                  type="text"
-                  placeholder="myregistry.com/myapp"
-                  value={tagRepo()}
-                  onInput={(e) => setTagRepo(e.currentTarget.value)}
-                />
-              </div>
-              <div class="form-group">
-                <label class="form-label">{t("Tag")}</label>
-                <input
-                  class="form-input"
-                  type="text"
-                  placeholder={LATEST}
-                  value={tagValue()}
-                  onInput={(e) => setTagValue(e.currentTarget.value)}
-                />
-              </div>
+            <div class="form-group" style={{ "margin-bottom": "12px" }}>
+              <label class="form-label">{t("Repository")}</label>
+              <input
+                class="form-input"
+                type="text"
+                placeholder="myregistry.com/myapp"
+                value={tagRepo()}
+                onInput={(e) => setTagRepo(e.currentTarget.value)}
+              />
             </div>
-            <div class="modal-footer">
-              <button class="btn" onClick={() => { if (!tagging()) setShowTagDialog(false); }} disabled={tagging()}>{t("Cancel")}</button>
-              <button
-                class="btn btn-primary"
-                disabled={tagging() || !tagRepo().trim()}
-                onClick={async () => {
-                  setTagging(true);
-                  try {
-                    await invoke("tag_image", {
-                      source: tagSource(),
-                      repo: tagRepo().trim(),
-                      tag: tagValue().trim() || LATEST,
-                    });
-                    showToast(t("Image tagged successfully"), "success");
-                    setShowTagDialog(false);
-                    await refresh();
-                  } catch (e) {
-                    showToast(t("Tag failed: {error}", { error: String(e) }), "error");
-                  }
-                  setTagging(false);
-                }}
-              >
-                {tagging() ? (<><Spinner size={12} />{" "}{t("Tagging...")}</>) : t("Tag")}
-              </button>
+            <div class="form-group">
+              <label class="form-label">{t("Tag")}</label>
+              <input
+                class="form-input"
+                type="text"
+                placeholder={LATEST}
+                value={tagValue()}
+                onInput={(e) => setTagValue(e.currentTarget.value)}
+              />
             </div>
           </div>
-        </div>
+          <div class="modal-footer">
+            <button class="btn" onClick={() => { if (!tagging()) setShowTagDialog(false); }} disabled={tagging()}>{t("Cancel")}</button>
+            <button
+              class="btn btn-primary"
+              disabled={tagging() || !tagRepo().trim()}
+              onClick={async () => {
+                setTagging(true);
+                try {
+                  await invoke("tag_image", {
+                    source: tagSource(),
+                    repo: tagRepo().trim(),
+                    tag: tagValue().trim() || LATEST,
+                  });
+                  showToast(t("Image tagged successfully"), "success");
+                  setShowTagDialog(false);
+                  await refresh();
+                } catch (e) {
+                  showToast(t("Tag failed: {error}", { error: String(e) }), "error");
+                }
+                setTagging(false);
+              }}
+            >
+              {tagging() ? (<><Spinner size={12} />{" "}{t("Tagging...")}</>) : t("Tag")}
+            </button>
+          </div>
+        </Modal>
       </Show>
 
       {/* Save Image to Tar Dialog */}
       <Show when={showSaveTar()}>
-        <div class="modal-overlay"
-          onMouseDown={(e) => { (e.currentTarget as any).__mdOverlay = (e.target as HTMLElement).classList.contains("modal-overlay"); }}
-          onClick={(e) => { if ((e.currentTarget as any).__mdOverlay && (e.target as HTMLElement).classList.contains("modal-overlay") && !savingTar()) setShowSaveTar(false); (e.currentTarget as any).__mdOverlay = false; }}
-        >
-          <div class="modal-dialog" style={{ "max-width": "500px" }}>
-            <div class="modal-header">
-              <span class="modal-title">{t("Save Image to Tar")}</span>
-              <button class="modal-close" onClick={() => { if (!savingTar()) setShowSaveTar(false); }}>{"\u00d7"}</button>
+        <Modal onClose={() => setShowSaveTar(false)} busy={savingTar()} style={{ "max-width": "500px" }} title={t("Save Image to Tar")} raw>
+          <div class="modal-body">
+            <div style={{ "margin-bottom": "14px", color: "#8b949e", "font-size": "13px" }}>
+              <T text="Image: {image}" image={<span class="mono" style={{ color: "#e6edf3" }}>{saveTarImageLabel()}</span>} />
             </div>
-            <div class="modal-body">
-              <div style={{ "margin-bottom": "14px", color: "#8b949e", "font-size": "13px" }}>
-                <T text="Image: {image}" image={<span class="mono" style={{ color: "#e6edf3" }}>{saveTarImageLabel()}</span>} />
-              </div>
-              <div class="form-group">
-                <label class="form-label">{t("Save path")}</label>
-                <input
-                  class="form-input"
-                  type="text"
-                  placeholder="/path/to/image.tar"
-                  value={saveTarPath()}
-                  onInput={(e) => setSaveTarPath(e.currentTarget.value)}
-                  onKeyDown={(e) => { if (e.key === "Enter") doSaveTar(); }}
-                  disabled={savingTar()}
-                />
-              </div>
-            </div>
-            <div class="modal-footer">
-              <button class="btn" onClick={() => { if (!savingTar()) setShowSaveTar(false); }} disabled={savingTar()}>{t("Cancel")}</button>
-              <button
-                class="btn btn-primary"
-                disabled={savingTar() || !saveTarPath().trim()}
-                onClick={doSaveTar}
-              >
-                {savingTar() ? (<><Spinner size={12} />{" "}{t("Saving...")}</>) : t("Save")}
-              </button>
+            <div class="form-group">
+              <label class="form-label">{t("Save path")}</label>
+              <input
+                class="form-input"
+                type="text"
+                placeholder="/path/to/image.tar"
+                value={saveTarPath()}
+                onInput={(e) => setSaveTarPath(e.currentTarget.value)}
+                onKeyDown={(e) => { if (e.key === "Enter") doSaveTar(); }}
+                disabled={savingTar()}
+              />
             </div>
           </div>
-        </div>
+          <div class="modal-footer">
+            <button class="btn" onClick={() => { if (!savingTar()) setShowSaveTar(false); }} disabled={savingTar()}>{t("Cancel")}</button>
+            <button
+              class="btn btn-primary"
+              disabled={savingTar() || !saveTarPath().trim()}
+              onClick={doSaveTar}
+            >
+              {savingTar() ? (<><Spinner size={12} />{" "}{t("Saving...")}</>) : t("Save")}
+            </button>
+          </div>
+        </Modal>
       </Show>
 
       {/* Prune Confirmation Dialog */}
       <Show when={showPruneConfirm()}>
-        <div class="modal-overlay"
-          onMouseDown={(e) => { (e.currentTarget as any).__mdOverlay = (e.target as HTMLElement).classList.contains("modal-overlay"); }}
-          onClick={(e) => { if ((e.currentTarget as any).__mdOverlay && (e.target as HTMLElement).classList.contains("modal-overlay") && !pruning()) setShowPruneConfirm(false); (e.currentTarget as any).__mdOverlay = false; }}
-        >
-          <div class="modal-dialog" style={{ "max-width": "460px" }}>
-            <div class="modal-header">
-              <span class="modal-title">{t("Prune unused images")}</span>
-              <button class="modal-close" onClick={() => setShowPruneConfirm(false)}>{"\u00d7"}</button>
-            </div>
-            <div class="modal-body">
-              <p style={{ "margin-bottom": "12px", "line-height": "1.5" }}>
-                {t("This will remove all images that are not referenced by any container.")}
-              </p>
-              <p style={{ "font-size": "13px", color: "#8b949e", "line-height": "1.5" }}>
-                {t("Dangling images (untagged layers) and unused images will be deleted. Images in use by running or stopped containers are kept. This action cannot be undone.")}
-              </p>
-            </div>
-            <div class="modal-footer">
-              <button class="btn" onClick={() => setShowPruneConfirm(false)} disabled={pruning()}>{t("Cancel")}</button>
-              <button class="btn" style={{ background: "#da3633", color: "#fff" }} onClick={pruneUnused} disabled={pruning()}>
-                {pruning() ? t("Pruning...") : t("Prune images")}
-              </button>
-            </div>
+        <Modal role="alertdialog" onClose={() => setShowPruneConfirm(false)} busy={pruning()} style={{ "max-width": "460px" }} title={t("Prune unused images")} raw>
+          <div class="modal-body">
+            <p style={{ "margin-bottom": "12px", "line-height": "1.5" }}>
+              {t("This will remove all images that are not referenced by any container.")}
+            </p>
+            <p style={{ "font-size": "13px", color: "#8b949e", "line-height": "1.5" }}>
+              {t("Dangling images (untagged layers) and unused images will be deleted. Images in use by running or stopped containers are kept. This action cannot be undone.")}
+            </p>
           </div>
-        </div>
+          <div class="modal-footer">
+            <button class="btn" onClick={() => setShowPruneConfirm(false)} disabled={pruning()}>{t("Cancel")}</button>
+            <button class="btn" style={{ background: "#da3633", color: "#fff" }} onClick={pruneUnused} disabled={pruning()}>
+              {pruning() ? t("Pruning...") : t("Prune images")}
+            </button>
+          </div>
+        </Modal>
       </Show>
 
       {/* Pull Image Dialog */}
@@ -1958,35 +1932,27 @@ export default function ImagesPage(props: ImagesPageProps) {
 
       {/* Report downloaded dialog */}
       <Show when={reportPath()}>
-        <div class="modal-overlay"
-          onMouseDown={(e) => { (e.currentTarget as any).__mdTarget = e.target; }}
-          onClick={(e) => { if ((e.currentTarget as any).__mdTarget === e.target && (e.target as HTMLElement).classList.contains("modal-overlay")) setReportPath(null); }}>
-          <div class="modal-dialog" style={{ "max-width": "520px" }}>
-            <div class="modal-header">
-              <span class="modal-title">{t("Report downloaded")}</span>
-              <button class="modal-close" onClick={() => setReportPath(null)}>{"\u00d7"}</button>
+        <Modal onClose={() => setReportPath(null)} style={{ "max-width": "520px" }} title={t("Report downloaded")} raw>
+          <div class="modal-body" style={{ "text-align": "center", padding: "24px" }}>
+            <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="#3fb950" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" style={{ "margin-bottom": "16px" }}>
+              <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/>
+              <polyline points="22 4 12 14.01 9 11.01"/>
+            </svg>
+            <div style={{ "font-size": "15px", "font-weight": "600", "margin-bottom": "8px" }}>
+              {t("Vulnerability report saved")}
             </div>
-            <div class="modal-body" style={{ "text-align": "center", padding: "24px" }}>
-              <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="#3fb950" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" style={{ "margin-bottom": "16px" }}>
-                <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/>
-                <polyline points="22 4 12 14.01 9 11.01"/>
-              </svg>
-              <div style={{ "font-size": "15px", "font-weight": "600", "margin-bottom": "8px" }}>
-                {t("Vulnerability report saved")}
-              </div>
-              <div class="mono" style={{
-                "font-size": "11px", color: "#8b949e",
-                background: "#161b22", padding: "8px 12px", "border-radius": "6px",
-                "word-break": "break-all", "margin-bottom": "20px",
-              }}>
-                {reportPath()}
-              </div>
-              <div style={{ display: "flex", gap: "8px", "justify-content": "center" }}>
-                <button class="btn btn-primary" onClick={() => setReportPath(null)}>{t("Close")}</button>
-              </div>
+            <div class="mono" style={{
+              "font-size": "11px", color: "#8b949e",
+              background: "#161b22", padding: "8px 12px", "border-radius": "6px",
+              "word-break": "break-all", "margin-bottom": "20px",
+            }}>
+              {reportPath()}
+            </div>
+            <div style={{ display: "flex", gap: "8px", "justify-content": "center" }}>
+              <button class="btn btn-primary" onClick={() => setReportPath(null)}>{t("Close")}</button>
             </div>
           </div>
-        </div>
+        </Modal>
       </Show>
       {/* Layers Dialog */}
       <Show when={layersDialogImage()}>
