@@ -143,13 +143,26 @@ pub fn check_port_availability(
 ) -> Vec<String> {
     let mut conflicts = Vec::new();
     // Skip check if the gateway itself is using this port
-    if Some(http_port) != current_http && std::net::TcpListener::bind(("0.0.0.0", http_port)).is_err() {
+    if Some(http_port) != current_http && port_taken(http_port) {
         conflicts.push(format!("Port {} (HTTP) is already in use", http_port));
     }
-    if Some(https_port) != current_https && std::net::TcpListener::bind(("0.0.0.0", https_port)).is_err() {
+    if Some(https_port) != current_https && port_taken(https_port) {
         conflicts.push(format!("Port {} (HTTPS) is already in use", https_port));
     }
     conflicts
+}
+
+/// Whether something already listens on `port`. On Linux, a daemon that
+/// doesn't run as root (the server package's `orca` user) may not bind
+/// below 1024 at all; that says nothing about the port, which Docker, not
+/// the daemon, publishes for the gateway.
+fn port_taken(port: u16) -> bool {
+    match std::net::TcpListener::bind(("0.0.0.0", port)) {
+        Ok(_) => false,
+        #[cfg(target_os = "linux")]
+        Err(e) if e.kind() == std::io::ErrorKind::PermissionDenied => false,
+        Err(_) => true,
+    }
 }
 
 /// Windows: the gateway ports another WSL distro holds. They share one

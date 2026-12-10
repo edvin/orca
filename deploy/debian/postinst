@@ -1,0 +1,171 @@
+#!/bin/sh
+# orca-daemon postinst. Built into the .deb by .github/workflows/daemon-package.yml.
+#
+# A fresh install runs the daemon as the system user `orca` (in the `docker`
+# group) and listens on 127.0.0.1 only: users reach it over an SSH tunnel or a
+# TLS reverse proxy.
+#
+# An upgrade from a version before that (which ran as root on 0.0.0.0) keeps
+# doing so, so existing remote hosts keep working: this writes
+# ORCA_BIND=0.0.0.0 to /etc/default/orca-daemon and a drop-in that keeps
+# root. Both files belong to the admin from then on, and later upgrades leave
+# them as they are. Opting in to the orca user: delete the drop-in and run
+# `dpkg-reconfigure orca-daemon`, which comes here with the current version.
+# See site/content/docs/remote-hosts.md.
+set -e
+
+DEFAULTS=/etc/default/orca-daemon
+DROPIN_DIR=/etc/systemd/system/orca-daemon.service.d
+ROOT_DROPIN=$DROPIN_DIR/run-as-root.conf
+CONFIG_DIR=/etc/orca
+CONFIG=$CONFIG_DIR/config.json
+STATE_DIR=/var/lib/orca
+
+[ "$1" = configure ] || exit 0
+# The version being upgraded from (also set when reinstalling a removed but
+# not purged package); empty on a first install.
+PREVIOUS="${2:-}"
+
+write_defaults() {
+    cat > "$DEFAULTS" <<EOF
+# orca-daemon settings, read by orca-daemon.service. Kept on upgrades.
+# Restart after a change: sudo systemctl restart orca-daemon
+#
+# The address the API listens on. 127.0.0.1 (the default) is reachable only
+# from this machine: connect over an SSH tunnel or a TLS reverse proxy, see
+# https://orca-desktop.com/docs/remote-hosts/
+# 0.0.0.0 listens on every interface in plain HTTP: the API token and
+# everything you do travel unencrypted.
+ORCA_BIND=$1
+
+# The TCP port.
+#ORCA_PORT=9477
+EOF
+    chmod 644 "$DEFAULTS"
+}
+
+write_root_dropin() {
+    mkdir -p "$DROPIN_DIR"
+    cat > "$ROOT_DROPIN" <<EOF
+# $1
+# To run it as the unprivileged user 'orca' instead, delete this file and run
+#   sudo dpkg-reconfigure orca-daemon
+# See https://orca-desktop.com/docs/remote-hosts/#run-as-the-orca-user
+[Service]
+User=root
+Group=root
+Environment=HOME=/root
+NoNewPrivileges=false
+EOF
+}
+
+# The last version that ran as root on 0.0.0.0.
+LAST_ROOT_VERSION=0.74.6
+
+# Whether this machine ran an orca-daemon from before these defaults: an
+# upgrade from one of those versions, or a token left by one (a removed
+# package, or the binary installed by hand) that root owns. This package
+# hands the token to `orca`.
+installed_before() {
+    if [ -n "$PREVIOUS" ]; then
+        dpkg --compare-versions "$PREVIOUS" le "$LAST_ROOT_VERSION"
+    else
+        [ -f "$CONFIG" ] && [ "$(stat -c %U "$CONFIG")" = root ]
+    fi
+}
+
+if installed_before; then
+    # Installed before: as root, on every interface. Keep both, unless the
+    # admin already chose otherwise in these files.
+    if [ ! -e "$DEFAULTS" ]; then
+        write_defaults 0.0.0.0
+        echo "Orca: kept this install listening on 0.0.0.0. Set ORCA_BIND=127.0.0.1"
+        echo "      in $DEFAULTS to listen on localhost only."
+    fi
+    if [ ! -e "$ROOT_DROPIN" ]; then
+        write_root_dropin "Kept from an earlier orca-daemon${PREVIOUS:+ ($PREVIOUS)}, which ran as root."
+        echo "Orca: kept running the daemon as root ($ROOT_DROPIN)."
+    fi
+elif [ ! -e "$DEFAULTS" ]; then
+    write_defaults 127.0.0.1
+fi
+
+if [ ! -e "$ROOT_DROPIN" ] && ! getent group docker >/dev/null; then
+    # Podman's (or a rootless Docker's) socket is not open to a docker group:
+    # without one, run as root as before.
+    write_root_dropin "No 'docker' group on this machine at install time: the daemon runs as root."
+    echo "Orca: no 'docker' group found, so the daemon runs as root."
+fi
+
+generate_token() {
+    od -An -tx1 -N32 /dev/urandom | tr -d ' \n'
+}
+
+mkdir -p "$CONFIG_DIR"
+if [ ! -f "$CONFIG" ]; then
+    (
+        umask 077
+        printf '{\n  "api_token": "%s"\n}\n' "$(generate_token)" > "$CONFIG"
+    )
+    echo "Orca: generated an API token in $CONFIG"
+fi
+chmod 600 "$CONFIG"
+
+if [ -e "$ROOT_DROPIN" ]; then
+    RUN_AS=root
+else
+    RUN_AS=orca
+    # The unit runs as orca:orca.
+    if ! getent group orca >/dev/null; then
+        groupadd --system orca
+    fi
+    if ! getent passwd orca >/dev/null; then
+        useradd --system --gid orca --home-dir "$STATE_DIR" --no-create-home \
+            --shell /usr/sbin/nologin --comment "Orca daemon" orca
+    fi
+    usermod -a -G docker orca
+    # Its home: what the daemon keeps under ~/.config and ~/.local/share.
+    mkdir -p "$STATE_DIR"
+    chown -R orca:orca "$STATE_DIR"
+    chmod 750 "$STATE_DIR"
+    # The daemon rewrites the config (atomically, next to it) and locks it
+    # with .config.lock, so it owns the folder.
+    chown -R orca:orca "$CONFIG_DIR"
+    chmod 700 "$CONFIG_DIR"
+fi
+
+if [ -d /run/systemd/system ]; then
+    systemctl daemon-reload
+    systemctl enable orca-daemon >/dev/null 2>&1 || true
+    systemctl restart orca-daemon || true
+else
+    # No systemd running (a container or chroot): enable it for the next boot.
+    systemctl enable orca-daemon >/dev/null 2>&1 || true
+fi
+
+BIND=$(sed -n 's/^[[:space:]]*ORCA_BIND=["'\'']\{0,1\}\([^"'\'' ]*\).*/\1/p' "$DEFAULTS" 2>/dev/null | tail -n 1)
+PORT=$(sed -n 's/^[[:space:]]*ORCA_PORT=["'\'']\{0,1\}\([^"'\'' ]*\).*/\1/p' "$DEFAULTS" 2>/dev/null | tail -n 1)
+BIND=${BIND:-127.0.0.1}
+PORT=${PORT:-9477}
+
+echo ""
+echo "=== Orca Daemon Ready ==="
+echo "Runs as:   $RUN_AS"
+echo "Listens on $BIND:$PORT"
+echo "Token:     sudo grep api_token $CONFIG"
+echo ""
+case "$BIND" in
+    127.*|localhost|::1|"[::1]")
+        echo "Connect from your computer through an SSH tunnel:"
+        echo "  ssh -N -L 19477:127.0.0.1:$PORT YOU@$(hostname)"
+        echo "and add the host in Orca as http://localhost:19477"
+        echo "Or put a TLS reverse proxy (Caddy, nginx) in front of it."
+        ;;
+    *)
+        echo "The API is reachable over plain HTTP: the token travels unencrypted."
+        echo "Use an SSH tunnel or a TLS reverse proxy, and set ORCA_BIND=127.0.0.1"
+        echo "in $DEFAULTS."
+        ;;
+esac
+echo "See https://orca-desktop.com/docs/remote-hosts/"
+exit 0

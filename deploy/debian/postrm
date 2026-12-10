@@ -1,0 +1,13 @@
+#!/bin/sh
+# orca-daemon postrm. Purging removes the settings postinst wrote; it keeps
+# /etc/orca (the API token) and the `orca` user, like removing does.
+set -e
+if [ "$1" = purge ]; then
+    rm -f /etc/default/orca-daemon
+    rm -f /etc/systemd/system/orca-daemon.service.d/run-as-root.conf
+    rmdir /etc/systemd/system/orca-daemon.service.d 2>/dev/null || true
+    if [ -d /run/systemd/system ]; then
+        systemctl daemon-reload || true
+    fi
+fi
+exit 0

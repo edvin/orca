@@ -35,4 +35,6 @@ rm -f /etc/apt/sources.list.d/edvin-orca-apt.list \
 
 echo ""
 echo "Orca daemon removed."
-echo "Config preserved at /etc/orca/ — delete manually if not needed."
+echo "Kept the token and settings (/etc/orca/, /etc/default/orca-daemon),"
+echo "the daemon's data (/var/lib/orca) and the 'orca' user. To remove them too:"
+echo "  sudo rm -rf /etc/orca /etc/default/orca-daemon /var/lib/orca && sudo userdel orca"

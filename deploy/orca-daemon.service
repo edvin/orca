@@ -1,29 +1,43 @@
 [Unit]
 Description=Orca Container Management Daemon
-Documentation=https://orca-desktop.com
+Documentation=https://orca-desktop.com/docs/remote-hosts/
 After=network.target docker.service containerd.service
 Wants=docker.service
 
 [Service]
 Type=simple
-ExecStart=/usr/local/bin/orca-daemon --bind 0.0.0.0
+# A system user in the `docker` group: Docker's socket is all the daemon
+# needs. The package's postinst creates it; installs that ran as root before
+# keep root through the drop-in
+# /etc/systemd/system/orca-daemon.service.d/run-as-root.conf.
+User=orca
+Group=orca
+# The daemon keeps its data under $HOME (~/.config/orca, ~/.local/share/orca).
+Environment=HOME=/var/lib/orca
+StateDirectory=orca
+StateDirectoryMode=0750
+
+# Listens on localhost only: reach it over an SSH tunnel or a TLS reverse
+# proxy. /etc/default/orca-daemon overrides this (ORCA_BIND=0.0.0.0 listens
+# on every interface, in plain HTTP).
+Environment=ORCA_BIND=127.0.0.1
+Environment=ORCA_PORT=9477
+EnvironmentFile=-/etc/default/orca-daemon
+ExecStart=/usr/local/bin/orca-daemon --bind ${ORCA_BIND} --port ${ORCA_PORT}
 Restart=always
 RestartSec=5
-User=root
-Group=root
 
-# Security hardening
-NoNewPrivileges=false
-ProtectSystem=strict
-ReadWritePaths=/var/run/docker.sock /etc/orca /tmp
+# Hardening
+NoNewPrivileges=true
+ProtectSystem=full
+# The token's config file; the leading - lets the unit start without it.
+ReadWritePaths=-/etc/orca
 PrivateTmp=true
 
 # Logging
 StandardOutput=journal
 StandardError=journal
 SyslogIdentifier=orca-daemon
-
-# Environment
 Environment=RUST_LOG=info
 
 [Install]

@@ -1,0 +1,11 @@
+#!/bin/sh
+# orca-daemon prerm. On an upgrade the service keeps running: postinst
+# restarts it with the new binary.
+set -e
+case "$1" in
+    remove|deconfigure)
+        systemctl stop orca-daemon 2>/dev/null || true
+        systemctl disable orca-daemon 2>/dev/null || true
+        ;;
+esac
+exit 0

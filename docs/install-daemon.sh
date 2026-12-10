@@ -46,23 +46,45 @@ apt-get install -y orca-daemon
 echo ""
 echo "=== Orca Daemon Installed ==="
 echo ""
-echo "Status:  systemctl status orca-daemon"
-echo "Logs:    journalctl -u orca-daemon -f"
-echo "Config:  /etc/orca/config.json"
+echo "Status:   systemctl status orca-daemon"
+echo "Logs:     journalctl -u orca-daemon -f"
+echo "Token:    /etc/orca/config.json"
+echo "Settings: /etc/default/orca-daemon"
 echo ""
 
 if [ -f /etc/orca/config.json ]; then
     TOKEN=$(grep -o '"api_token"[[:space:]]*:[[:space:]]*"[^"]*"' /etc/orca/config.json | cut -d'"' -f4)
-    IP=$(hostname -I 2>/dev/null | awk '{print $1}' || echo "YOUR_IP")
+    BIND=$(sed -n 's/^[[:space:]]*ORCA_BIND=["'\'']\{0,1\}\([^"'\'' ]*\).*/\1/p' /etc/default/orca-daemon 2>/dev/null | tail -n 1)
+    PORT=$(sed -n 's/^[[:space:]]*ORCA_PORT=["'\'']\{0,1\}\([^"'\'' ]*\).*/\1/p' /etc/default/orca-daemon 2>/dev/null | tail -n 1)
+    BIND=${BIND:-127.0.0.1}
+    PORT=${PORT:-9477}
     echo "=== Connection Details ==="
     echo ""
-    echo "URL:     http://$IP:9477/api/v1"
     echo "Token:   $TOKEN"
     echo ""
-    echo "Add this host in Orca Desktop:"
-    echo "  Settings → Remote Hosts → Add Host"
+    case "$BIND" in
+        127.*|localhost|::1|"[::1]")
+            echo "The daemon listens on $BIND:$PORT, on this machine only."
+            echo "Connect from your computer through an SSH tunnel:"
+            echo ""
+            echo "  ssh -N -L 19477:127.0.0.1:$PORT YOU@$(hostname)"
+            echo ""
+            echo "then add the host in Orca Desktop (Settings > Remote hosts > Add host)"
+            echo "as http://localhost:19477 with the token above."
+            echo ""
+            echo "Or put a TLS reverse proxy (Caddy, nginx) in front of it and connect"
+            echo "over https://."
+            ;;
+        *)
+            IP=$(hostname -I 2>/dev/null | awk '{print $1}')
+            echo "URL:     http://${IP:-YOUR_IP}:$PORT/api/v1"
+            echo ""
+            echo "WARNING: this connection isn't encrypted. The token and everything"
+            echo "you do travel in plain text. Use an SSH tunnel or a TLS reverse proxy,"
+            echo "then set ORCA_BIND=127.0.0.1 in /etc/default/orca-daemon and run"
+            echo "  sudo systemctl restart orca-daemon"
+            ;;
+    esac
     echo ""
-    echo "IMPORTANT: For production use, set up TLS (HTTPS):"
-    echo "  Use a reverse proxy (Caddy, nginx) or SSH tunnel."
-    echo "  See: https://github.com/edvin/orca/blob/main/docs/remote-management.md"
+    echo "See: https://orca-desktop.com/docs/remote-hosts/"
 fi
