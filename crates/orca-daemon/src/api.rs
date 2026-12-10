@@ -444,6 +444,7 @@ pub fn routes() -> Router<Arc<AppState>> {
         // System health
         .route("/system/health", get(system_health))
         .route("/system/host-uid", get(host_uid))
+        .route("/system/shutdown", post(shutdown))
         // Templates
         .route("/templates", get(list_templates))
         .route("/templates/refresh", post(refresh_templates))
@@ -4589,6 +4590,18 @@ async fn system_health(
 ) -> Result<impl IntoResponse, ApiError> {
     let refresh = matches!(q.refresh.as_deref(), Some("1" | "true"));
     Ok(Json(system_health_report(&state, refresh).await))
+}
+
+/// Set by `POST /system/shutdown`: the daemon stops taking connections,
+/// lets requests underway finish, saves its config and exits.
+pub(crate) static SHUTDOWN: tokio::sync::Notify = tokio::sync::Notify::const_new();
+
+/// Ask the daemon to stop gracefully. The app calls this before it quits;
+/// SIGTERM and Ctrl-C do the same.
+async fn shutdown() -> impl IntoResponse {
+    tracing::info!("Shutdown requested over the API");
+    SHUTDOWN.notify_one();
+    (StatusCode::ACCEPTED, Json(serde_json::json!({ "status": "stopping" })))
 }
 
 /// Health as the GUI and agents see it. Polled every few seconds, so it
@@ -9463,6 +9476,26 @@ mod http_tests {
         assert_eq!(status, StatusCode::OK);
         assert_eq!(body["status"], "ok");
         assert_eq!(body["version"], env!("CARGO_PKG_VERSION"));
+    }
+
+    #[tokio::test]
+    async fn shutdown_needs_a_token_and_starts_the_shutdown() {
+        let post = |token: Option<&str>| {
+            let mut req = Request::post("/api/v1/system/shutdown");
+            if let Some(t) = token {
+                req = req.header(header::AUTHORIZATION, format!("Bearer {t}"));
+            }
+            req.body(Body::empty()).unwrap()
+        };
+        let (status, _) = send(post(None)).await;
+        assert_eq!(status, StatusCode::UNAUTHORIZED);
+        let (status, body) = send(post(Some(TOKEN))).await;
+        assert_eq!(status, StatusCode::ACCEPTED);
+        assert_eq!(body["status"], "stopping");
+        // What main's shutdown signal waits on is set.
+        tokio::time::timeout(std::time::Duration::from_secs(1), SHUTDOWN.notified())
+            .await
+            .expect("the shutdown was signalled");
     }
 
     #[tokio::test]

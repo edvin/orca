@@ -212,13 +212,28 @@ impl DaemonManager {
         Err("Daemon started but failed to respond within 7.5 seconds".into())
     }
 
-    /// Stop the daemon process (fire-and-forget).
+    /// Stop the daemon this app started: ask it to shut down (it finishes
+    /// requests underway and saves its config), and kill it only if it
+    /// hasn't exited within [`GRACE`]. Blocking: also used on the way out.
     pub fn stop(&self) {
         if let Some(mut child) = self.child.lock().ok().and_then(|mut guard| guard.take()) {
             tracing::info!("Stopping orca-daemon");
+            // Already gone: the port may now be another daemon's, which isn't ours to stop.
+            if matches!(child.try_wait(), Ok(Some(_))) {
+                return;
+            }
+            ask_to_quit(child.id());
+            let deadline = Instant::now() + GRACE;
+            while Instant::now() < deadline {
+                if matches!(child.try_wait(), Ok(Some(_))) {
+                    tracing::info!("orca-daemon stopped");
+                    return;
+                }
+                std::thread::sleep(Duration::from_millis(100));
+            }
+            tracing::warn!("orca-daemon didn't stop within {}s; killing it", GRACE.as_secs());
             let _ = child.start_kill();
-            // Brief sleep to give the process time to exit
-            std::thread::sleep(std::time::Duration::from_millis(200));
+            std::thread::sleep(Duration::from_millis(200));
         }
     }
 
@@ -227,8 +242,16 @@ impl DaemonManager {
     pub async fn stop_and_wait(&self) {
         if let Some(mut child) = self.child.lock().ok().and_then(|mut guard| guard.take()) {
             tracing::info!("Stopping orca-daemon and waiting for exit");
-            let _ = child.start_kill();
-            let _ = tokio::time::timeout(std::time::Duration::from_secs(5), child.wait()).await;
+            if matches!(child.try_wait(), Ok(Some(_))) {
+                return;
+            }
+            let pid = child.id();
+            let _ = tokio::task::spawn_blocking(move || ask_to_quit(pid)).await;
+            if tokio::time::timeout(GRACE, child.wait()).await.is_err() {
+                tracing::warn!("orca-daemon didn't stop within {}s; killing it", GRACE.as_secs());
+                let _ = child.start_kill();
+                let _ = tokio::time::timeout(Duration::from_secs(5), child.wait()).await;
+            }
             tracing::info!("orca-daemon stopped");
         }
     }
@@ -453,6 +476,48 @@ pub async fn version_mismatch() -> Option<VersionMismatch> {
         app: app.to_string(),
         holder,
     })
+}
+
+/// How long the daemon gets to shut down before it's killed.
+const GRACE: Duration = Duration::from_secs(5);
+
+/// Ask the local daemon to shut down gracefully: `POST /system/shutdown`
+/// (plain blocking HTTP: this runs while the app exits, too), and SIGTERM to
+/// process `pid` on Unix when that can't be sent.
+fn ask_to_quit(pid: Option<u32>) {
+    let asked = shutdown_request().inspect_err(|e| tracing::debug!("Shutdown request failed: {e}"));
+    #[cfg(unix)]
+    if asked.is_err()
+        && let Some(pid) = pid
+    {
+        let _ = std::process::Command::new("kill").args(["-TERM", &pid.to_string()]).output();
+    }
+    #[cfg(not(unix))]
+    let _ = (asked, pid);
+}
+
+fn shutdown_request() -> std::io::Result<()> {
+    use std::io::{Read, Write};
+    let token = orca_core::config::OrcaConfig::load()
+        .ok()
+        .and_then(|c| c.api_token)
+        .ok_or_else(|| std::io::Error::other("no API token"))?;
+    let addr = std::net::SocketAddr::from(([127, 0, 0, 1], PORT));
+    let mut stream = std::net::TcpStream::connect_timeout(&addr, Duration::from_secs(1))?;
+    stream.set_read_timeout(Some(Duration::from_secs(2)))?;
+    stream.set_write_timeout(Some(Duration::from_secs(1)))?;
+    write!(
+        stream,
+        "POST /api/v1/system/shutdown HTTP/1.1\r\nHost: 127.0.0.1:{PORT}\r\nAuthorization: Bearer {token}\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
+    )?;
+    let mut head = [0u8; 16];
+    let n = stream.read(&mut head)?;
+    // "HTTP/1.1 202 ..."
+    if String::from_utf8_lossy(&head[..n]).split_whitespace().nth(1) == Some("202") {
+        Ok(())
+    } else {
+        Err(std::io::Error::other("the daemon refused the shutdown"))
+    }
 }
 
 /// A program listening on a port.

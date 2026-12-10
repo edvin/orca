@@ -40,7 +40,7 @@ The app restarts a crashed daemon by itself, up to 3 times in 10 minutes. After 
 
 You see this when you start `orca-daemon` by hand while one is already serving on port 9477, usually the one the desktop app started. The new process exits and the running daemon keeps serving, so nothing is broken.
 
-To run your own daemon instead, quit the app with **Quit Orca** from the tray or menu bar icon first. Closing the window isn't enough: it only hides it, and the daemon keeps running. Then check that the port is free with `lsof -i :9477` before starting yours.
+To run your own daemon instead, quit the app with **Quit Orca** from the tray or menu bar icon first. Closing the window isn't enough: it only hides it, and the daemon keeps running. On quit, the app asks the daemon to stop, so requests underway finish and its settings are saved; a daemon that hasn't exited after 5 seconds is stopped by force. Then check that the port is free with `lsof -i :9477` before starting yours.
 
 > [!TIP]
 > To see which version is answering, run `curl -s http://127.0.0.1:9477/api/v1/health`. When the app starts and finds a daemon of a different version, it replaces it with its own. If it can't stop that daemon (another user's, or one it isn't allowed to quit), a red banner names both versions and the process holding the port, with a **Restart daemon** button; if the banner stays, end that process in Activity Monitor or Task Manager and open Orca again.

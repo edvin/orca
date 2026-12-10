@@ -82,10 +82,12 @@ fn default_socket_path() -> PathBuf {
 fn main() -> anyhow::Result<()> {
     #[cfg(target_os = "macos")]
     find_homebrew_tools();
-    tokio::runtime::Builder::new_multi_thread()
-        .enable_all()
-        .build()?
-        .block_on(run())
+    let rt = tokio::runtime::Builder::new_multi_thread().enable_all().build()?;
+    let result = rt.block_on(run());
+    // Background tasks end here; a blocking one (a `docker` call, a file
+    // walk) gets a moment, not a say in when the daemon exits.
+    rt.shutdown_timeout(std::time::Duration::from_secs(1));
+    result
 }
 
 /// An app opened from the Dock, or at login, gets launchd's PATH
@@ -258,7 +260,7 @@ async fn run() -> anyhow::Result<()> {
         });
     }
 
-    let app = api::app(state);
+    let app = api::app(state.clone());
 
     #[cfg(unix)]
     if let Some(socket_arg) = args.socket {
@@ -282,7 +284,8 @@ async fn run() -> anyhow::Result<()> {
             std::fs::set_permissions(&socket_path, std::fs::Permissions::from_mode(0o660))?;
         }
 
-        axum::serve(listener, app).await?;
+        serve_until_shutdown(axum::serve(listener, app).with_graceful_shutdown(shutdown_signal())).await?;
+        finish(&state).await;
 
         let _ = std::fs::remove_file(&socket_path);
         return Ok(());
@@ -313,9 +316,63 @@ async fn run() -> anyhow::Result<()> {
         }
         Err(e) => return Err(e.into()),
     };
-    axum::serve(listener, app).await?;
+    serve_until_shutdown(axum::serve(listener, app).with_graceful_shutdown(shutdown_signal())).await?;
+    finish(&state).await;
 
     Ok(())
+}
+
+/// How long requests underway get to finish once a shutdown begins. Event
+/// streams and terminals never end by themselves, so they're cut off then.
+const DRAIN: std::time::Duration = std::time::Duration::from_secs(3);
+
+/// Resolves on SIGTERM, Ctrl-C or `POST /system/shutdown`.
+async fn shutdown_signal() {
+    #[cfg(unix)]
+    let term = async {
+        match tokio::signal::unix::signal(tokio::signal::unix::SignalKind::terminate()) {
+            Ok(mut s) => {
+                s.recv().await;
+            }
+            Err(_) => std::future::pending().await,
+        }
+    };
+    #[cfg(not(unix))]
+    let term = std::future::pending::<()>();
+    tokio::select! {
+        _ = tokio::signal::ctrl_c() => tracing::info!("Ctrl-C: shutting down"),
+        _ = term => tracing::info!("SIGTERM: shutting down"),
+        _ = api::SHUTDOWN.notified() => {}
+    }
+    DRAIN_STARTED.notify_one();
+}
+
+static DRAIN_STARTED: tokio::sync::Notify = tokio::sync::Notify::const_new();
+
+/// Serve until a shutdown, then give requests underway [`DRAIN`] to finish.
+async fn serve_until_shutdown<F>(serve: F) -> std::io::Result<()>
+where
+    F: std::future::IntoFuture<Output = std::io::Result<()>>,
+{
+    let serve = serve.into_future();
+    tokio::pin!(serve);
+    tokio::select! {
+        r = &mut serve => return r,
+        _ = DRAIN_STARTED.notified() => {}
+    }
+    if tokio::time::timeout(DRAIN, &mut serve).await.is_err() {
+        tracing::info!("Connections still open after {}s (event streams, terminals); closing them", DRAIN.as_secs());
+    }
+    Ok(())
+}
+
+/// After the server stopped: save the config, so nothing changed in memory
+/// is lost, and leave background tasks to end with the runtime.
+async fn finish(state: &AppState) {
+    if let Err(e) = state.config.lock().await.save() {
+        tracing::warn!("Couldn't save the config on shutdown: {e}");
+    }
+    tracing::info!("Orca daemon stopped");
 }
 
 /// Connect to the engine Orca uses (see `engine::connect`), never Docker
