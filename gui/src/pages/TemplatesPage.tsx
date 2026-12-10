@@ -11,6 +11,7 @@ import { logError, logInfo } from "../lib/activityStore";
 import { sanitizeSvg } from "../lib/sanitize";
 import { intlLocale, t, tn } from "../lib/i18n";
 import "../styles/polish-a.css";
+import Modal from "../components/Modal";
 
 // Categories are derived dynamically from loaded templates
 
@@ -130,7 +131,6 @@ export default function TemplatesPage(props: TemplatesPageProps) {
     return String(n);
   };
 
-  let mouseDownOnOverlay = false;
 
   const refreshTemplates = async () => {
     try {
@@ -249,24 +249,6 @@ export default function TemplatesPage(props: TemplatesPageProps) {
       return { url: `https://hub.docker.com/r/${name}`, label: t("View on Docker Hub") };
     }
     return { url: `https://hub.docker.com/_/${name}`, label: t("View on Docker Hub") };
-  };
-
-  const handleOverlayMouseDown = (e: MouseEvent) => {
-    mouseDownOnOverlay = (e.target as HTMLElement).classList.contains("modal-overlay");
-  };
-
-  const handleOverlayClick = (e: MouseEvent) => {
-    if (mouseDownOnOverlay && (e.target as HTMLElement).classList.contains("modal-overlay")) {
-      closeDeploy();
-    }
-    mouseDownOnOverlay = false;
-  };
-
-  const handleEditorOverlayClick = (e: MouseEvent) => {
-    if (mouseDownOnOverlay && (e.target as HTMLElement).classList.contains("modal-overlay")) {
-      setEditorOpen(false);
-    }
-    mouseDownOnOverlay = false;
   };
 
   // Deploy env/port/volume helpers
@@ -934,12 +916,7 @@ export default function TemplatesPage(props: TemplatesPageProps) {
       {/* Deploy Dialog */}
       <Show when={deployTarget()}>
         {(template) => (
-          <div class="modal-overlay" onMouseDown={handleOverlayMouseDown} onClick={handleOverlayClick}>
-            <div class="modal-dialog" style={{ "max-width": "620px" }}>
-              <div class="modal-header">
-                <span class="modal-title">{t("Deploy {name}", { name: template().name })}</span>
-                <button class="modal-close" onClick={() => closeDeploy()}>{"\u00d7"}</button>
-              </div>
+          <Modal onClose={closeDeploy} style={{ "max-width": "620px" }} title={t("Deploy {name}", { name: template().name })} raw>
               <div class="modal-body">
                 <Show when={hostOptions().length > 1}>
                   <div class="form-group">
@@ -1090,19 +1067,18 @@ export default function TemplatesPage(props: TemplatesPageProps) {
                   {deploying() ? t("Deploying...") : (deployComposeYaml() ? t("Deploy stack") : t("Deploy"))}
                 </button>
               </div>
-            </div>
-          </div>
+          </Modal>
         )}
       </Show>
 
       {/* Template Editor Dialog (Create / Edit) */}
       <Show when={editorOpen()}>
-        <div class="modal-overlay" onMouseDown={handleOverlayMouseDown} onClick={handleEditorOverlayClick}>
-          <div class="modal-dialog" style={{ "max-width": "620px" }}>
-            <div class="modal-header">
-              <span class="modal-title">{editorIsNew() ? t("Create template") : t("Edit {name}", { name: editorName() })}</span>
-              <button class="modal-close" onClick={() => setEditorOpen(false)}>{"\u00d7"}</button>
-            </div>
+        <Modal
+          onClose={() => setEditorOpen(false)}
+          style={{ "max-width": "620px" }}
+          title={editorIsNew() ? t("Create template") : t("Edit {name}", { name: editorName() })}
+          raw
+        >
             <div class="modal-body">
               <div style={{ display: "flex", gap: "12px" }}>
                 <div class="form-group" style={{ width: "60px", "flex-shrink": "0" }}>
@@ -1148,21 +1124,23 @@ export default function TemplatesPage(props: TemplatesPageProps) {
                 {editorSaving() ? t("Saving...") : editorIsNew() ? t("Create") : t("Save")}
               </button>
             </div>
-          </div>
-        </div>
+        </Modal>
       </Show>
       {/* === Setup Guide Dialog === */}
       <Show when={showSetupGuide() && setupGuide()}>
-        <div class="modal-overlay"
-          onMouseDown={(e) => { (e.currentTarget as any).__mdTarget = e.target; }}
-          onClick={(e) => { if ((e.currentTarget as any).__mdTarget === e.target && (e.target as HTMLElement).classList.contains("modal-overlay")) setShowSetupGuide(false); }}>
-          <div class="modal-dialog" style={{ "max-width": "600px", overflow: "auto" }}>
-            <div class="modal-header">
-              <h2 class="modal-title">{setupGuide()!.title}</h2>
-              <button class="modal-close" onClick={() => { setShowSetupGuide(false); props.onNavigate?.(`stack:${setupGuideStackName()}`); }}>
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
-              </button>
-            </div>
+        <Modal
+          onClose={() => setShowSetupGuide(false)}
+          style={{ "max-width": "600px", overflow: "auto" }}
+          title={setupGuide()!.title}
+          raw
+          // The close button also opens the stack; Escape and the overlay only close.
+          hideClose
+          headerExtra={
+            <button type="button" class="modal-close" aria-label={t("Close")} onClick={() => { setShowSetupGuide(false); props.onNavigate?.(`stack:${setupGuideStackName()}`); }}>
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+            </button>
+          }
+        >
             <div class="modal-body" style={{ padding: "0 24px 24px" }}>
               <div style={{ display: "flex", "flex-direction": "column", gap: "0", position: "relative" }}>
                 <For each={setupGuide()!.steps}>
@@ -1386,8 +1364,7 @@ export default function TemplatesPage(props: TemplatesPageProps) {
                 {t("Done")}
               </button>
             </div>
-          </div>
-        </div>
+        </Modal>
       </Show>
     </div>
   );

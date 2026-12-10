@@ -548,6 +548,12 @@ export default function ImagesPage(props: ImagesPageProps) {
     }
   };
 
+  const closePull = () => {
+    setShowPull(false);
+    setPulling(false);
+    setPullStatus("");
+  };
+
   const handlePullKeyDown = (e: KeyboardEvent) => {
     const results = searchResults();
     const idx = selectedResultIndex();
@@ -591,7 +597,7 @@ export default function ImagesPage(props: ImagesPageProps) {
         pullInputRef?.focus();
       } else if (!pulling()) {
         // Nothing open — close the dialog
-        setShowPull(false);
+        closePull();
       }
     }
   };
@@ -1639,15 +1645,12 @@ export default function ImagesPage(props: ImagesPageProps) {
 
       {/* Pull Image Dialog */}
       <Show when={showPull()}>
-        <div class="modal-overlay"
-          onMouseDown={(e) => { (e.currentTarget as any).__mdOverlay = (e.target as HTMLElement).classList.contains("modal-overlay"); }}
-          onClick={(e) => { if ((e.currentTarget as any).__mdOverlay && (e.target as HTMLElement).classList.contains("modal-overlay")) { setShowPull(false); setPulling(false); setPullStatus(""); } (e.currentTarget as any).__mdOverlay = false; }}
+        <Modal
+          onClose={closePull}
+          style={{ width: "700px", "max-width": "90vw", "min-height": "500px", display: "flex", "flex-direction": "column" }}
+          title={t("Pull image")}
+          raw
         >
-          <div class="modal-dialog" style={{ width: "700px", "max-width": "90vw", "min-height": "500px", display: "flex", "flex-direction": "column" }}>
-            <div class="modal-header">
-              <span class="modal-title">{t("Pull image")}</span>
-              <button class="modal-close" onClick={() => { setShowPull(false); setPulling(false); setPullStatus(""); }}>{"\u00d7"}</button>
-            </div>
             <div class="modal-body">
               <div style={{ position: "relative" }}>
                 <div style={{ position: "relative" }}>
@@ -1803,7 +1806,7 @@ export default function ImagesPage(props: ImagesPageProps) {
               >
                 {showAuth() ? `${t("Auth")} \u25B2` : `${t("Auth")} \u25BC`}
               </button>
-              <button class="btn" onClick={() => { setShowPull(false); setPulling(false); setPullStatus(""); }}>{pulling() ? t("Close") : t("Cancel")}</button>
+              <button class="btn" onClick={closePull}>{pulling() ? t("Close") : t("Cancel")}</button>
               <button
                 class="btn btn-primary"
                 onClick={() => doPull()}
@@ -1812,23 +1815,17 @@ export default function ImagesPage(props: ImagesPageProps) {
                 {pulling() ? (<><Spinner size={12} />{" "}{t("Pulling...")}</>) : t("Pull")}
               </button>
             </div>
-          </div>
-        </div>
+        </Modal>
       </Show>
 
       {/* Image File Browser Dialog */}
       <Show when={fileBrowserImage()}>
-        <div class="modal-overlay"
-          onMouseDown={(e) => { (e.currentTarget as any).__mdOverlay = (e.target as HTMLElement).classList.contains("modal-overlay"); }}
-          onClick={(e) => { if ((e.currentTarget as any).__mdOverlay && (e.target as HTMLElement).classList.contains("modal-overlay")) closeFileBrowser(); (e.currentTarget as any).__mdOverlay = false; }}
+        <Modal
+          onClose={closeFileBrowser}
+          style={{ width: "900px", "max-width": "90vw", height: "70vh", display: "flex", "flex-direction": "column" }}
+          title={t("Files — {image}", { image: images().find((i) => i.id === fileBrowserImage())?.repo_tags?.[0] || fileBrowserImage()?.slice(0, 12) })}
+          raw
         >
-          <div class="modal-dialog" style={{ width: "900px", "max-width": "90vw", height: "70vh", display: "flex", "flex-direction": "column" }}>
-            <div class="modal-header">
-              <span class="modal-title">
-                {t("Files — {image}", { image: images().find((i) => i.id === fileBrowserImage())?.repo_tags?.[0] || fileBrowserImage()?.slice(0, 12) })}
-              </span>
-              <button class="modal-close" onClick={closeFileBrowser}>{"\u00d7"}</button>
-            </div>
 
             {/* Breadcrumb */}
             <div style={{ padding: "8px 16px", background: "#161b22", "border-bottom": "1px solid #21262d", "font-size": "12px", display: "flex", "align-items": "center", gap: "2px", "flex-wrap": "wrap" }}>
@@ -1930,8 +1927,7 @@ export default function ImagesPage(props: ImagesPageProps) {
                 </div>
               </Show>
             </div>
-          </div>
-        </div>
+        </Modal>
       </Show>
 
       {/* Report downloaded dialog */}
@@ -1960,14 +1956,12 @@ export default function ImagesPage(props: ImagesPageProps) {
       </Show>
       {/* Layers Dialog */}
       <Show when={layersDialogImage()}>
-        <div class="modal-overlay"
-          onMouseDown={(e) => { (e.currentTarget as any).__mdTarget = e.target; }}
-          onClick={(e) => { if ((e.currentTarget as any).__mdTarget === e.target && (e.target as HTMLElement).classList.contains("modal-overlay")) setLayersDialogImage(null); }}>
-          <div class="modal-dialog" style={{ "max-width": "800px", "max-height": "80vh", display: "flex", "flex-direction": "column" }}>
-            <div class="modal-header">
-              <span class="modal-title">{t("Image Layers — {image}", { image: layersDialogImage()?.repo_tags?.[0] || shortId(layersDialogImage()?.id) })}</span>
-              <button class="modal-close" onClick={() => setLayersDialogImage(null)}>&times;</button>
-            </div>
+        <Modal
+          onClose={() => setLayersDialogImage(null)}
+          style={{ "max-width": "800px", "max-height": "80vh", display: "flex", "flex-direction": "column" }}
+          title={t("Image Layers — {image}", { image: layersDialogImage()?.repo_tags?.[0] || shortId(layersDialogImage()?.id) })}
+          raw
+        >
             <div style={{ padding: "16px", overflow: "auto", flex: "1" }}>
               {(() => {
                 const history = imageHistoryData();
@@ -2043,8 +2037,7 @@ export default function ImagesPage(props: ImagesPageProps) {
                 );
               })()}
             </div>
-          </div>
-        </div>
+        </Modal>
       </Show>
     </div>
   );

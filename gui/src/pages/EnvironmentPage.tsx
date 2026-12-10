@@ -12,6 +12,7 @@ import DockerDesktopMove from "../components/DockerDesktopMove";
 import EngineHelp from "../components/EngineHelp";
 import { engineApi, isWindows, setupAction } from "../lib/engine";
 import { msg, t, tn } from "../lib/i18n";
+import Modal from "../components/Modal";
 
 export default function EnvironmentPage() {
   const [status, setStatus] = createSignal<EnvironmentStatus | null>(null);
@@ -32,7 +33,6 @@ export default function EnvironmentPage() {
   const [actionRunning, setActionRunning] = createSignal(false);
   const [actionLog, setActionLog] = createSignal("");
   const [actionSuccess, setActionSuccess] = createSignal<boolean | null>(null);
-  let mouseDownOnOverlay = false;
   let logRef: HTMLPreElement | undefined;
   // One click runs one fix: set from the first click (before its confirm)
   // until the fix has finished.
@@ -264,15 +264,6 @@ export default function EnvironmentPage() {
       showToast(t("Daemon restarted"), "success");
     }
     await refresh();
-  };
-
-  const handleOverlayMouseDown = (e: MouseEvent) => {
-    mouseDownOnOverlay = (e.target as HTMLElement).classList.contains("modal-overlay");
-  };
-
-  const handleOverlayClick = (e: MouseEvent) => {
-    if (mouseDownOnOverlay && (e.target as HTMLElement).classList.contains("modal-overlay") && !actionRunning()) closeActionDialog();
-    mouseDownOnOverlay = false;
   };
 
   onMount(() => void refresh());
@@ -722,29 +713,26 @@ export default function EnvironmentPage() {
 
       {/* Diagnose Connection Dialog */}
       <Show when={diagnoseOpen()}>
-        <div class="modal-overlay"
-          onMouseDown={handleOverlayMouseDown}
-          onClick={(e) => { if (mouseDownOnOverlay && (e.target as HTMLElement).classList.contains("modal-overlay") && !diagnoseRunning()) setDiagnoseOpen(false); mouseDownOnOverlay = false; }}
-        >
-          <div class="modal-dialog" style={{ "max-width": "680px" }}>
-            <div class="modal-header">
-              <span class="modal-title">
-                <Show when={diagnoseRunning()} fallback={
-                  <Show when={diagnoseResult()} fallback={
-                    <Show when={diagnoseResult() === false} fallback={<span>{t("Connection diagnostics")}</span>}>
-                      <span style={{ color: "#f85149" }}>{t("Connection failed")}</span>
-                    </Show>
-                  }>
-                    <span style={{ color: "#3fb950" }}>{t("Connection available")}</span>
-                  </Show>
-                }>
-                  <span>{t("Testing connections...")}</span>
+        <Modal
+          onClose={() => setDiagnoseOpen(false)}
+          busy={diagnoseRunning()}
+          hideClose={diagnoseRunning()}
+          style={{ "max-width": "680px" }}
+          raw
+          title={
+            <Show when={diagnoseRunning()} fallback={
+              <Show when={diagnoseResult()} fallback={
+                <Show when={diagnoseResult() === false} fallback={<span>{t("Connection diagnostics")}</span>}>
+                  <span style={{ color: "#f85149" }}>{t("Connection failed")}</span>
                 </Show>
-              </span>
-              <Show when={!diagnoseRunning()}>
-                <button class="modal-close" onClick={() => setDiagnoseOpen(false)}>{"\u00d7"}</button>
+              }>
+                <span style={{ color: "#3fb950" }}>{t("Connection available")}</span>
               </Show>
-            </div>
+            }>
+              <span>{t("Testing connections...")}</span>
+            </Show>
+          }
+        >
             <div style={{ padding: "0" }}>
               <Show when={diagnoseRunning()}>
                 <div style={{ height: "3px", background: "#21262d", overflow: "hidden" }}>
@@ -766,30 +754,29 @@ export default function EnvironmentPage() {
                 <button class="btn btn-primary" onClick={runDiagnose}>{t("Retry")}</button>
               </Show>
             </div>
-          </div>
-        </div>
+        </Modal>
       </Show>
 
       {/* Action Progress Dialog */}
       <Show when={actionDialogOpen()}>
-        <div class="modal-overlay" onMouseDown={handleOverlayMouseDown} onClick={handleOverlayClick}>
-          <div class="modal-dialog" style={{ "max-width": "900px", width: "90vw" }}>
-            <div class="modal-header">
-              <span class="modal-title">
-                <Show when={actionRunning()} fallback={
-                  <Show when={actionSuccess()} fallback={
-                    <span style={{ color: "#f85149" }}>{"\u2717"} {t("{action} failed", { action: t(actionName()) })}</span>
-                  }>
-                    <span style={{ color: "#3fb950" }}>{"\u2713"} {t("{action} complete", { action: t(actionName()) })}</span>
-                  </Show>
-                }>
-                  <span>{t("Installing {action}...", { action: t(actionName()) })}</span>
-                </Show>
-              </span>
-              <Show when={!actionRunning()}>
-                <button class="modal-close" onClick={closeActionDialog}>{"\u00d7"}</button>
+        <Modal
+          onClose={() => void closeActionDialog()}
+          busy={actionRunning()}
+          hideClose={actionRunning()}
+          style={{ "max-width": "900px", width: "90vw" }}
+          raw
+          title={
+            <Show when={actionRunning()} fallback={
+              <Show when={actionSuccess()} fallback={
+                <span style={{ color: "#f85149" }}>{"\u2717"} {t("{action} failed", { action: t(actionName()) })}</span>
+              }>
+                <span style={{ color: "#3fb950" }}>{"\u2713"} {t("{action} complete", { action: t(actionName()) })}</span>
               </Show>
-            </div>
+            }>
+              <span>{t("Installing {action}...", { action: t(actionName()) })}</span>
+            </Show>
+          }
+        >
             <div style={{ padding: "0" }}>
               <Show when={actionRunning()}>
                 <div style={{ height: "3px", background: "#21262d", overflow: "hidden" }}>
@@ -816,8 +803,7 @@ export default function EnvironmentPage() {
                 </span>
               </Show>
             </div>
-          </div>
-        </div>
+        </Modal>
       </Show>
 
       {/* eslint-disable-next-line orca/no-untranslated-text -- CSS */}
