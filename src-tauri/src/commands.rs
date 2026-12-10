@@ -5361,7 +5361,10 @@ mod daemon_error_tests {
 
     #[test]
     fn falls_back_to_the_text_then_the_status() {
-        assert_eq!(daemon_error_text(StatusCode::BAD_GATEWAY, " upstream down \n"), "upstream down");
+        assert_eq!(
+            daemon_error_text(StatusCode::BAD_GATEWAY, " upstream down \n"),
+            "upstream down"
+        );
         assert_eq!(
             daemon_error_text(StatusCode::BAD_REQUEST, r#"{"message":"x"}"#),
             r#"{"message":"x"}"#

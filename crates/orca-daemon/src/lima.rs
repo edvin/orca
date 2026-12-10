@@ -97,7 +97,13 @@ fn last_line(text: &str) -> String {
 /// grew it: a disk doesn't shrink) are put back and the VM is started again,
 /// so a failed change never leaves it stopped. The error says what failed
 /// and what state the VM is in now.
-pub async fn change_resources(ctl: &impl LimaCtl, name: &str, cpus: u32, memory_gib: u32, disk_gib: u32) -> Result<(), String> {
+pub async fn change_resources(
+    ctl: &impl LimaCtl,
+    name: &str,
+    cpus: u32,
+    memory_gib: u32,
+    disk_gib: u32,
+) -> Result<(), String> {
     let wanted = Resources {
         cpus: cpus.into(),
         memory: u64::from(memory_gib) * GIB,
@@ -145,10 +151,19 @@ pub async fn change_resources(ctl: &impl LimaCtl, name: &str, cpus: u32, memory_
                 last_line(&r.stderr)
             ));
         }
-        Err(e) => return Err(format!("{failure}. Putting the previous settings back failed too ({e}); the VM is stopped.")),
+        Err(e) => {
+            return Err(format!(
+                "{failure}. Putting the previous settings back failed too ({e}); the VM is stopped."
+            ));
+        }
     }
     let back = format!("{} CPUs, {} memory", before.cpus, size(before.memory));
-    Err(start_again(ctl, name, format!("{failure}. Orca put the previous settings back ({back})")).await)
+    Err(start_again(
+        ctl,
+        name,
+        format!("{failure}. Orca put the previous settings back ({back})"),
+    )
+    .await)
 }
 
 /// Start the VM after a failed change, and say how that went.
@@ -253,7 +268,14 @@ pub fn plan_patches<'a>(
 
 /// Note how applying a patch went.
 #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
-pub fn record_patch(state: &mut ReconcileState, vm: &str, version: &str, desc: &str, set_expr: &str, error: Option<String>) {
+pub fn record_patch(
+    state: &mut ReconcileState,
+    vm: &str,
+    version: &str,
+    desc: &str,
+    set_expr: &str,
+    error: Option<String>,
+) {
     let hash = patch_hash(set_expr);
     state.patches.retain(|r| !(r.vm == vm && r.hash == hash));
     state.patches.push(PatchRecord {
@@ -361,7 +383,10 @@ mod tests {
     async fn a_failed_edit_starts_the_vm_again() {
         let fake = Fake::new(vec![("list", true, LIST), ("edit", false, "yaml: bad")]);
         let err = change_resources(&fake, "orca", 6, 12, 120).await.unwrap_err();
-        assert!(err.contains("yaml: bad") && err.contains("started the VM again"), "{err}");
+        assert!(
+            err.contains("yaml: bad") && err.contains("started the VM again"),
+            "{err}"
+        );
         assert_eq!(fake.calls().last().unwrap(), "start orca");
     }
 
@@ -369,7 +394,10 @@ mod tests {
     async fn a_failed_start_puts_the_previous_settings_back() {
         let fake = Fake::new(vec![("list", true, LIST), ("start", false, "not enough memory")]);
         let err = change_resources(&fake, "orca", 6, 12, 120).await.unwrap_err();
-        assert!(err.contains("not enough memory") && err.contains("started the VM again"), "{err}");
+        assert!(
+            err.contains("not enough memory") && err.contains("started the VM again"),
+            "{err}"
+        );
         let calls = fake.calls();
         // The disk grew, so it's left as it is.
         assert_eq!(calls[calls.len() - 2], "edit orca --set .cpus = 4 | .memory = \"8GiB\"");

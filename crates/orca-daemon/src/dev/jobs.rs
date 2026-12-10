@@ -402,7 +402,9 @@ mod tests {
         JobHandle::prepare(&mut cmd);
         let mut late = cmd.spawn().unwrap();
         assert!(job.track(late.id()).await.is_err());
-        let _ = tokio::time::timeout(std::time::Duration::from_secs(5), late.wait()).await.unwrap();
+        let _ = tokio::time::timeout(std::time::Duration::from_secs(5), late.wait())
+            .await
+            .unwrap();
 
         // A finished job is left as it is.
         assert_eq!(cancel(&id).await.unwrap().status, JobStatus::Cancelled);

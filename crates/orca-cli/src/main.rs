@@ -782,7 +782,10 @@ async fn cmd_stack_up(client: &client::DaemonClient, name: &str) -> anyhow::Resu
             h["output"].as_str().unwrap_or("").trim()
         );
     }
-    anyhow::bail!("stack '{name}' is up, but {} of its orca.yaml hooks failed", failed.len())
+    anyhow::bail!(
+        "stack '{name}' is up, but {} of its orca.yaml hooks failed",
+        failed.len()
+    )
 }
 
 async fn cmd_stack_down(client: &client::DaemonClient, name: &str) -> anyhow::Result<()> {

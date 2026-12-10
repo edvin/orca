@@ -246,7 +246,8 @@ pub async fn set_env(Json(body): Json<EnvBody>) -> Result<impl IntoResponse, Api
         Err(e) => return Err(ApiError::bad_request(format!("Can't read {}: {e}", file.display()))),
     };
     let text = with_env_values(&existing, &body.values).map_err(ApiError::bad_request)?;
-    write_env_file(&file, &text).map_err(|e| ApiError::bad_request(format!("Can't write {}: {e:#}", file.display())))?;
+    write_env_file(&file, &text)
+        .map_err(|e| ApiError::bad_request(format!("Can't write {}: {e:#}", file.display())))?;
     Ok(Json(serde_json::json!({ "path": file.to_string_lossy() })))
 }
 

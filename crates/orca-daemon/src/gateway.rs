@@ -1230,11 +1230,7 @@ pub async fn push_caddy_config_with_k8s(
             continue;
         }
         // `caddy reload` logs before failing; its last line has the reason.
-        let reason = out
-            .lines()
-            .rev()
-            .find(|l| !l.trim().is_empty())
-            .unwrap_or("no output");
+        let reason = out.lines().rev().find(|l| !l.trim().is_empty()).unwrap_or("no output");
         anyhow::bail!("Caddy config push failed: {reason}");
     }
 

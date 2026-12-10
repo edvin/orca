@@ -2426,7 +2426,13 @@ pub enum LimaDown {
 /// (`engine_starting`), or a host agent runs for a VM that isn't Running
 /// yet (`host_agent`), the VM is starting, not broken: a boot stuck at a
 /// prompt is the one exception.
-pub fn classify_lima_down(status: &str, engine_starting: bool, host_agent: bool, stale_base: bool, boot_stuck: bool) -> LimaDown {
+pub fn classify_lima_down(
+    status: &str,
+    engine_starting: bool,
+    host_agent: bool,
+    stale_base: bool,
+    boot_stuck: bool,
+) -> LimaDown {
     let stuck = status == "Running" && boot_stuck;
     if engine_starting && !stuck {
         return LimaDown::Starting;
@@ -2613,8 +2619,7 @@ pub async fn check_environment(other_engine: Option<&str>, engine_starting: bool
                     });
 
                 if let Some((vm, status)) = lima_vm_status {
-                    let boot_stuck =
-                        status == "Running" && stale_base_vm.is_none() && lima_boot_stuck(&vm).await;
+                    let boot_stuck = status == "Running" && stale_base_vm.is_none() && lima_boot_stuck(&vm).await;
                     let kind = classify_lima_down(
                         &status,
                         engine_starting,
@@ -2634,9 +2639,9 @@ pub async fn check_environment(other_engine: Option<&str>, engine_starting: bool
                             details: Some(format!("Lima reports the VM as {status} while it boots.")),
                         });
                     } else if kind == LimaDown::Recreate {
-                    // An old-base VM that's unreachable is the NetBird case:
-                    // Repair just restarts the same broken base and won't help.
-                    // Steer straight to Recreate (which rebuilds on 26.04+vsock).
+                        // An old-base VM that's unreachable is the NetBird case:
+                        // Repair just restarts the same broken base and won't help.
+                        // Steer straight to Recreate (which rebuilds on 26.04+vsock).
                         checks.push(HealthCheck {
                             name: "Docker Runtime".to_string(),
                             description: format!(

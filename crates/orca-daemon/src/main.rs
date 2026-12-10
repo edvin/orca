@@ -361,7 +361,10 @@ where
         _ = DRAIN_STARTED.notified() => {}
     }
     if tokio::time::timeout(DRAIN, &mut serve).await.is_err() {
-        tracing::info!("Connections still open after {}s (event streams, terminals); closing them", DRAIN.as_secs());
+        tracing::info!(
+            "Connections still open after {}s (event streams, terminals); closing them",
+            DRAIN.as_secs()
+        );
     }
     Ok(())
 }

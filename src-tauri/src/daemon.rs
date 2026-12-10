@@ -490,7 +490,9 @@ fn ask_to_quit(pid: Option<u32>) {
     if asked.is_err()
         && let Some(pid) = pid
     {
-        let _ = std::process::Command::new("kill").args(["-TERM", &pid.to_string()]).output();
+        let _ = std::process::Command::new("kill")
+            .args(["-TERM", &pid.to_string()])
+            .output();
     }
     #[cfg(not(unix))]
     let _ = (asked, pid);
