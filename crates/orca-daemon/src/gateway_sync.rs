@@ -436,14 +436,34 @@ async fn sync_networks(state: &AppState) -> Result<()> {
         .filter(|h| !h.is_empty() && h.chars().all(|c| c.is_ascii_alphanumeric() || c == '.' || c == '-'))
         .collect();
 
+    // Every routed container's networks, from one list call rather than an
+    // inspect per container: the list's summaries carry them.
+    let list = rt
+        .docker
+        .list_containers(Some(bollard::container::ListContainersOptions::<String> {
+            all: true,
+            ..Default::default()
+        }))
+        .await
+        .unwrap_or_default();
+    let mut networks_of: HashMap<String, Vec<String>> = HashMap::new();
+    for s in list {
+        let nets: Vec<String> = s
+            .network_settings
+            .and_then(|n| n.networks)
+            .map(|m| m.into_keys().collect())
+            .unwrap_or_default();
+        for name in s.names.unwrap_or_default() {
+            networks_of.insert(name.trim_start_matches('/').to_string(), nets.clone());
+        }
+        if let Some(id) = s.id {
+            networks_of.insert(id, nets);
+        }
+    }
     let mut networks: BTreeSet<String> = BTreeSet::new();
-    let names: BTreeSet<&str> = routes.iter().map(|r| r.container_name.as_str()).collect();
-    for name in names {
-        let Ok(info) = rt.docker.inspect_container(name, None).await else {
-            continue;
-        };
-        if let Some(nets) = info.network_settings.and_then(|n| n.networks) {
-            networks.extend(nets.into_keys());
+    for r in &routes {
+        if let Some(nets) = networks_of.get(&r.container_name) {
+            networks.extend(nets.iter().cloned());
         }
     }
     // A workspace's network too: its routes target aliases on it (like
