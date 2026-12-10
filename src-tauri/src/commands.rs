@@ -2798,7 +2798,9 @@ pub async fn env_fix_stream(app: tauri::AppHandle, action: String) -> Result<(),
     let base = daemon_url();
     use tauri::Emitter;
 
-    let client = authed_client_with_timeout(600);
+    // No overall timeout: recreating the VM can take longer than any fixed
+    // limit, and dropping the stream makes the daemon abort the fix halfway.
+    let client = authed_client_with_timeout(0);
 
     // Spawn the SSE reader in a background task
     tokio::spawn(async move {

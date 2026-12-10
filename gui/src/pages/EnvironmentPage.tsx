@@ -34,6 +34,13 @@ export default function EnvironmentPage() {
   const [actionSuccess, setActionSuccess] = createSignal<boolean | null>(null);
   let mouseDownOnOverlay = false;
   let logRef: HTMLPreElement | undefined;
+  // One click runs one fix: set from the first click (before its confirm)
+  // until the fix has finished.
+  let fixInFlight = false;
+  // Seconds the running fix has taken, shown while it runs.
+  const [actionElapsed, setActionElapsed] = createSignal(0);
+  let elapsedTimer: ReturnType<typeof setInterval> | undefined;
+  onCleanup(() => clearInterval(elapsedTimer));
 
   // Tauri listener handles for env-fix streaming. Kept at component scope so
   // a fast unmount or a subsequent runFix invocation can tear them down
@@ -117,6 +124,16 @@ export default function EnvironmentPage() {
   });
 
   const runFix = async (action: string, checkName: string) => {
+    if (fixInFlight || actionRunning()) return;
+    fixInFlight = true;
+    try {
+      await runFixOnce(action, checkName);
+    } finally {
+      fixInFlight = false;
+    }
+  };
+
+  const runFixOnce = async (action: string, checkName: string) => {
     // Destructive actions are confirmed here (not at each call site) so every
     // entry point — the header button AND a health-check Fix button that wires
     // straight to runFix — gets the same guard.
@@ -160,12 +177,21 @@ export default function EnvironmentPage() {
     setActionRunning(true);
     setActionSuccess(null);
     setActionDialogOpen(true);
+    setActionElapsed(0);
+    const started = Date.now();
+    clearInterval(elapsedTimer);
+    elapsedTimer = setInterval(() => setActionElapsed(Math.floor((Date.now() - started) / 1000)), 1000);
 
     // Resolver for the done promise, captured so we can synchronously
     // register both listeners up front (matching XTerminal.tsx's pattern).
     let resolveDone: (success: boolean) => void = () => {};
     const donePromise = new Promise<boolean>((resolve) => { resolveDone = resolve; });
 
+    // Whether the streaming fix was started. Once it was, the fix runs in the
+    // daemon whatever happens here, so it is never started a second time: a
+    // slow fix (recreating the VM) used to hit a 10-minute timeout and run
+    // again through the fallback below.
+    let streamStarted = false;
     try {
       // Await both subscriptions BEFORE kicking off the streaming invoke.
       // Store unlisten handles in component-scoped lets so onCleanup can
@@ -179,16 +205,19 @@ export default function EnvironmentPage() {
 
       // Start the streaming fix (returns immediately, events stream in)
       await invoke("env_fix_stream", { action });
+      streamStarted = true;
 
-      // Wait for completion (events arrive as each step runs)
-      const success = await Promise.race([
-        donePromise,
-        new Promise<boolean>((_, reject) => setTimeout(() => reject(new Error("timeout")), 600000)),
-      ]);
-
-      setActionSuccess(success);
+      // Wait for completion (events arrive as each step runs), however long
+      // it takes; the stream reports an error if the connection drops.
+      setActionSuccess(await donePromise);
     } catch (e) {
-      // Streaming failed — fall back to non-streaming invoke
+      if (streamStarted) {
+        logError(`Environment fix stream error for ${checkName}: ${e}`);
+        setActionLog((prev) => prev + `\n${t("Error: {error}", { error: String(e) })}\n`);
+        setActionSuccess(false);
+        return;
+      }
+      // Streaming couldn't start: fall back to non-streaming invoke
       logError(`Environment fix stream error for ${checkName}: ${e}`);
       try {
         setActionLog((prev) => prev || "");
@@ -203,6 +232,7 @@ export default function EnvironmentPage() {
       }
     } finally {
       teardownFixListeners();
+      clearInterval(elapsedTimer);
       setActionRunning(false);
       // Auto-restart daemon after successful fix (Docker may have been restarted)
       if (actionSuccess()) {
@@ -780,7 +810,10 @@ export default function EnvironmentPage() {
                 <button class="btn btn-primary" onClick={closeActionDialog}>{t("Close")}</button>
               </Show>
               <Show when={actionRunning()}>
-                <span style={{ "font-size": "12px", color: "var(--text-muted)" }}>{t("This may take several minutes...")}</span>
+                <span style={{ "font-size": "12px", color: "var(--text-muted)" }}>
+                  {t("This may take several minutes...")}{" "}
+                  {t("Running for {time}", { time: `${Math.floor(actionElapsed() / 60)}:${String(actionElapsed() % 60).padStart(2, "0")}` })}
+                </span>
               </Show>
             </div>
           </div>

@@ -3164,5 +3164,6 @@
   "Stack removed": "Stack eliminado",
   "Stop the stack's containers. They're kept, and Start runs them again.": "Detener los contenedores del stack. Se conservan, y Iniciar los vuelve a ejecutar.",
   "Couldn't load the gateway settings": "No se pudo cargar la configuración del gateway",
-  "Saving is off until they load, so the defaults can't replace your settings.": "Guardar está desactivado hasta que se carguen, para que los valores predeterminados no reemplacen tu configuración."
+  "Saving is off until they load, so the defaults can't replace your settings.": "Guardar está desactivado hasta que se carguen, para que los valores predeterminados no reemplacen tu configuración.",
+  "Running for {time}": "En curso desde hace {time}"
 }
