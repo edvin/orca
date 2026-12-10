@@ -69,6 +69,7 @@
   "A local single-node k3s cluster with Traefik ingress.": "Ein lokaler k3s-Cluster mit einem Knoten und Traefik-Ingress.",
   "A new image with this container's files as they are now.": "Ein neues Image mit den Dateien dieses Containers im aktuellen Zustand.",
   "A page that lists every routed service": "Eine Seite, die jeden gerouteten Service auflistet",
+  "A private key is saved. Leave this empty to keep it, or paste a new one to replace it.": "Ein privater Schlüssel ist gespeichert. Lass das Feld leer, um ihn zu behalten, oder füge einen neuen ein, um ihn zu ersetzen.",
   "A private network on this machine. What compose projects use.": "Ein privates Netzwerk auf diesem Rechner. Das verwenden compose-Projekte.",
   "A private {service} inside this instance. Starts empty. For branches that change the server itself.": "Ein privater {service} in dieser Instanz. Startet leer. Für Branches, die den Server selbst ändern.",
   "A project's database can't be provided": "Die Datenbank eines Projekts kann nicht bereitgestellt werden",

@@ -32,6 +32,7 @@
   "(unnamed service)": "(servicio sin nombre)",
   "(untagged)": "(sin etiqueta)",
   "(volumes are kept)": "(los volúmenes se conservan)",
+  "A private key is saved. Leave this empty to keep it, or paste a new one to replace it.": "Hay una clave privada guardada. Deja este campo vacío para conservarla o pega una nueva para reemplazarla.",
   "{action} complete": "{action} completado",
   "{action} failed": "{action} falló",
   "{action} failed: {error}": "{action} falló: {error}",

@@ -62,6 +62,7 @@
   "A local single-node k3s cluster with Traefik ingress.": "本地单节点 k3s 集群，使用 Traefik Ingress。",
   "A new image with this container's files as they are now.": "以容器当前文件创建的新镜像。",
   "A page that lists every routed service": "列出所有已路由服务的页面",
+  "A private key is saved. Leave this empty to keep it, or paste a new one to replace it.": "已保存私钥。留空即保留现有私钥，粘贴新的私钥即可替换。",
   "A private network on this machine. What compose projects use.": "本机上的私有网络，compose 项目默认使用。",
   "A private {service} inside this instance. Starts empty. For branches that change the server itself.": "此实例内的私有 {service}。初始为空。适用于会修改服务器本身的分支。",
   "A project's database can't be provided": "无法为项目提供数据库",

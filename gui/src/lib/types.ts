@@ -642,7 +642,8 @@ export interface GatewayConfig {
   https_port: number;
   tls_mode: "orca_ca" | "custom";
   custom_cert?: string;
-  custom_key?: string;
+  /** Whether a private key is saved; the key itself is never sent. */
+  custom_key_set?: boolean;
   routes: GatewayRoute[];
   stack_links?: StackLinkGroup[];
 }

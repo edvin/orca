@@ -260,7 +260,7 @@ Paths are relative to `/api/v1`. `{id}` accepts a container or image ID or name.
 | POST | `/gateway/routes` | Add a route. |
 | PUT | `/gateway/routes/{hostname}` | Update a route. |
 | DELETE | `/gateway/routes/{hostname}` | Remove a route. |
-| GET, PUT | `/gateway/config` | Read or update domain, ports and TLS settings. |
+| GET, PUT | `/gateway/config` | Read or update domain, ports and TLS settings. GET never returns the custom private key, only `custom_key_set`; a PUT without `custom_key` keeps the saved key, and `""` removes it. |
 | GET, PUT | `/gateway/landing` | Read or update the landing page settings. |
 | GET, PUT | `/gateway/links` | Read or update stack link groups. |
 | GET | `/gateway/port-check` | Check whether the HTTP and HTTPS ports are free. |

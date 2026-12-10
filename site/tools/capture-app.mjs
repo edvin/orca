@@ -281,7 +281,7 @@ hooks:
     },
     gateway_status: { running: true, container_id: "c4dd1e", routes_active: routes.length, domain: "localhost", http_port: 80, https_port: 443, tls_mode: "orca_ca", port_conflicts: [], stack_links: [], traefik_mode: "gateway_only" },
     gateway_list_routes: routes,
-    gateway_get_config: { domain: "localhost", enabled: true, http_port: 80, https_port: 443, tls_mode: "orca_ca", routes, custom_cert: null, custom_key: null },
+    gateway_get_config: { domain: "localhost", enabled: true, http_port: 80, https_port: 443, tls_mode: "orca_ca", routes, custom_cert: null, custom_key_set: false },
     gateway_get_links: [], gateway_get_dismissed: [], gateway_check_ports: { conflicts: [] },
     gateway_traefik_status: { mode: "gateway_only", traefik_detected: false, traefik_reachable: false },
     gateway_get_landing: { settings: { title: "Acme dev", subtitle: null, show_status: true, show_targets: true, search: true, web_search: "google" }, url: "https://localhost" },

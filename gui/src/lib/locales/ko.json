@@ -29,6 +29,7 @@
   "(unnamed service)": "(이름 없는 서비스)",
   "(untagged)": "(태그 없음)",
   "(volumes are kept)": "(볼륨은 유지됨)",
+  "A private key is saved. Leave this empty to keep it, or paste a new one to replace it.": "개인 키가 저장되어 있습니다. 그대로 두려면 비워 두고, 바꾸려면 새 키를 붙여 넣으세요.",
   "{action} complete": "{action} 완료",
   "{action} failed": "{action} 실패",
   "{action} failed: {error}": "{action} 실패: {error}",

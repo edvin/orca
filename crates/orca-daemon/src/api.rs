@@ -8485,16 +8485,34 @@ async fn gateway_update_route(
 
 async fn gateway_get_config(State(state): State<Arc<AppState>>) -> Result<impl IntoResponse, ApiError> {
     let config = state.config.lock().await;
-    Ok(Json(serde_json::json!({
-        "enabled": config.gateway.enabled,
-        "domain": config.gateway.domain,
-        "http_port": config.gateway.http_port,
-        "https_port": config.gateway.https_port,
-        "tls_mode": config.gateway.tls_mode,
-        "custom_cert": config.gateway.custom_cert,
-        "custom_key": config.gateway.custom_key,
-        "routes": config.gateway.routes,
-    })))
+    Ok(Json(gateway_config_json(&config.gateway)))
+}
+
+/// The gateway settings as `GET /gateway/config` shows them. The custom
+/// certificate's private key never leaves the daemon: only whether one is
+/// set (`custom_key_set`).
+fn gateway_config_json(gw: &orca_core::config::GatewayConfig) -> serde_json::Value {
+    serde_json::json!({
+        "enabled": gw.enabled,
+        "domain": gw.domain,
+        "http_port": gw.http_port,
+        "https_port": gw.https_port,
+        "tls_mode": gw.tls_mode,
+        "custom_cert": gw.custom_cert,
+        "custom_key_set": gw.custom_key.as_deref().is_some_and(|k| !k.trim().is_empty()),
+        "routes": gw.routes,
+    })
+}
+
+/// The private key to keep after `PUT /gateway/config`: a request without
+/// one (`null` or left out, as from a form that never saw the key) keeps
+/// the saved key, an empty string removes it, anything else replaces it.
+fn updated_custom_key(saved: Option<String>, requested: Option<String>) -> Option<String> {
+    match requested {
+        None => saved,
+        Some(k) if k.trim().is_empty() => None,
+        Some(k) => Some(k),
+    }
 }
 
 #[derive(Deserialize)]
@@ -8504,6 +8522,8 @@ struct UpdateGatewayConfigRequest {
     https_port: u16,
     tls_mode: String,
     custom_cert: Option<String>,
+    /// Left out or `null`: keep the saved key; see [`updated_custom_key`].
+    #[serde(default)]
     custom_key: Option<String>,
 }
 
@@ -8521,7 +8541,7 @@ async fn gateway_update_config(
         _ => orca_core::config::GatewayTlsMode::OrcaCa,
     };
     config.gateway.custom_cert = req.custom_cert;
-    config.gateway.custom_key = req.custom_key;
+    config.gateway.custom_key = updated_custom_key(config.gateway.custom_key.take(), req.custom_key);
     config
         .save()
         .map_err(|e| anyhow::anyhow!("Failed to save config: {e}"))?;
@@ -9097,6 +9117,31 @@ fn uuid_v4() -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn gateway_config_never_shows_the_private_key() {
+        let gw = orca_core::config::GatewayConfig {
+            custom_cert: Some("CERT".into()),
+            custom_key: Some("-----BEGIN PRIVATE KEY-----secret".into()),
+            ..Default::default()
+        };
+        let json = gateway_config_json(&gw);
+        assert!(json.get("custom_key").is_none());
+        assert!(!json.to_string().contains("secret"));
+        assert_eq!(json["custom_key_set"], true);
+        assert_eq!(json["custom_cert"], "CERT");
+        let none = gateway_config_json(&Default::default());
+        assert_eq!(none["custom_key_set"], false);
+    }
+
+    #[test]
+    fn saving_gateway_settings_without_a_key_keeps_the_saved_one() {
+        let saved = || Some("KEY".to_string());
+        assert_eq!(updated_custom_key(saved(), None), saved());
+        assert_eq!(updated_custom_key(saved(), Some("NEW".into())), Some("NEW".into()));
+        assert_eq!(updated_custom_key(saved(), Some("  ".into())), None);
+        assert_eq!(updated_custom_key(None, None), None);
+    }
 
     #[test]
     fn ws_exemption_matches_only_the_websocket_routes() {

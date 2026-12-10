@@ -124,7 +124,10 @@ export default function GatewayPage(props: GatewayPageProps) {
   const [cfgHttpsPort, setCfgHttpsPort] = createSignal("443");
   const [cfgTlsMode, setCfgTlsMode] = createSignal<"orca_ca" | "custom">("orca_ca");
   const [cfgCustomCert, setCfgCustomCert] = createSignal("");
+  // The daemon never sends the private key back, only whether one is
+  // saved; an empty field on save keeps it.
   const [cfgCustomKey, setCfgCustomKey] = createSignal("");
+  const [cfgCustomKeySet, setCfgCustomKeySet] = createSignal(false);
   const [cfgSaving, setCfgSaving] = createSignal(false);
   const [cfgLoaded, setCfgLoaded] = createSignal(false);
   const [portConflicts, setPortConflicts] = createSignal<string[]>([]);
@@ -153,7 +156,8 @@ export default function GatewayPage(props: GatewayPageProps) {
       setCfgHttpsPort(String(config.https_port || 443));
       setCfgTlsMode(config.tls_mode === "custom" ? "custom" : "orca_ca");
       setCfgCustomCert(config.custom_cert || "");
-      setCfgCustomKey(config.custom_key || "");
+      setCfgCustomKey("");
+      setCfgCustomKeySet(!!config.custom_key_set);
       setCfgLoaded(true);
     } catch { setCfgLoaded(true); }
   };
@@ -169,6 +173,10 @@ export default function GatewayPage(props: GatewayPageProps) {
         customCert: cfgCustomCert() || null,
         customKey: cfgCustomKey() || null,
       });
+      if (cfgCustomKey().trim()) {
+        setCfgCustomKeySet(true);
+        setCfgCustomKey("");
+      }
       showToast(r?.restarted ? t("Saved, and the gateway restarted with it") : t("Gateway configuration saved"), "success");
     } catch (e) {
       showToast(t("Failed to save: {error}", { error: String(e) }), "error");
@@ -1448,6 +1456,9 @@ export default function GatewayPage(props: GatewayPageProps) {
               <div class="form-group">
                 <label class="form-label">{t("Private key PEM")}</label>
                 <textarea class="form-input" rows={4} value={cfgCustomKey()} onInput={(e) => setCfgCustomKey(e.currentTarget.value)} placeholder={KEY_PLACEHOLDER} style={{ "font-family": "monospace", "font-size": "11px" }} />
+                <Show when={cfgCustomKeySet() && !cfgCustomKey().trim()}>
+                  <div style={{ "font-size": "11px", color: "#8b949e", "margin-top": "4px" }}>{t("A private key is saved. Leave this empty to keep it, or paste a new one to replace it.")}</div>
+                </Show>
               </div>
             </Show>
 

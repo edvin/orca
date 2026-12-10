@@ -34,6 +34,7 @@
   "(unnamed service)": "(navnløs tjeneste)",
   "(untagged)": "(uten tagg)",
   "(volumes are kept)": "(volumer beholdes)",
+  "A private key is saved. Leave this empty to keep it, or paste a new one to replace it.": "En privat nøkkel er lagret. La feltet stå tomt for å beholde den, eller lim inn en ny for å erstatte den.",
   "{action} complete": "{action} fullført",
   "{action} failed": "{action} mislyktes",
   "{action} failed: {error}": "{action} mislyktes: {error}",

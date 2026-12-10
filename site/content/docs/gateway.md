@@ -45,6 +45,8 @@ The **TLS mode** under **HTTPS** on the **Settings** tab decides where certifica
 | **Orca CA (automatic)** | `orca_ca` | The default. Orca runs its own certificate authority and issues a certificate for every routed hostname and for the domain itself. Works with any domain and any hostname depth. |
 | **Custom certificate** | `custom` | You paste a certificate and private key in PEM format. Every route uses that one certificate, so it must cover all of your hostnames. |
 
+Orca keeps the private key to itself: the settings form shows that one is saved, not the key. Leave the field empty to keep it when you change other settings, or paste a new key to replace it.
+
 ### Trust the Orca CA
 
 Browsers trust Orca's certificates once the Orca CA is in your system trust store. Install it from the command line:
