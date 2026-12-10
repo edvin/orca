@@ -1,4 +1,4 @@
-import { test, Page } from "@playwright/test";
+import { test, expect, Page } from "@playwright/test";
 import path from "path";
 import fs from "fs";
 import { fileURLToPath } from "url";
@@ -262,7 +262,18 @@ async function navigateTo(page: Page, label: string) {
   }
   await navLabel.click();
   await waitForPageLoad(page);
+  await expectHeading(page, label);
 }
+
+// Helper: the page rendered: its heading is showing. The app has no error
+// boundary, so a page that throws while rendering shows no heading at all
+// (and its error lands in `pageErrors`, checked after each test).
+async function expectHeading(page: Page, text: string) {
+  await expect(page.locator("h1").filter({ hasText: text }).first()).toBeVisible({ timeout: 10_000 });
+}
+
+// Uncaught errors in the page during the current test.
+let pageErrors: string[] = [];
 
 // Helper: select K8s namespace
 async function selectK8sNamespace(page: Page, ns: string) {
@@ -289,11 +300,17 @@ async function screenshot(page: Page, name: string) {
 
 test.describe("Orca Desktop Screenshots", () => {
   test.beforeEach(async ({ page }) => {
+    pageErrors = [];
+    page.on("pageerror", (e) => pageErrors.push(e.message));
     await injectTauriBridge(page);
     await page.goto("/");
     // Fix transparent background (Tauri uses transparent window + custom bg)
     await page.addStyleTag({ content: "body { background: #0a0e14 !important; }" });
     await waitForPageLoad(page);
+  });
+
+  test.afterEach(() => {
+    expect(pageErrors, "uncaught errors in the page").toEqual([]);
   });
 
   test("00 - Fleet", async ({ page }) => {
@@ -302,6 +319,7 @@ test.describe("Orca Desktop Screenshots", () => {
     if (await fleetNav.isVisible({ timeout: 3000 }).catch(() => false)) {
       await fleetNav.click();
       await waitForPageLoad(page, 8000);
+      await expectHeading(page, "Fleet");
       await screenshot(page, "00-fleet");
     }
   });
@@ -309,6 +327,7 @@ test.describe("Orca Desktop Screenshots", () => {
   test("01 - Dashboard", async ({ page }) => {
     // Dashboard is the default page — wait extra for system health and stats to load
     await page.waitForTimeout(8000);
+    await expectHeading(page, "Dashboard");
     await screenshot(page, "01-dashboard");
   });
 
@@ -643,6 +662,11 @@ test.describe("Orca Desktop Screenshots", () => {
       }
     }
   });
+  test("32 - Databases and Workspace render", async ({ page }) => {
+    await navigateTo(page, "Databases");
+    await navigateTo(page, "Workspace");
+  });
+
   test("31 - Projects topology and dashboard", async ({ page }) => {
     await navigateTo(page, "Worktrees");
     await page.waitForTimeout(1500);
