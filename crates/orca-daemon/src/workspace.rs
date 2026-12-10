@@ -35,7 +35,9 @@ pub fn routes() -> Router<Arc<AppState>> {
         .route("/workspace/join", post(join))
         .route("/workspace/suggest-folder", get(suggest_folder_route))
         .route("/workspace/check", post(check_machine))
-        .route("/workspace/update", post(update))
+        .route("/workspace/update", post(update).get(pending_update))
+        .route("/workspace/update/apply", post(apply_update))
+        .route("/workspace/update/dismiss", post(dismiss_update))
         .route("/workspace/leave", post(leave))
         .route("/workspace/import-haproxy", post(import_haproxy))
         .route("/workspace/projects/{key}/setup", post(setup))
@@ -474,6 +476,7 @@ async fn join(State(state): State<Arc<AppState>>, Json(body): Json<JoinBody>) ->
                     setup_done: Vec::new(),
                     previous_gateway,
                     last_update: None,
+                    dismissed_update: None,
                     project_paths: BTreeMap::new(),
                     clone_into: None,
                 });
@@ -490,10 +493,9 @@ async fn join(State(state): State<Arc<AppState>>, Json(body): Json<JoinBody>) ->
     Ok(accepted(job).await)
 }
 
-/// POST /workspace/update: pull the workspace and apply it again.
-async fn update(State(state): State<Arc<AppState>>) -> Result<impl IntoResponse, ApiError> {
-    // Only the folder: the file is read after the pull, so a broken file
-    // is fixed by pulling the fix.
+/// The joined workspace's folder. Only the folder: the file is read once
+/// the update is in, so a broken file is fixed by updating to the fix.
+async fn joined_dir(state: &AppState) -> Result<PathBuf, ApiError> {
     let ws = state
         .config
         .lock()
@@ -501,13 +503,91 @@ async fn update(State(state): State<Arc<AppState>>) -> Result<impl IntoResponse,
         .workspace
         .clone()
         .ok_or_else(|| ApiError::bad_request("No workspace joined yet"))?;
-    let dir = PathBuf::from(&ws.path);
-    let job = update_job(&state, dir, true).await;
-    Ok(accepted(job).await)
+    Ok(PathBuf::from(&ws.path))
 }
 
-/// Pull the workspace (when `pull`) and apply it, as a job.
-async fn update_job(state: &Arc<AppState>, dir: PathBuf, pull: bool) -> JobHandle {
+/// The update the user dismissed, if any.
+async fn dismissed_update(state: &AppState) -> Option<String> {
+    state
+        .config
+        .lock()
+        .await
+        .workspace
+        .as_ref()
+        .and_then(|w| w.dismissed_update.clone())
+}
+
+/// POST /workspace/update: fetch the workspace. Something new upstream
+/// waits for the user to review it (the job's result has it as `pending`)
+/// and nothing is applied; otherwise the workspace is applied again.
+async fn update(State(state): State<Arc<AppState>>) -> Result<impl IntoResponse, ApiError> {
+    let dir = joined_dir(&state).await?;
+    Ok(accepted(update_job(&state, dir, Bring::Fetch).await).await)
+}
+
+/// GET /workspace/update: the update waiting for review, with its diff, or
+/// `{"pending": null}`.
+async fn pending_update(State(state): State<Arc<AppState>>) -> Result<impl IntoResponse, ApiError> {
+    let dir = joined_dir(&state).await?;
+    let dismissed = dismissed_update(&state).await;
+    let pending = crate::workspace_review::pending(&dir).await.map(|p| {
+        let mut v = serde_json::to_value(&p).unwrap_or_default();
+        v["dismissed"] = serde_json::json!(dismissed.as_deref() == Some(p.sha.as_str()));
+        v
+    });
+    Ok(Json(serde_json::json!({ "pending": pending })))
+}
+
+#[derive(Deserialize)]
+struct ReviewedBody {
+    /// The upstream commit the user reviewed.
+    sha: String,
+    /// The checkout's commit it was reviewed against.
+    #[serde(default)]
+    from: Option<String>,
+}
+
+/// POST /workspace/update/apply: fast-forward the workspace to the commit
+/// the user reviewed (that one, not whatever upstream has now) and apply it.
+async fn apply_update(
+    State(state): State<Arc<AppState>>,
+    Json(body): Json<ReviewedBody>,
+) -> Result<impl IntoResponse, ApiError> {
+    let dir = joined_dir(&state).await?;
+    let sha = body.sha.trim().to_string();
+    if sha.is_empty() || sha.starts_with('-') {
+        return Err(ApiError::bad_request("Give the commit to apply"));
+    }
+    let bring = Bring::Reviewed { sha, from: body.from };
+    Ok(accepted(update_job(&state, dir, bring).await).await)
+}
+
+/// POST /workspace/update/dismiss: don't apply this update for now; its
+/// banner stays hidden until a newer one arrives.
+async fn dismiss_update(
+    State(state): State<Arc<AppState>>,
+    Json(body): Json<ReviewedBody>,
+) -> Result<impl IntoResponse, ApiError> {
+    let mut cfg = state.config.lock().await;
+    let ws = cfg
+        .workspace
+        .as_mut()
+        .ok_or_else(|| ApiError::bad_request("No workspace joined yet"))?;
+    ws.dismissed_update = Some(body.sha.trim().to_string());
+    cfg.save().map_err(|e| anyhow::anyhow!("Failed to save config: {e}"))?;
+    Ok(Json(serde_json::json!({ "dismissed": true })))
+}
+
+/// What an update job brings into the checkout before applying it.
+enum Bring {
+    /// Fetch, and stop for review when upstream has something new.
+    Fetch,
+    /// The commit the user reviewed, fast-forwarded to.
+    Reviewed { sha: String, from: Option<String> },
+}
+
+/// Bring the workspace in (see [`Bring`]) and apply it, as a job.
+async fn update_job(state: &Arc<AppState>, dir: PathBuf, bring: Bring) -> JobHandle {
     let state = state.clone();
     let job = JobHandle::create(
         "workspace",
@@ -524,42 +604,59 @@ async fn update_job(state: &Arc<AppState>, dir: PathBuf, pull: bool) -> JobHandl
     .await;
     let j = job.clone();
     tokio::spawn(async move {
-        let r: Result<()> = async {
+        let r: Result<Option<serde_json::Value>> = async {
             j.start("clone").await;
-            if !pull {
-                j.done("clone", Some("Pulled when Orca started".into())).await;
-            } else if has_upstream(&dir).await {
-                let before = head(&dir).await;
-                let mut cmd = git();
-                cmd.arg("-C").arg(&dir).args(["pull", "--ff-only"]);
-                // A pull that can't fast-forward (local commits, a rewritten
-                // history, no network) leaves the folder as it is, and what's
-                // in it is applied, as at startup: local edits still count.
-                match run_logged(&j, cmd, "git pull --ff-only").await {
-                    Ok(()) => {
-                        let pulled = record_update(&state, &dir, before).await;
+            match bring {
+                Bring::Fetch if has_upstream(&dir).await => {
+                    j.log("$ git fetch").await;
+                    // No network: what was fetched before still counts, and
+                    // the folder is applied as it is.
+                    let fetched = crate::workspace_review::fetch(&dir).await;
+                    if let Some(p) = crate::workspace_review::pending(&dir).await {
+                        let n = p.commits.len() + p.more;
                         j.done(
                             "clone",
-                            Some(match pulled {
-                                0 => "Already up to date".to_string(),
-                                1 => "1 new change".to_string(),
-                                n => format!("{n} new changes"),
-                            }),
+                            Some(format!("{n} new commit(s) to review before they're applied")),
                         )
                         .await;
+                        for step in ["network", "gateway", "shared", "routes"] {
+                            j.skip(step, "Waiting for the update to be reviewed").await;
+                        }
+                        let dismissed = dismissed_update(&state).await;
+                        return Ok(Some(serde_json::json!({
+                            "pending": p.summary(dismissed.as_deref() == Some(p.sha.as_str())),
+                            "next": "Review the update on Orca's Workspace page and apply it there.",
+                        })));
                     }
-                    Err(e) => {
-                        let why = e.to_string();
-                        let why = why.lines().rev().find(|l| !l.trim().is_empty()).unwrap_or("").trim();
-                        j.skip(
-                            "clone",
-                            &format!("Couldn't pull ({why}), so the workspace is applied as it is in its folder"),
-                        )
-                        .await;
+                    match fetched {
+                        Ok(()) => j.done("clone", Some("Already up to date".into())).await,
+                        Err(e) => {
+                            let why = e.to_string();
+                            let why = why.lines().rev().find(|l| !l.trim().is_empty()).unwrap_or("").trim();
+                            j.skip(
+                                "clone",
+                                &format!("Couldn't fetch ({why}), so the workspace is applied as it is in its folder"),
+                            )
+                            .await;
+                        }
                     }
                 }
-            } else {
-                j.skip("clone", "No upstream branch: using the folder as it is").await;
+                Bring::Fetch => j.skip("clone", "No upstream branch: using the folder as it is").await,
+                Bring::Reviewed { sha, from } => {
+                    let before = head(&dir).await;
+                    j.log(format!("$ git merge --ff-only {sha}")).await;
+                    crate::workspace_review::fast_forward(&dir, &sha, from.as_deref()).await?;
+                    let n = record_update(&state, &dir, before).await;
+                    j.done(
+                        "clone",
+                        Some(match n {
+                            0 => "Already up to date".to_string(),
+                            1 => "1 new change".to_string(),
+                            n => format!("{n} new changes"),
+                        }),
+                    )
+                    .await;
+                }
             }
             let file = WorkspaceFile::load(&dir)?;
             {
@@ -570,18 +667,20 @@ async fn update_job(state: &Arc<AppState>, dir: PathBuf, pull: bool) -> JobHandl
                 }
                 cfg.save()?;
             }
-            apply(&state, &j, &file, &dir).await
+            apply(&state, &j, &file, &dir).await?;
+            Ok(None)
         }
         .await;
         match r {
-            Ok(()) => j.succeed(None).await,
+            Ok(result) => j.succeed(result).await,
             Err(e) => j.fail(&e).await,
         }
     });
     job
 }
 
-/// Keep what a pull brought in (since `before`) for the Workspace page, and
+/// Keep what an applied update brought in (since `before`) for the
+/// Workspace page, and
 /// say how many commits that was.
 async fn record_update(state: &AppState, dir: &Path, before: Option<String>) -> usize {
     let (Some(before), Some(after)) = (before, head(dir).await) else {
@@ -1291,11 +1390,18 @@ async fn status(State(state): State<Arc<AppState>>) -> Result<impl IntoResponse,
         return Ok(Json(serde_json::json!({ "joined": false })));
     };
     let dir = PathBuf::from(&ws.path);
+    // Fetched from upstream and waiting for the user to apply it; its diff
+    // is at GET /workspace/update.
+    let pending = crate::workspace_review::pending(&dir)
+        .await
+        .map(|p| p.summary(ws.dismissed_update.as_deref() == Some(p.sha.as_str())));
     let file = match WorkspaceFile::load(&dir) {
         Ok(f) => f,
         Err(e) => {
+            // The fix may be in the update.
             return Ok(Json(serde_json::json!({
                 "joined": true, "name": ws.name, "repo": ws.repo, "path": ws.path, "error": e.to_string(),
+                "pending_update": pending,
             })));
         }
     };
@@ -1396,6 +1502,7 @@ async fn status(State(state): State<Arc<AppState>>) -> Result<impl IntoResponse,
         "domain": domain,
         "certificate": if file.gateway.as_ref().is_some_and(|g| g.certificate.is_some()) { "workspace" } else { "orca" },
         "last_update": ws.last_update,
+        "pending_update": pending,
         "certificate_expires": cert_expires,
         "logo": file.gateway.as_ref().and_then(|g| g.logo.as_deref())
             .and_then(|l| orca_core::icons::resolve(l, Some(&dir)).ok())
@@ -2051,32 +2158,25 @@ async fn import_haproxy(Json(body): Json<ImportBody>) -> Result<impl IntoRespons
     ))
 }
 
-/// At startup: bring a joined workspace up to date (fast-forward only, never
-/// touching local changes) and refresh its routes.
+/// At startup: fetch a joined workspace and refresh its routes. What
+/// upstream brought waits for the user to review and apply it (see
+/// `workspace_review`): nothing fetched is run or applied here.
 pub fn spawn(state: Arc<AppState>) {
     tokio::spawn(async move {
         let Some(ws) = state.config.lock().await.workspace.clone() else {
             return;
         };
         let dir = PathBuf::from(&ws.path);
-        let before = head(&dir).await;
-        let mut cmd = git();
-        cmd.arg("-C").arg(&dir).args(["pull", "--ff-only", "--quiet"]);
-        if let Ok(out) = cmd.output().await
-            && !out.status.success()
-        {
-            tracing::info!(
-                "workspace: git pull skipped: {}",
-                String::from_utf8_lossy(&out.stderr).trim()
-            );
-        }
-        // Something new (a renewed certificate, a shared service): apply it
-        // all, as Update does. Otherwise only the routes.
-        if before.is_some() && head(&dir).await != before {
-            tracing::info!("workspace: changed upstream, applying it");
-            record_update(&state, &dir, before).await;
-            update_job(&state, dir, false).await;
-            return;
+        if has_upstream(&dir).await {
+            if let Err(e) = crate::workspace_review::fetch(&dir).await {
+                tracing::info!("workspace: git fetch skipped: {e}");
+            }
+            if let Some(p) = crate::workspace_review::pending(&dir).await {
+                tracing::info!(
+                    "workspace: an update ({}) is waiting to be reviewed on the Workspace page",
+                    &p.sha[..p.sha.len().min(12)]
+                );
+            }
         }
         adopt_moved_checkouts(&state).await;
         match WorkspaceFile::load(&dir) {
@@ -2117,6 +2217,7 @@ mod tests {
             setup_done: Vec::new(),
             previous_gateway: None,
             last_update: None,
+            dismissed_update: None,
             project_paths: Default::default(),
             clone_into: None,
         };

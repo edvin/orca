@@ -988,8 +988,17 @@ async fn run_tool(
             .await
         }
         "update_workspace" => {
+            // Never applies what upstream brought: that waits for the user.
             let job = api(state, "POST", "/workspace/update", None).await?;
-            wait_for_job(job).await
+            let done = wait_for_job(job).await?;
+            match done.pointer("/result/pending").filter(|p| !p.is_null()) {
+                Some(p) => Ok(json!({
+                    "applied": false,
+                    "pending_update": p,
+                    "message": "The workspace has an update that isn't applied: it runs commands and services on this machine, so the user reviews its changes and applies it on Orca's Workspace page. Tell the user; don't apply it yourself.",
+                })),
+                None => Ok(done),
+            }
         }
         "list_projects" => api(state, "GET", "/dev/projects", None).await,
         "add_project" => {

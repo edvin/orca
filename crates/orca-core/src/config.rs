@@ -296,6 +296,10 @@ pub struct WorkspaceRef {
     /// What the last pull brought in, for "Workspace updated" on its page.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub last_update: Option<WorkspaceUpdate>,
+    /// An update fetched from upstream that the user chose not to apply
+    /// (its commit): its banner stays hidden until a newer one arrives.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub dismissed_update: Option<String>,
     /// Projects checked out on this machine somewhere other than where the
     /// workspace file puts them (`~/projects/yarp` for `onehome`), by key.
     /// This machine's own record, never written to the shared file.
@@ -380,7 +384,7 @@ pub struct DatabaseOwner {
     pub seed: Option<String>,
 }
 
-/// The commits a workspace pull brought in.
+/// The commits an applied workspace update brought in.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct WorkspaceUpdate {
     /// When (RFC 3339).

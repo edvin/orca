@@ -328,7 +328,7 @@ pub fn tool_catalog() -> Vec<ToolDefinition> {
         },
         ToolDefinition {
             name: "update_workspace".into(),
-            description: "Pull the latest workspace file and apply it: network, gateway domain and certificate, shared services and routes.".into(),
+            description: "Fetch the workspace and apply it again: network, gateway domain and certificate, shared services and routes. When upstream has new commits, nothing is applied: it returns the pending update (commits and changed files) for the user to review and apply on Orca's Workspace page.".into(),
             parameters: json_schema(json!({})),
             category: "Workspace".into(),
         },

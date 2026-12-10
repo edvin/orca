@@ -34,9 +34,35 @@ pub async fn join(client: &DaemonClient, repo: String, folder: Option<String>) -
     Ok(())
 }
 
-pub async fn update(client: &DaemonClient) -> anyhow::Result<()> {
+pub async fn update(client: &DaemonClient, apply: Option<String>) -> anyhow::Result<()> {
+    if let Some(sha) = apply {
+        let job = client
+            .post_value("/workspace/update/apply", &json!({ "sha": sha }))
+            .await?;
+        return finish(&follow_job(client, job, false).await?);
+    }
     let job = client.post_value("/workspace/update", &json!({})).await?;
-    finish(&follow_job(client, job, false).await?)
+    let done = follow_job(client, job, false).await?;
+    finish(&done)?;
+    if done.pointer("/result/pending").is_some_and(|p| !p.is_null()) {
+        // Nothing new is applied before it's been looked at.
+        let p = &client.get_value("/workspace/update").await?["pending"];
+        println!(
+            "\nThe workspace has an update that isn't applied yet. It can run commands on this machine, so look at it first:\n"
+        );
+        for c in p["commits"].as_array().into_iter().flatten() {
+            println!("  {}", c.as_str().unwrap_or_default());
+        }
+        println!("\n{}\n{}", s(p, "stat"), s(p, "diff"));
+        for f in p["cut"].as_array().into_iter().flatten() {
+            println!("Not shown in full: {}", f.as_str().unwrap_or_default());
+        }
+        println!(
+            "Apply it with `orca workspace update --apply {}`, or on Orca's Workspace page.",
+            s(p, "sha")
+        );
+    }
+    Ok(())
 }
 
 pub async fn leave(client: &DaemonClient) -> anyhow::Result<()> {
@@ -68,6 +94,10 @@ pub async fn status(client: &DaemonClient, json_out: bool) -> anyhow::Result<()>
     }
     println!("{}  ({})", s(&w, "name"), s(&w, "path"));
     println!("Gateway  *.{}", s(&w, "domain"));
+    if let Some(p) = w.get("pending_update").filter(|v| !v.is_null()) {
+        let n = p["commits"].as_array().map_or(0, Vec::len) as u64 + p["more"].as_u64().unwrap_or(0);
+        println!("Update   {n} new commit(s) to review, not applied yet: run `orca workspace update` to see them");
+    }
     if let Some(shared) = w.get("shared").filter(|v| !v.is_null()) {
         println!("Shared   {}/{} services running", shared["running"], shared["total"]);
     }

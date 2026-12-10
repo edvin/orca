@@ -436,8 +436,12 @@ enum WorkspaceAction {
         #[arg(long)]
         json: bool,
     },
-    /// Pull the workspace and apply it again
-    Update,
+    /// Fetch the workspace and apply it again; new commits from upstream are shown for review first
+    Update {
+        /// Apply this reviewed update (its commit, as `orca workspace update` shows it)
+        #[arg(long, value_name = "COMMIT")]
+        apply: Option<String>,
+    },
     /// Forget the workspace: remove its routes and put the gateway's domain and certificate back
     Leave,
     /// Clone, configure and start a project
@@ -539,7 +543,7 @@ async fn main() -> anyhow::Result<()> {
         Commands::Workspace { action } => match action {
             WorkspaceAction::Join { repo, folder } => workspace::join(&client, repo, folder).await?,
             WorkspaceAction::Status { json } => workspace::status(&client, json).await?,
-            WorkspaceAction::Update => workspace::update(&client).await?,
+            WorkspaceAction::Update { apply } => workspace::update(&client, apply).await?,
             WorkspaceAction::Leave => workspace::leave(&client).await?,
             WorkspaceAction::Setup { project, rerun_setup } => workspace::setup(&client, project, rerun_setup).await?,
             WorkspaceAction::Folder { project, folder, .. } => workspace::folder(&client, project, folder).await?,

@@ -38,6 +38,7 @@ mod state;
 mod update;
 mod workspace;
 mod workspace_check;
+mod workspace_review;
 
 use state::AppState;
 
