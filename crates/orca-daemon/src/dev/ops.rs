@@ -490,9 +490,29 @@ pub async fn resolve_model(
     Ok((ComposeModel::parse(&json)?, raw))
 }
 
-/// Short-lived cache of resolved models, so listing projects doesn't run
-/// `compose config` for every worktree on every poll.
-type ModelCache = Mutex<Vec<(String, Instant, ComposeModel)>>;
+/// Cached resolved models, so listing projects (the tray polls it every
+/// 15 s) doesn't run `compose config` for every project on every poll. An
+/// entry holds while its compose files and `.env` are unchanged (size and
+/// mtime); the TTL only catches what the fingerprint can't see, such as a
+/// file pulled in by `include:` or `env_file:`.
+type ModelCache = Mutex<Vec<(String, Fingerprint, Instant, ComposeModel)>>;
+
+/// Each input file's size and modification time, `None` while missing.
+type Fingerprint = Vec<Option<(u64, std::time::SystemTime)>>;
+
+const MODEL_TTL: Duration = Duration::from_secs(10 * 60);
+
+fn fingerprint(dir: &Path, files: &[PathBuf]) -> Fingerprint {
+    files
+        .iter()
+        .map(|f| if f.is_absolute() { f.clone() } else { dir.join(f) })
+        .chain(std::iter::once(dir.join(".env")))
+        .map(|p| {
+            let m = std::fs::metadata(p).ok()?;
+            Some((m.len(), m.modified().ok()?))
+        })
+        .collect()
+}
 
 pub async fn resolve_model_cached(
     state: &AppState,
@@ -503,18 +523,20 @@ pub async fn resolve_model_cached(
     static CACHE: OnceLock<ModelCache> = OnceLock::new();
     let cache = CACHE.get_or_init(|| Mutex::new(Vec::new()));
     let key = format!("{}|{project}|{files:?}", dir.display());
+    let print = fingerprint(dir, files);
     {
         let c = cache.lock().await;
-        if let Some((_, at, m)) = c.iter().find(|(k, _, _)| *k == key)
-            && at.elapsed() < Duration::from_secs(15)
+        if let Some((_, _, _, m)) = c
+            .iter()
+            .find(|(k, f, at, _)| *k == key && *f == print && at.elapsed() < MODEL_TTL)
         {
             return Ok(m.clone());
         }
     }
     let (model, _) = resolve_model(state, dir, project, files).await?;
     let mut c = cache.lock().await;
-    c.retain(|(k, at, _)| *k != key && at.elapsed() < Duration::from_secs(60));
-    c.push((key, Instant::now(), model.clone()));
+    c.retain(|(k, _, at, _)| *k != key && at.elapsed() < MODEL_TTL);
+    c.push((key, print, Instant::now(), model.clone()));
     Ok(model)
 }
 
