@@ -544,6 +544,8 @@ export interface HostStatus {
   id: string | null;  // null = local
   name: string;
   url: string;
+  /** Plain `http://` to another machine: the token travels unencrypted. */
+  unencrypted?: boolean;
   tags?: string[];
   online: boolean;
   checking: boolean;

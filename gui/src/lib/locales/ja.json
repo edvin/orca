@@ -2791,5 +2791,8 @@
   },
   "Nothing from it runs until you apply it.": "適用するまで、その内容は何も実行されません。",
   "Review…": "確認…",
-  "Joining runs commands from that repository on this computer: its shared services, setup and start commands. Only join workspaces you trust. Later changes to it are shown to you before they're applied.": "参加すると、そのリポジトリのコマンド（共有サービス、セットアップと起動のコマンド）がこのコンピューターで実行されます。信頼できるワークスペースにのみ参加してください。以降の変更は、適用される前に表示されます。"
+  "Joining runs commands from that repository on this computer: its shared services, setup and start commands. Only join workspaces you trust. Later changes to it are shown to you before they're applied.": "参加すると、そのリポジトリのコマンド（共有サービス、セットアップと起動のコマンド）がこのコンピューターで実行されます。信頼できるワークスペースにのみ参加してください。以降の変更は、適用される前に表示されます。",
+  "This connection isn't encrypted: the token and everything you do travels in plain text. Use an SSH tunnel or HTTPS.": "この接続は暗号化されていません。トークンと操作内容はすべて平文で送信されます。SSH トンネルか HTTPS を使用してください。",
+  "How to connect securely": "安全に接続する方法",
+  "Not encrypted": "暗号化なし"
 }

@@ -3151,5 +3151,8 @@
   },
   "Nothing from it runs until you apply it.": "Rien n'est exécuté tant que vous ne l'appliquez pas.",
   "Review…": "Examiner…",
-  "Joining runs commands from that repository on this computer: its shared services, setup and start commands. Only join workspaces you trust. Later changes to it are shown to you before they're applied.": "Rejoindre exécute des commandes de ce dépôt sur cet ordinateur : ses services partagés et ses commandes d'installation et de démarrage. Ne rejoignez que des espaces de travail de confiance. Les changements ultérieurs vous sont montrés avant d'être appliqués."
+  "Joining runs commands from that repository on this computer: its shared services, setup and start commands. Only join workspaces you trust. Later changes to it are shown to you before they're applied.": "Rejoindre exécute des commandes de ce dépôt sur cet ordinateur : ses services partagés et ses commandes d'installation et de démarrage. Ne rejoignez que des espaces de travail de confiance. Les changements ultérieurs vous sont montrés avant d'être appliqués.",
+  "This connection isn't encrypted: the token and everything you do travels in plain text. Use an SSH tunnel or HTTPS.": "Cette connexion n’est pas chiffrée : le jeton et tout ce que vous faites circulent en clair. Utilisez un tunnel SSH ou HTTPS.",
+  "How to connect securely": "Se connecter de façon sécurisée",
+  "Not encrypted": "Non chiffrée"
 }

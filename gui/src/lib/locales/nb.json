@@ -3150,5 +3150,8 @@
   },
   "Nothing from it runs until you apply it.": "Ingenting fra den kjøres før du tar den i bruk.",
   "Review…": "Se gjennom…",
-  "Joining runs commands from that repository on this computer: its shared services, setup and start commands. Only join workspaces you trust. Later changes to it are shown to you before they're applied.": "Å bli med kjører kommandoer fra det repoet på denne maskinen: delte tjenester, oppsetts- og startkommandoer. Bli bare med i arbeidsområder du stoler på. Senere endringer vises deg før de tas i bruk."
+  "Joining runs commands from that repository on this computer: its shared services, setup and start commands. Only join workspaces you trust. Later changes to it are shown to you before they're applied.": "Å bli med kjører kommandoer fra det repoet på denne maskinen: delte tjenester, oppsetts- og startkommandoer. Bli bare med i arbeidsområder du stoler på. Senere endringer vises deg før de tas i bruk.",
+  "This connection isn't encrypted: the token and everything you do travels in plain text. Use an SSH tunnel or HTTPS.": "Denne tilkoblingen er ikke kryptert: tokenet og alt du gjør, sendes i klartekst. Bruk en SSH-tunnel eller HTTPS.",
+  "How to connect securely": "Slik kobler du til sikkert",
+  "Not encrypted": "Ikke kryptert"
 }

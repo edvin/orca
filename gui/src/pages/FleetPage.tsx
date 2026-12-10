@@ -7,6 +7,7 @@ import { showToast } from "../components/Toast";
 import type { RemoteHost, HostStatus } from "../lib/types";
 import { usePoller } from "../lib/poller";
 import { intlLocale, msg, t, tn } from "../lib/i18n";
+import { isUnencryptedRemote, UNENCRYPTED_HOST_WARNING } from "../lib/hostUrl";
 
 // Module-level signal — persists across navigation
 const [lastSeen, setLastSeen] = createSignal<Record<string, number>>({});
@@ -97,6 +98,7 @@ export default function FleetPage(props: FleetPageProps) {
       id: h.id,
       name: h.name,
       url: h.url.replace(/^https?:\/\//, "").replace(/\/api\/v1\/?$/, ""),
+      unencrypted: isUnencryptedRemote(h.url),
       tags: h.tags || [],
       online: false,
       checking: true,
@@ -631,6 +633,9 @@ export default function FleetPage(props: FleetPageProps) {
               {/* URL */}
               <div style={{ color: "#484f58", "font-size": "12px", "margin-bottom": "6px", "font-family": "monospace" }}>
                 {host.url}
+                <Show when={host.unencrypted}>
+                  <span title={t(UNENCRYPTED_HOST_WARNING)} aria-label={t(UNENCRYPTED_HOST_WARNING)} style={{ "margin-left": "6px", color: "#d29922", "font-family": "inherit" }}>{t("Not encrypted")}</span>
+                </Show>
               </div>
 
               {/* Tags */}

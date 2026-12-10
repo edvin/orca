@@ -3151,5 +3151,8 @@
   },
   "Nothing from it runs until you apply it.": "No se ejecuta nada de ella hasta que la apliques.",
   "Review…": "Revisar…",
-  "Joining runs commands from that repository on this computer: its shared services, setup and start commands. Only join workspaces you trust. Later changes to it are shown to you before they're applied.": "Unirte ejecuta comandos de ese repositorio en este equipo: sus servicios compartidos y sus comandos de configuración e inicio. Únete solo a espacios de trabajo en los que confíes. Los cambios posteriores se te muestran antes de aplicarse."
+  "Joining runs commands from that repository on this computer: its shared services, setup and start commands. Only join workspaces you trust. Later changes to it are shown to you before they're applied.": "Unirte ejecuta comandos de ese repositorio en este equipo: sus servicios compartidos y sus comandos de configuración e inicio. Únete solo a espacios de trabajo en los que confíes. Los cambios posteriores se te muestran antes de aplicarse.",
+  "This connection isn't encrypted: the token and everything you do travels in plain text. Use an SSH tunnel or HTTPS.": "Esta conexión no está cifrada: el token y todo lo que haces viajan en texto plano. Usa un túnel SSH o HTTPS.",
+  "How to connect securely": "Cómo conectarse de forma segura",
+  "Not encrypted": "Sin cifrar"
 }

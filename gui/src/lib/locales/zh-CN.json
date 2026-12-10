@@ -2793,5 +2793,8 @@
   },
   "Nothing from it runs until you apply it.": "在你应用之前，其中的任何内容都不会运行。",
   "Review…": "审查…",
-  "Joining runs commands from that repository on this computer: its shared services, setup and start commands. Only join workspaces you trust. Later changes to it are shown to you before they're applied.": "加入会在这台电脑上运行该仓库中的命令：它的共享服务、设置和启动命令。只加入你信任的工作区。之后的更改会在应用前先显示给你。"
+  "Joining runs commands from that repository on this computer: its shared services, setup and start commands. Only join workspaces you trust. Later changes to it are shown to you before they're applied.": "加入会在这台电脑上运行该仓库中的命令：它的共享服务、设置和启动命令。只加入你信任的工作区。之后的更改会在应用前先显示给你。",
+  "This connection isn't encrypted: the token and everything you do travels in plain text. Use an SSH tunnel or HTTPS.": "此连接未加密：令牌和你的所有操作都以明文传输。请使用 SSH 隧道或 HTTPS。",
+  "How to connect securely": "如何安全连接",
+  "Not encrypted": "未加密"
 }

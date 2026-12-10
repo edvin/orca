@@ -13,6 +13,7 @@ import EngineSettings from "../components/EngineSettings";
 import WslIntegration from "../components/WslIntegration";
 import { t, msg, intlLocale, LANGUAGES, languageChoice, setLanguage, systemLanguage } from "../lib/i18n";
 import T from "../components/T";
+import { isUnencryptedRemote, UNENCRYPTED_HOST_WARNING } from "../lib/hostUrl";
 
 type SettingsTab = "general" | "ai" | "registries" | "remote-hosts" | "auto-deploy" | "schedules" | "maintenance" | "certificates" | "privacy" | "about";
 
@@ -1333,7 +1334,12 @@ export default function SettingsPage(props: SettingsPageProps = {}) {
                     {(host) => (
                       <tr>
                         <td style={{ "font-weight": 500 }}>{host.name}</td>
-                        <td class="mono" style={{ "font-size": "12px", color: "#8b949e" }}>{host.url}</td>
+                        <td class="mono" style={{ "font-size": "12px", color: "#8b949e" }}>
+                          {host.url}
+                          <Show when={isUnencryptedRemote(host.url)}>
+                            <span title={t(UNENCRYPTED_HOST_WARNING)} aria-label={t(UNENCRYPTED_HOST_WARNING)} style={{ "margin-left": "6px", color: "#d29922", "font-family": "inherit" }}>{t("Not encrypted")}</span>
+                          </Show>
+                        </td>
                         <td>
                           <div style={{ display: "flex", "flex-wrap": "wrap", gap: "3px" }}>
                             <For each={host.tags || []}>
@@ -1411,6 +1417,12 @@ export default function SettingsPage(props: SettingsPageProps = {}) {
                         if (url.startsWith("http://")) setHostTlsVerify(false);
                         else if (url.startsWith("https://")) setHostTlsVerify(true);
                       }} />
+                      <Show when={isUnencryptedRemote(hostUrl())}>
+                        <div role="alert" style={{ "margin-top": "6px", padding: "8px 10px", "border-radius": "6px", "font-size": "12px", "line-height": "1.4", background: "rgba(210, 153, 34, 0.1)", border: "1px solid rgba(210, 153, 34, 0.3)", color: "#d29922" }}>
+                          {t(UNENCRYPTED_HOST_WARNING)}{" "}
+                          <HelpLink path="/docs/remote-hosts/#connect-over-an-ssh-tunnel">{t("How to connect securely")}</HelpLink>
+                        </div>
+                      </Show>
                     </div>
                     <div class="form-group">
                       <label class="form-label">{editingHost() ? t("API Token (leave blank to keep current)") : t("API Token")}</label>
