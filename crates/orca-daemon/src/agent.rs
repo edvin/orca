@@ -16,8 +16,60 @@ use orca_core::volume::VolumeManager;
 
 use crate::state::AppState;
 
-/// Execute a named tool with the given JSON arguments.
+/// Execute a named tool with the given JSON arguments. Inline images (the
+/// workspace logo, project and route icons as `data:` URIs, template SVGs)
+/// are left out of the result: the API gives them to the GUI, and to a model
+/// they are hundreds of kilobytes of nothing.
 pub async fn execute_tool(
+    state: &Arc<AppState>,
+    tool_name: &str,
+    arguments: serde_json::Value,
+) -> Result<serde_json::Value, String> {
+    run_tool(state, tool_name, arguments).await.map(|mut v| {
+        strip_inline_images(&mut v);
+        v
+    })
+}
+
+/// Whether a field holds an image written inline: a `data:` image URI (or
+/// any base64 one) wherever it is, or SVG markup in an icon or logo field
+/// (not, say, the output of `cat icon.svg` in a container).
+fn is_inline_image(key: Option<&str>, s: &str) -> bool {
+    let s = s.trim_start();
+    if s.starts_with("data:") {
+        return s.starts_with("data:image/") || s.split(',').next().is_some_and(|h| h.ends_with(";base64"));
+    }
+    let icon_field = key.is_some_and(|k| {
+        let k = k.to_ascii_lowercase();
+        k.contains("icon") || k.contains("logo")
+    });
+    icon_field && (s.starts_with("<svg") || s.starts_with("<?xml"))
+}
+
+/// Drop every inline image from a tool's result: an object's field that
+/// holds one is removed, an array's item too.
+fn strip_inline_images(v: &mut serde_json::Value) {
+    strip_in(None, v);
+}
+
+fn strip_in(key: Option<&str>, v: &mut serde_json::Value) {
+    use serde_json::Value;
+    match v {
+        Value::Object(map) => {
+            map.retain(|k, x| !matches!(x, Value::String(s) if is_inline_image(Some(k), s)));
+            for (k, x) in map.iter_mut() {
+                strip_in(Some(k), x);
+            }
+        }
+        Value::Array(items) => {
+            items.retain(|x| !matches!(x, Value::String(s) if is_inline_image(key, s)));
+            items.iter_mut().for_each(|x| strip_in(key, x));
+        }
+        _ => {}
+    }
+}
+
+async fn run_tool(
     state: &Arc<AppState>,
     tool_name: &str,
     arguments: serde_json::Value,
@@ -1328,6 +1380,45 @@ fn strip_url_passwords(s: &str) -> String {
     }
     out.push_str(rest);
     out
+}
+
+#[cfg(test)]
+mod inline_image_tests {
+    use super::strip_inline_images;
+    use serde_json::json;
+
+    #[test]
+    fn workspace_status_loses_its_inline_images() {
+        let png = format!("data:image/png;base64,{}", "A".repeat(200_000));
+        let svg_uri = "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg'/>";
+        // Shaped as GET /workspace, gateway_routes and list_templates answer.
+        let mut v = json!({
+            "joined": true,
+            "name": "team",
+            "logo": png,
+            "shared_urls": [{ "title": "Mail", "url": "https://mail.localhost", "icon": svg_uri }],
+            "projects": [
+                { "key": "crm", "icon": png, "start": "just up", "urls": ["https://crm.localhost"] },
+                { "key": "web", "icon": "https://example.com/web.png" },
+            ],
+            "routes": [{ "hostname": "crm", "icon": "data:application/octet-stream;base64,AAAA" }],
+            "templates": [{ "id": "postgres", "icon": "<svg viewBox=\"0 0 24 24\"/>" }],
+            "icons": [png.clone(), "https://example.com/a.png"],
+            "logs": "<svg> printed by `cat icon.svg` stays",
+        });
+        strip_inline_images(&mut v);
+        let text = serde_json::to_string_pretty(&v).unwrap();
+        assert!(!text.contains("data:image"), "{text}");
+        assert!(!text.contains("base64"), "{text}");
+        assert!(text.len() < 2_000, "{} characters left", text.len());
+        assert_eq!(v["projects"][0]["start"], "just up");
+        assert_eq!(v["projects"][0]["urls"][0], "https://crm.localhost");
+        assert_eq!(v["projects"][1]["icon"], "https://example.com/web.png");
+        assert!(v.get("logo").is_none() && v["projects"][0].get("icon").is_none());
+        assert!(v["templates"][0].get("icon").is_none());
+        assert_eq!(v["icons"], json!(["https://example.com/a.png"]));
+        assert_eq!(v["logs"], "<svg> printed by `cat icon.svg` stays");
+    }
 }
 
 #[cfg(test)]
