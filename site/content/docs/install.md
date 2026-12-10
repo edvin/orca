@@ -145,7 +145,7 @@ To manage a Linux server from Orca Desktop, install only the daemon there. On De
 curl -fsSL https://orca-desktop.com/install-daemon.sh | sudo sh
 ```
 
-It adds Orca's apt repository, installs `orca-daemon` as a systemd service and prints the URL and API token to paste into **Settings** > **Remote hosts**. To remove it:
+It adds Orca's apt repository, installs `orca-daemon` as a systemd service that listens on the server's localhost, and prints the API token and the SSH tunnel command to connect from **Settings** > **Remote hosts**. To remove it:
 
 ```bash
 curl -fsSL https://orca-desktop.com/uninstall-daemon.sh | sudo sh

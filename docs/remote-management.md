@@ -2,12 +2,13 @@
 
 Orca can manage Docker containers on remote Linux servers via the Orca daemon (`orca-daemon`). The daemon exposes a REST API that Orca Desktop connects to, giving you a single interface to manage containers across all your servers.
 
+The daemon speaks plain HTTP, so by default it listens on the server's `127.0.0.1:9477` only. You reach it through an SSH tunnel, or through a reverse proxy that adds TLS.
+
 ## Prerequisites
 
 - A Debian or Ubuntu server (Ubuntu 22.04+, Debian 12+): the installer uses apt. On other distributions, run the `orca-daemon` binary from the release page yourself.
 - Docker installed on the remote server
-- Network access from your desktop to the server on port 9477
-- TLS termination (reverse proxy or VPN) for production use
+- SSH access to the server, or a reverse proxy on it that serves HTTPS
 
 ## Quick Start
 
@@ -19,97 +20,58 @@ curl -fsSL https://orca-desktop.com/install-daemon.sh | sudo sh
 
 The installer will:
 
-1. Download the correct binary for your architecture (x86_64 or aarch64)
-2. Generate an API token
-3. Install and start the systemd service
-4. Print connection details
+1. Add Orca's apt repository and install the `orca-daemon` package
+2. Create the system user `orca`, in the `docker` group, that runs the daemon
+3. Generate an API token in `/etc/orca/config.json`
+4. Install and start the systemd service, listening on `127.0.0.1:9477`
+5. Print the token and the SSH tunnel command
 
 Save the displayed API token -- you will need it to connect from Orca Desktop.
 
-## Manual Installation
-
-### Download the binary
-
-```bash
-# x86_64
-sudo curl -fsSL -o /usr/local/bin/orca-daemon \
-  https://github.com/edvin/orca/releases/latest/download/orca-daemon-linux-x86_64
-
-# aarch64 / ARM64
-sudo curl -fsSL -o /usr/local/bin/orca-daemon \
-  https://github.com/edvin/orca/releases/latest/download/orca-daemon-linux-aarch64
-
-sudo chmod +x /usr/local/bin/orca-daemon
-```
-
-The binary is statically linked, so it runs on any Linux distribution regardless of its glibc version, including RHEL/Rocky 8.
-
-### Create config
-
-```bash
-sudo mkdir -p /etc/orca
-TOKEN=$(openssl rand -hex 32)
-sudo tee /etc/orca/config.json > /dev/null << EOF
-{
-  "api_token": "$TOKEN"
-}
-EOF
-sudo chmod 600 /etc/orca/config.json
-echo "Your API token: $TOKEN"
-```
-
-### Install the systemd service
-
-```bash
-sudo cp deploy/orca-daemon.service /etc/systemd/system/
-sudo systemctl daemon-reload
-sudo systemctl enable --now orca-daemon
-```
-
-### Verify
-
-```bash
-systemctl status orca-daemon
-journalctl -u orca-daemon -f
-```
-
 ## Connecting from Orca Desktop
 
-1. Open Orca Desktop
-2. Go to **Settings** then **Remote Hosts** then **Add Host**
-3. Enter the server URL: `http://YOUR_SERVER_IP:9477/api/v1`
-4. Paste the API token from the installation output
-5. Click **Connect**
+### Option A: SSH tunnel
 
-The remote server's containers will appear alongside your local containers.
-
-## TLS Setup
-
-**Do not expose port 9477 over the internet without TLS.** Use one of these approaches:
-
-### Option A: Caddy (automatic TLS)
-
-Caddy obtains and renews certificates automatically via Let's Encrypt.
+No TLS setup needed. Run this on your computer and leave it running:
 
 ```bash
-sudo apt install caddy   # or dnf install caddy
+ssh -N -L 19477:127.0.0.1:9477 user@your-server
 ```
 
-Create `/etc/caddy/Caddyfile`:
+Then add the host in Orca Desktop as `http://localhost:19477`. The local port is 19477 because Orca Desktop's own daemon already uses 9477 on your computer.
+
+For a persistent tunnel, add to your `~/.ssh/config` and run `ssh -N orca-server`:
+
+```
+Host orca-server
+    HostName your-server.example.com
+    User your-user
+    LocalForward 19477 127.0.0.1:9477
+```
+
+### Option B: Caddy (automatic TLS)
+
+Caddy obtains and renews certificates automatically via Let's Encrypt. Point a DNS name at the server and open ports 80 and 443.
+
+```bash
+sudo apt install caddy
+```
+
+`/etc/caddy/Caddyfile`:
 
 ```
 orca.example.com {
-    reverse_proxy localhost:9477
+    reverse_proxy 127.0.0.1:9477
 }
 ```
 
 ```bash
-sudo systemctl restart caddy
+sudo systemctl reload caddy
 ```
 
-Then connect from Orca Desktop using `https://orca.example.com/api/v1`.
+Then connect from Orca Desktop using `https://orca.example.com`.
 
-### Option B: Nginx with Let's Encrypt
+### Option C: Nginx with Let's Encrypt
 
 ```bash
 sudo apt install nginx certbot python3-certbot-nginx
@@ -150,34 +112,112 @@ sudo ln -s /etc/nginx/sites-available/orca-daemon.conf /etc/nginx/sites-enabled/
 sudo nginx -t && sudo systemctl reload nginx
 ```
 
-### Option C: SSH Tunnel
+### Adding the host
 
-No TLS setup needed. Create a tunnel from your desktop:
+1. Open Orca Desktop
+2. Go to **Settings** then **Remote hosts** then **Add host**
+3. Enter the URL: `http://localhost:19477` (tunnel) or `https://orca.example.com` (proxy)
+4. Paste the API token (`sudo grep api_token /etc/orca/config.json` on the server)
+5. Click **Test connection**, then **Save**
+
+Orca Desktop warns about a host whose URL is `http://` to another machine: the token and everything you do travel in plain text.
+
+## Listen address
+
+`/etc/default/orca-daemon` sets the address and port. The package writes it once and keeps it on upgrades:
 
 ```bash
-ssh -L 9477:localhost:9477 user@your-server
+ORCA_BIND=127.0.0.1
+#ORCA_PORT=9477
 ```
 
-Then connect from Orca Desktop using `http://localhost:9477/api/v1`.
+`ORCA_BIND=0.0.0.0` listens on every interface in plain HTTP, for a LAN or VPN you trust. Restart after a change: `sudo systemctl restart orca-daemon`.
 
-For a persistent tunnel, add to your `~/.ssh/config`:
+## The orca user
 
+The package runs the daemon as `orca`, a system user in the `docker` group, with its home and data in `/var/lib/orca` and its token in `/etc/orca` (owned by `orca`). The unit sets `NoNewPrivileges=true`, `ProtectSystem=full` and `PrivateTmp=true`.
+
+- Project folders you deploy from must be readable by `orca` (and writable to change their Orca settings from the app).
+- `docker login` as another user doesn't apply. Add registries in the app, or `sudo -u orca -H docker login <registry>`.
+- Kubernetes: the daemon can't install or start k3s without root. Install k3s yourself and make `/etc/rancher/k3s/k3s.yaml` readable by `orca`.
+- A server with no `docker` group at install time (Podman) keeps running the daemon as root.
+
+## Upgrading from 0.74.6 or earlier
+
+Earlier versions ran as root on `0.0.0.0`. `apt upgrade` keeps that, so existing remote hosts keep working: the first upgrade writes `ORCA_BIND=0.0.0.0` to `/etc/default/orca-daemon` and the drop-in `/etc/systemd/system/orca-daemon.service.d/run-as-root.conf`. The token doesn't change.
+
+To listen on localhost only, set up the tunnel or proxy, then:
+
+```bash
+sudo sed -i 's/^ORCA_BIND=.*/ORCA_BIND=127.0.0.1/' /etc/default/orca-daemon
+sudo systemctl restart orca-daemon
 ```
-Host orca-server
-    HostName your-server.example.com
-    User your-user
-    LocalForward 9477 localhost:9477
+
+To run as the `orca` user (check the list above first):
+
+```bash
+sudo rm /etc/systemd/system/orca-daemon.service.d/run-as-root.conf
+sudo dpkg-reconfigure orca-daemon
+```
+
+`dpkg-reconfigure` creates the user, adds it to `docker`, hands `/etc/orca` and `/var/lib/orca` to it, and restarts the daemon with the same token.
+
+## Manual Installation
+
+### Download the binary
+
+```bash
+# x86_64
+sudo curl -fsSL -o /usr/local/bin/orca-daemon \
+  https://github.com/edvin/orca/releases/latest/download/orca-daemon-linux-x86_64
+
+# aarch64 / ARM64
+sudo curl -fsSL -o /usr/local/bin/orca-daemon \
+  https://github.com/edvin/orca/releases/latest/download/orca-daemon-linux-aarch64
+
+sudo chmod +x /usr/local/bin/orca-daemon
+```
+
+The binary is statically linked, so it runs on any Linux distribution regardless of its glibc version, including RHEL/Rocky 8.
+
+### Create the user and config
+
+```bash
+sudo useradd --system --user-group --home-dir /var/lib/orca --no-create-home \
+  --shell /usr/sbin/nologin orca
+sudo usermod -a -G docker orca
+sudo install -d -o orca -g orca -m 700 /etc/orca
+TOKEN=$(openssl rand -hex 32)
+printf '{\n  "api_token": "%s"\n}\n' "$TOKEN" | sudo install -o orca -g orca -m 600 /dev/stdin /etc/orca/config.json
+echo "Your API token: $TOKEN"
+```
+
+### Install the systemd service
+
+```bash
+sudo cp deploy/orca-daemon.service /etc/systemd/system/
+sudo systemctl daemon-reload
+sudo systemctl enable --now orca-daemon
+```
+
+The unit listens on `127.0.0.1`; to change that, create `/etc/default/orca-daemon` as above.
+
+### Verify
+
+```bash
+systemctl status orca-daemon
+journalctl -u orca-daemon -f
+curl http://localhost:9477/api/v1/health
 ```
 
 ## Firewall Configuration
 
-If you are using a reverse proxy (Caddy/nginx), only expose ports 80 and 443. Keep port 9477 local:
+Port 9477 doesn't need to be open: the daemon listens on localhost. With a reverse proxy, open only 80 and 443:
 
 ```bash
 # UFW (Ubuntu/Debian)
 sudo ufw allow 80/tcp
 sudo ufw allow 443/tcp
-# Do NOT run: sudo ufw allow 9477/tcp
 
 # firewalld (Fedora)
 sudo firewall-cmd --permanent --add-service=http
@@ -185,34 +225,26 @@ sudo firewall-cmd --permanent --add-service=https
 sudo firewall-cmd --reload
 ```
 
-If connecting directly without a reverse proxy (development/LAN only):
+Only if you set `ORCA_BIND=0.0.0.0` on a network you trust (LAN or VPN), open 9477 to it:
 
 ```bash
 # UFW
-sudo ufw allow 9477/tcp
-
-# firewalld
-sudo firewall-cmd --permanent --add-port=9477/tcp
-sudo firewall-cmd --reload
+sudo ufw allow from 10.0.0.0/8 to any port 9477 proto tcp
 ```
 
 ## Updating the Daemon
 
 ```bash
-# Download the new version
-sudo curl -fsSL -o /usr/local/bin/orca-daemon \
-  https://github.com/edvin/orca/releases/latest/download/orca-daemon-linux-$(uname -m)
-sudo chmod +x /usr/local/bin/orca-daemon
-
-# Restart the service
-sudo systemctl restart orca-daemon
+sudo apt update && sudo apt upgrade orca-daemon
 ```
 
-Or re-run the install script -- it preserves your existing config and API token:
+Or re-run the install script -- it preserves your existing config, API token, listen address and user:
 
 ```bash
 curl -fsSL https://orca-desktop.com/install-daemon.sh | sudo sh
 ```
+
+For a binary installed by hand, download the new version over `/usr/local/bin/orca-daemon` and `sudo systemctl restart orca-daemon`.
 
 ## Uninstalling
 
@@ -224,9 +256,9 @@ Or manually, if you installed with the script above:
 
 ```bash
 sudo apt-get remove orca-daemon
-sudo rm /etc/apt/sources.list.d/edvin-orca.list
-# Optionally remove config:
-# sudo rm -rf /etc/orca
+sudo rm /etc/apt/sources.list.d/edvin-orca-apt.list
+# Optionally remove config, settings, data and the user:
+# sudo rm -rf /etc/orca /etc/default/orca-daemon /var/lib/orca && sudo userdel orca
 ```
 
 If you installed the standalone binary by hand:
@@ -237,8 +269,8 @@ sudo systemctl disable orca-daemon
 sudo rm /etc/systemd/system/orca-daemon.service
 sudo systemctl daemon-reload
 sudo rm /usr/local/bin/orca-daemon
-# Optionally remove config:
-# sudo rm -rf /etc/orca
+# Optionally remove config, data and the user:
+# sudo rm -rf /etc/orca /var/lib/orca && sudo userdel orca
 ```
 
 ## Troubleshooting
@@ -255,28 +287,26 @@ Common causes:
 - Docker is not installed or not running: `sudo systemctl start docker`
 - Port 9477 already in use: `sudo ss -tlnp | grep 9477`
 - Binary is not executable: `sudo chmod +x /usr/local/bin/orca-daemon`
+- `orca` can't read its config: `sudo chown -R orca:orca /etc/orca`
 
 ### Cannot connect from Orca Desktop
 
 - Verify the daemon is running: `systemctl status orca-daemon`
 - Test locally on the server: `curl http://localhost:9477/api/v1/health`
-- Check firewall rules are not blocking port 9477
+- Check that the SSH tunnel is still running, or that the proxy is
 - Ensure you are using the correct API token from `/etc/orca/config.json`
-
-### Connection refused or timeout
-
-- If using a reverse proxy, check that it is running and configured correctly
-- If connecting directly, ensure port 9477 is open in your firewall
-- Try an SSH tunnel to rule out network issues
 
 ### Permission denied errors
 
-The daemon runs as root to access the Docker socket. If you see permission errors:
+The daemon runs as `orca` and reaches Docker through the `docker` group:
 
 ```bash
-ls -la /var/run/docker.sock
-# Should show: srw-rw---- root docker
+id orca                        # should list docker
+ls -la /var/run/docker.sock    # should show: srw-rw---- root docker
+sudo -u orca ls /path/to/project
 ```
+
+A change to `orca`'s groups needs `sudo systemctl restart orca-daemon`.
 
 ### High CPU or memory usage
 
@@ -287,15 +317,17 @@ sudo systemctl edit orca-daemon
 # Add: Environment=RUST_LOG=debug
 sudo systemctl restart orca-daemon
 # After debugging:
-sudo systemctl revert orca-daemon
+sudo rm /etc/systemd/system/orca-daemon.service.d/override.conf
+sudo systemctl daemon-reload
 sudo systemctl restart orca-daemon
 ```
 
+Don't use `systemctl revert` here: on an upgraded install it also removes `run-as-root.conf`.
+
 ## Security Considerations
 
-- **Always use TLS in production.** The API token is sent in HTTP headers and can be intercepted without encryption.
-- **Restrict network access.** Only allow connections from trusted IPs or networks.
+- **Keep the API off the network.** The default `127.0.0.1` with an SSH tunnel or a TLS proxy keeps the token encrypted in transit.
+- **The token is as powerful as root.** Membership in `docker` lets the daemon start any container, so anyone with the token controls the server. Guard it like an SSH key.
 - **Rotate API tokens periodically.** Edit `/etc/orca/config.json` and restart the daemon.
-- **The daemon runs as root** because it needs access to the Docker socket. This is the same privilege level as running `docker` commands directly.
 - **Keep the daemon updated** to receive security patches.
 - **Audit access.** Check daemon logs for unauthorized connection attempts: `journalctl -u orca-daemon | grep -i auth`.

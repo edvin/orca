@@ -50,7 +50,7 @@ You can change this with flags when you run `orca-daemon` yourself:
 - `--bind <ADDR>` listens on another address: an IPv4 or IPv6 address, or `localhost`. Any address that isn't a loopback address (`127.0.0.1`, `localhost`, `::1`) makes the daemon log `WARNING: Daemon binding to <ADDR> — the API will be network-accessible!`.
 - `--socket <PATH>` listens on a Unix socket instead of TCP, created with mode `660`, so access follows file permissions. `--socket auto` uses `$XDG_RUNTIME_DIR/orca-daemon.sock`. The token is still required.
 
-The server package for [remote hosts](/docs/remote-hosts/) binds to `0.0.0.0` so the desktop app can connect.
+The server package for [remote hosts](/docs/remote-hosts/) listens on `127.0.0.1` too, and runs the daemon as an unprivileged `orca` user in the `docker` group. You reach it over an SSH tunnel or through a reverse proxy with TLS. Servers upgraded from version 0.74.6 or earlier keep listening on `0.0.0.0` as root until you [opt in](/docs/remote-hosts/#upgrade-from-an-earlier-version). The app warns about any remote host whose URL is `http://` to another machine.
 
 The [gateway](/docs/gateway/) publishes only ports 80 and 443. Caddy's admin API listens inside the gateway container only, so neither your network nor the containers on the gateway's networks can change its configuration or read its certificates.
 
