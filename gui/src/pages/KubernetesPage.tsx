@@ -18,6 +18,7 @@ import CopyButton from "../components/CopyButton";
 import K8sTerminal from "../components/K8sTerminal";
 import VirtualLogList from "../components/VirtualLogList";
 import HelpLink from "../components/HelpLink";
+import Modal from "../components/Modal";
 import "../styles/polish-b.css";
 import type {
   ClusterStatus,
@@ -195,7 +196,6 @@ export default function KubernetesPage() {
   const [traefikForwarding, setTraefikForwarding] = createSignal(false);
   const [traefikIntegrationMode, setTraefikIntegrationMode] = createSignal<string | null>(null);
 
-  let mouseDownOnOverlay = false;
   let setupLogRef: HTMLPreElement | undefined;
 
   // Auto-scroll setup log
@@ -3361,14 +3361,12 @@ spec:
 
       {/* Helm Install Modal */}
       <Show when={helmInstallOpen()}>
-        <div class="modal-overlay"
-          onMouseDown={(e) => { (e.currentTarget as any).__mdTarget = e.target; }}
-          onClick={(e) => { if ((e.currentTarget as any).__mdTarget === e.target && (e.target as HTMLElement).classList.contains("modal-overlay")) setHelmInstallOpen(false); }}>
-          <div class="modal-dialog" style={{ "max-width": "520px" }}>
-            <div class="modal-header">
-              <span class="modal-title">{t("Install Helm chart")}</span>
-              <button class="modal-close" onClick={() => setHelmInstallOpen(false)}>{"\u00d7"}</button>
-            </div>
+        <Modal
+          onClose={() => setHelmInstallOpen(false)}
+          style={{ "max-width": "520px" }}
+          title={t("Install Helm chart")}
+          raw
+        >
             <div style={{ padding: "16px", display: "flex", "flex-direction": "column", gap: "14px" }}>
               <div class="form-group">
                 <label class="form-label">{t("Release name")}</label>
@@ -3468,20 +3466,17 @@ spec:
                 {helmInstalling() ? t("Installing...") : t("Install")}
               </button>
             </div>
-          </div>
-        </div>
+        </Modal>
       </Show>
 
       {/* Rollback History Modal */}
       <Show when={rollbackDep()}>
-        <div class="modal-overlay"
-          onMouseDown={(e) => { (e.currentTarget as any).__mdTarget = e.target; }}
-          onClick={(e) => { if ((e.currentTarget as any).__mdTarget === e.target && (e.target as HTMLElement).classList.contains("modal-overlay")) setRollbackDep(null); }}>
-          <div class="modal-dialog" style={{ "max-width": "500px" }}>
-            <div class="modal-header">
-              <span class="modal-title">{t("Rollout History: {name}", { name: rollbackDep()!.name })}</span>
-              <button class="modal-close" onClick={() => setRollbackDep(null)}>{"\u00d7"}</button>
-            </div>
+        <Modal
+          onClose={() => setRollbackDep(null)}
+          style={{ "max-width": "500px" }}
+          title={t("Rollout History: {name}", { name: rollbackDep()!.name })}
+          raw
+        >
             <div style={{ padding: "16px" }}>
               <Show when={rollbackLoading()}>
                 <div style={{ "text-align": "center", padding: "20px" }}><Spinner /></div>
@@ -3526,20 +3521,17 @@ spec:
             <div class="modal-footer">
               <button class="btn" onClick={() => setRollbackDep(null)}>{t("Close")}</button>
             </div>
-          </div>
-        </div>
+        </Modal>
       </Show>
 
       {/* Multi-Port forward Dialog */}
       <Show when={portDialogSvc()}>
-        <div class="modal-overlay"
-          onMouseDown={(e) => { (e.currentTarget as any).__mdTarget = e.target; }}
-          onClick={(e) => { if ((e.currentTarget as any).__mdTarget === e.target && (e.target as HTMLElement).classList.contains("modal-overlay")) setPortDialogSvc(null); }}>
-          <div class="modal-dialog" style={{ "max-width": "420px" }}>
-            <div class="modal-header">
-              <span class="modal-title">{t("Port forward: {name}", { name: portDialogSvc()!.name })}</span>
-              <button class="modal-close" onClick={() => setPortDialogSvc(null)}>{"\u00d7"}</button>
-            </div>
+        <Modal
+          onClose={() => setPortDialogSvc(null)}
+          style={{ "max-width": "420px" }}
+          title={t("Port forward: {name}", { name: portDialogSvc()!.name })}
+          raw
+        >
             <div style={{ padding: "16px" }}>
               <For each={portDialogSvc()!.ports}>
                 {(p) => {
@@ -3592,8 +3584,7 @@ spec:
                 }}
               </For>
             </div>
-          </div>
-        </div>
+        </Modal>
       </Show>
 
       {/* Log Viewer Modal */}
@@ -3723,14 +3714,12 @@ spec:
 
       {/* Scale Dialog */}
       <Show when={scaleTarget()}>
-        <div class="modal-overlay"
-          onMouseDown={(e) => { (e.currentTarget as any).__mdTarget = e.target; }}
-          onClick={(e) => { if ((e.currentTarget as any).__mdTarget === e.target && (e.target as HTMLElement).classList.contains("modal-overlay")) setScaleTarget(null); }}>
-          <div class="modal-dialog" style={{ "max-width": "340px" }}>
-            <div class="modal-header">
-              <span class="modal-title">{t("Scale: {name}", { name: scaleTarget()!.name })}</span>
-              <button class="modal-close" onClick={() => setScaleTarget(null)}>{"\u00d7"}</button>
-            </div>
+        <Modal
+          onClose={() => setScaleTarget(null)}
+          style={{ "max-width": "340px" }}
+          title={t("Scale: {name}", { name: scaleTarget()!.name })}
+          raw
+        >
             <div style={{ padding: "24px", "text-align": "center" }}>
               <div style={{ "font-size": "12px", color: "#8b949e", "margin-bottom": "16px" }}>
                 {tn(scaleTarget()!.current, "Current: {count} replica", "Current: {count} replicas")}
@@ -3782,49 +3771,47 @@ spec:
                 {t("Scale to {count}", { count: scaleValue() })}
               </button>
             </div>
-          </div>
-        </div>
+        </Modal>
       </Show>
 
       {/* YAML Editor Modal */}
       <Show when={yamlResource()}>
-        <div class="modal-overlay"
-          onMouseDown={(e) => { (e.currentTarget as any).__mdTarget = e.target; }}
-          onClick={(e) => { if ((e.currentTarget as any).__mdTarget === e.target && (e.target as HTMLElement).classList.contains("modal-overlay")) setYamlResource(null); }}>
-          <div class="modal-dialog" style={{ width: "1000px", "max-width": "92vw", height: "85vh", display: "flex", "flex-direction": "column", background: "#1a1b26" }}>
+        <Modal
+          onClose={() => setYamlResource(null)}
+          style={{ width: "1000px", "max-width": "92vw", height: "85vh", display: "flex", "flex-direction": "column", background: "#1a1b26" }}
+          noHeader
+          aria-label={`${yamlResource()!.kind}/${yamlResource()!.name}`}
+          raw
+        >
             <YamlEditor
               value={yamlResource()!.yaml}
               title={`${yamlResource()!.kind}/${yamlResource()!.name}`}
               onSave={applyYaml}
               onClose={() => setYamlResource(null)}
             />
-          </div>
-        </div>
+        </Modal>
       </Show>
 
       {/* Kubernetes Setup Progress Dialog */}
       <Show when={setupDialogOpen()}>
-        <div class="modal-overlay"
-          onMouseDown={(e) => { mouseDownOnOverlay = (e.target as HTMLElement).classList.contains("modal-overlay"); }}
-          onClick={(e) => { if (mouseDownOnOverlay && (e.target as HTMLElement).classList.contains("modal-overlay") && !setupRunning()) closeSetupDialog(); mouseDownOnOverlay = false; }}
+        <Modal
+          onClose={() => void closeSetupDialog()}
+          busy={setupRunning()}
+          hideClose={setupRunning()}
+          style={{ "max-width": "1000px", width: "90vw" }}
+          raw
+          title={
+            <Show when={setupRunning()} fallback={
+              setupSuccess() === true
+                ? <span style={{ color: "#3fb950" }}>{"\u2713"} {t("Kubernetes cluster ready")}</span>
+                : setupSuccess() === false
+                ? <span style={{ color: "#f85149" }}>{"\u2717"} {t("Kubernetes setup failed")}</span>
+                : <span>{t("Kubernetes setup")}</span>
+            }>
+              <span>{t("Setting up Kubernetes...")}</span>
+            </Show>
+          }
         >
-          <div class="modal-dialog" style={{ "max-width": "1000px", width: "90vw" }}>
-            <div class="modal-header">
-              <span class="modal-title">
-                <Show when={setupRunning()} fallback={
-                  setupSuccess() === true
-                    ? <span style={{ color: "#3fb950" }}>{"\u2713"} {t("Kubernetes cluster ready")}</span>
-                    : setupSuccess() === false
-                    ? <span style={{ color: "#f85149" }}>{"\u2717"} {t("Kubernetes setup failed")}</span>
-                    : <span>{t("Kubernetes setup")}</span>
-                }>
-                  <span>{t("Setting up Kubernetes...")}</span>
-                </Show>
-              </span>
-              <Show when={!setupRunning()}>
-                <button class="modal-close" onClick={closeSetupDialog}>{"\u00d7"}</button>
-              </Show>
-            </div>
             <div style={{ padding: "0" }}>
               <Show when={setupRunning()}>
                 <div style={{ height: "3px", background: "#21262d", overflow: "hidden" }}>
@@ -3851,36 +3838,35 @@ spec:
                 </span>
               </Show>
             </div>
-          </div>
-        </div>
+        </Modal>
       </Show>
 
       {/* Deploy from YAML Modal */}
       <Show when={deployYamlOpen()}>
-        <div class="modal-overlay"
-          onMouseDown={(e) => { (e.currentTarget as any).__mdTarget = e.target; }}
-          onClick={(e) => { if ((e.currentTarget as any).__mdTarget === e.target && (e.target as HTMLElement).classList.contains("modal-overlay")) setDeployYamlOpen(false); }}>
-          <div class="modal-dialog" style={{ width: "1000px", "max-width": "92vw", height: "85vh", display: "flex", "flex-direction": "column", background: "#1a1b26" }}>
+        <Modal
+          onClose={() => setDeployYamlOpen(false)}
+          style={{ width: "1000px", "max-width": "92vw", height: "85vh", display: "flex", "flex-direction": "column", background: "#1a1b26" }}
+          noHeader
+          aria-label={t("Deploy from YAML")}
+          raw
+        >
             <YamlEditor
               value={"# Enter your Kubernetes YAML here\n# Example:\n# apiVersion: v1\n# kind: Pod\n# metadata:\n#   name: my-pod\n# spec:\n#   containers:\n#   - name: my-container\n#     image: nginx\n"}
               title={t("Deploy from YAML")}
               onSave={handleDeployYaml}
               onClose={() => setDeployYamlOpen(false)}
             />
-          </div>
-        </div>
+        </Modal>
       </Show>
 
       {/* Create Namespace Modal */}
       <Show when={createNsOpen()}>
-        <div class="modal-overlay"
-          onMouseDown={(e) => { (e.currentTarget as any).__mdTarget = e.target; }}
-          onClick={(e) => { if ((e.currentTarget as any).__mdTarget === e.target && (e.target as HTMLElement).classList.contains("modal-overlay")) setCreateNsOpen(false); }}>
-          <div class="modal-dialog" style={{ "max-width": "400px" }}>
-            <div class="modal-header">
-              <span class="modal-title">{t("Create namespace")}</span>
-              <button class="modal-close" onClick={() => setCreateNsOpen(false)}>{"\u00d7"}</button>
-            </div>
+        <Modal
+          onClose={() => setCreateNsOpen(false)}
+          style={{ "max-width": "400px" }}
+          title={t("Create namespace")}
+          raw
+        >
             <div style={{ padding: "16px" }}>
               <label style={{ "font-size": "12px", color: "#8b949e", display: "block", "margin-bottom": "6px" }}>{t("Namespace name")}</label>
               <input
@@ -3904,37 +3890,31 @@ spec:
                 {t("Create")}
               </button>
             </div>
-          </div>
-        </div>
+        </Modal>
       </Show>
 
       {/* Pod Shell Terminal Modal */}
       <Show when={shellPod()}>
-        <div class="modal-overlay"
-          onMouseDown={(e) => { (e.currentTarget as any).__mdTarget = e.target; }}
-          onClick={(e) => { if ((e.currentTarget as any).__mdTarget === e.target && (e.target as HTMLElement).classList.contains("modal-overlay")) setShellPod(null); }}>
-          <div class="modal-dialog" style={{ width: "800px", height: "600px", "max-width": "90vw", "max-height": "85vh", display: "flex", "flex-direction": "column" }}>
-            <div class="modal-header">
-              <span class="modal-title">{t("Terminal: {name}", { name: shellPod()!.name })}</span>
-              <button class="modal-close" onClick={() => setShellPod(null)}>{"\u00d7"}</button>
-            </div>
+        <Modal
+          onClose={() => setShellPod(null)}
+          style={{ width: "800px", height: "600px", "max-width": "90vw", "max-height": "85vh", display: "flex", "flex-direction": "column" }}
+          title={t("Terminal: {name}", { name: shellPod()!.name })}
+          raw
+        >
             <div style={{ flex: "1", "min-height": "0" }}>
               <K8sTerminal podName={shellPod()!.name} namespace={shellPod()!.namespace} />
             </div>
-          </div>
-        </div>
+        </Modal>
       </Show>
 
       {/* ConfigMap Viewer Modal */}
       <Show when={viewConfigMap()}>
-        <div class="modal-overlay"
-          onMouseDown={(e) => { (e.currentTarget as any).__mdTarget = e.target; }}
-          onClick={(e) => { if ((e.currentTarget as any).__mdTarget === e.target && (e.target as HTMLElement).classList.contains("modal-overlay")) setViewConfigMap(null); }}>
-          <div class="modal-dialog" style={{ width: "700px", "max-width": "90vw", "max-height": "80vh", display: "flex", "flex-direction": "column" }}>
-            <div class="modal-header">
-              <span class="modal-title">{t("ConfigMap: {name}", { name: viewConfigMap()!.name })}</span>
-              <button class="modal-close" onClick={() => setViewConfigMap(null)}>{"\u00d7"}</button>
-            </div>
+        <Modal
+          onClose={() => setViewConfigMap(null)}
+          style={{ width: "700px", "max-width": "90vw", "max-height": "80vh", display: "flex", "flex-direction": "column" }}
+          title={t("ConfigMap: {name}", { name: viewConfigMap()!.name })}
+          raw
+        >
             <div style={{ padding: "16px", overflow: "auto", flex: "1" }}>
               <For each={Object.entries(viewConfigMap()!.data)}>
                 {([key, value]) => (
@@ -3964,20 +3944,17 @@ spec:
             <div class="modal-footer">
               <button class="btn" onClick={() => setViewConfigMap(null)}>{t("Close")}</button>
             </div>
-          </div>
-        </div>
+        </Modal>
       </Show>
 
       {/* Secret Viewer Modal */}
       <Show when={viewSecret()}>
-        <div class="modal-overlay"
-          onMouseDown={(e) => { (e.currentTarget as any).__mdTarget = e.target; }}
-          onClick={(e) => { if ((e.currentTarget as any).__mdTarget === e.target && (e.target as HTMLElement).classList.contains("modal-overlay")) setViewSecret(null); }}>
-          <div class="modal-dialog" style={{ width: "700px", "max-width": "90vw", "max-height": "80vh", display: "flex", "flex-direction": "column" }}>
-            <div class="modal-header">
-              <span class="modal-title">{t("Secret: {name}", { name: viewSecret()!.name })}</span>
-              <button class="modal-close" onClick={() => setViewSecret(null)}>{"\u00d7"}</button>
-            </div>
+        <Modal
+          onClose={() => setViewSecret(null)}
+          style={{ width: "700px", "max-width": "90vw", "max-height": "80vh", display: "flex", "flex-direction": "column" }}
+          title={t("Secret: {name}", { name: viewSecret()!.name })}
+          raw
+        >
             <div style={{ padding: "16px", overflow: "auto", flex: "1" }}>
               <div style={{ "font-size": "11px", color: "#d29922", "margin-bottom": "12px" }}>
                 {t("Type: {type}", { type: viewSecret()!.secret_type })}
@@ -4029,20 +4006,17 @@ spec:
             <div class="modal-footer">
               <button class="btn" onClick={() => setViewSecret(null)}>{t("Close")}</button>
             </div>
-          </div>
-        </div>
+        </Modal>
       </Show>
 
       {/* Create Ingress Dialog */}
       <Show when={createIngressOpen()}>
-        <div class="modal-overlay"
-          onMouseDown={(e) => { (e.currentTarget as any).__mdTarget = e.target; }}
-          onClick={(e) => { if ((e.currentTarget as any).__mdTarget === e.target && (e.target as HTMLElement).classList.contains("modal-overlay")) setCreateIngressOpen(false); }}>
-          <div class="modal-dialog" style={{ "max-width": "520px" }}>
-            <div class="modal-header">
-              <span class="modal-title">{t("Create ingress")}</span>
-              <button class="modal-close" onClick={() => setCreateIngressOpen(false)}>{"\u00d7"}</button>
-            </div>
+        <Modal
+          onClose={() => setCreateIngressOpen(false)}
+          style={{ "max-width": "520px" }}
+          title={t("Create ingress")}
+          raw
+        >
             <div style={{ padding: "16px", display: "flex", "flex-direction": "column", gap: "14px" }}>
               <div>
                 <label style={{ "font-size": "12px", color: "#8b949e", display: "block", "margin-bottom": "4px" }}>{t("Ingress name")}</label>
@@ -4158,20 +4132,17 @@ spec:
                 {ingressCreating() ? t("Creating...") : t("Create")}
               </button>
             </div>
-          </div>
-        </div>
+        </Modal>
       </Show>
 
       {/* Secret Create/Edit Dialog */}
       <Show when={secretDialogOpen()}>
-        <div class="modal-overlay"
-          onMouseDown={(e) => { (e.currentTarget as any).__mdTarget = e.target; }}
-          onClick={(e) => { if ((e.currentTarget as any).__mdTarget === e.target && (e.target as HTMLElement).classList.contains("modal-overlay")) setSecretDialogOpen(false); }}>
-          <div class="modal-dialog" style={{ "max-width": "600px" }}>
-            <div class="modal-header">
-              <span class="modal-title">{secretDialogMode() === "create" ? "Create secret" : `Edit Secret: ${secretDialogName()}`}</span>
-              <button class="modal-close" onClick={() => setSecretDialogOpen(false)}>{"\u00d7"}</button>
-            </div>
+        <Modal
+          onClose={() => setSecretDialogOpen(false)}
+          style={{ "max-width": "600px" }}
+          title={secretDialogMode() === "create" ? t("Create secret") : t("Edit secret: {name}", { name: secretDialogName() })}
+          raw
+        >
             <div style={{ padding: "16px", display: "flex", "flex-direction": "column", gap: "14px", "max-height": "60vh", overflow: "auto" }}>
               <Show when={secretDialogMode() === "create"}>
                 <div>
@@ -4303,20 +4274,17 @@ spec:
                 {secretDialogSaving() ? t("Saving...") : secretDialogMode() === "create" ? t("Create") : t("Save")}
               </button>
             </div>
-          </div>
-        </div>
+        </Modal>
       </Show>
 
       {/* Create PVC Dialog */}
       <Show when={pvcDialogOpen()}>
-        <div class="modal-overlay"
-          onMouseDown={(e) => { (e.currentTarget as any).__mdTarget = e.target; }}
-          onClick={(e) => { if ((e.currentTarget as any).__mdTarget === e.target && (e.target as HTMLElement).classList.contains("modal-overlay")) setPvcDialogOpen(false); }}>
-          <div class="modal-dialog" style={{ "max-width": "480px" }}>
-            <div class="modal-header">
-              <span class="modal-title">{t("Create persistent volume claim")}</span>
-              <button class="modal-close" onClick={() => setPvcDialogOpen(false)}>{"\u00d7"}</button>
-            </div>
+        <Modal
+          onClose={() => setPvcDialogOpen(false)}
+          style={{ "max-width": "480px" }}
+          title={t("Create persistent volume claim")}
+          raw
+        >
             <div style={{ padding: "16px", display: "flex", "flex-direction": "column", gap: "14px" }}>
               <div>
                 <label style={{ "font-size": "12px", color: "#8b949e", display: "block", "margin-bottom": "4px" }}>{t("Name")}</label>
@@ -4395,20 +4363,17 @@ spec:
                 {pvcCreating() ? t("Creating...") : t("Create")}
               </button>
             </div>
-          </div>
-        </div>
+        </Modal>
       </Show>
 
       {/* Create HPA Dialog */}
       <Show when={hpaDialogOpen()}>
-        <div class="modal-overlay"
-          onMouseDown={(e) => { (e.currentTarget as any).__mdTarget = e.target; }}
-          onClick={(e) => { if ((e.currentTarget as any).__mdTarget === e.target && (e.target as HTMLElement).classList.contains("modal-overlay")) setHpaDialogOpen(false); }}>
-          <div class="modal-dialog" style={{ "max-width": "480px" }}>
-            <div class="modal-header">
-              <span class="modal-title">{t("Create horizontal pod autoscaler")}</span>
-              <button class="modal-close" onClick={() => setHpaDialogOpen(false)}>{"\u00d7"}</button>
-            </div>
+        <Modal
+          onClose={() => setHpaDialogOpen(false)}
+          style={{ "max-width": "480px" }}
+          title={t("Create horizontal pod autoscaler")}
+          raw
+        >
             <div style={{ padding: "16px", display: "flex", "flex-direction": "column", gap: "14px" }}>
               <div>
                 <label style={{ "font-size": "12px", color: "#8b949e", display: "block", "margin-bottom": "4px" }}>{t("Deployment")}</label>
@@ -4501,20 +4466,17 @@ spec:
                 {hpaCreating() ? t("Creating...") : t("Create")}
               </button>
             </div>
-          </div>
-        </div>
+        </Modal>
       </Show>
 
       {/* Traefik Info Panel */}
       <Show when={traefikInfoOpen() && traefikService()}>
-        <div class="modal-overlay"
-          onMouseDown={(e) => { (e.currentTarget as any).__mdTarget = e.target; }}
-          onClick={(e) => { if ((e.currentTarget as any).__mdTarget === e.target && (e.target as HTMLElement).classList.contains("modal-overlay")) setTraefikInfoOpen(false); }}>
-          <div class="modal-dialog" style={{ "max-width": "480px" }}>
-            <div class="modal-header">
-              <span class="modal-title">{t("Traefik ingress controller")}</span>
-              <button class="modal-close" onClick={() => setTraefikInfoOpen(false)}>{"\u00d7"}</button>
-            </div>
+        <Modal
+          onClose={() => setTraefikInfoOpen(false)}
+          style={{ "max-width": "480px" }}
+          title={t("Traefik ingress controller")}
+          raw
+        >
             <div style={{ padding: "16px" }}>
               <div style={{ "margin-bottom": "16px" }}>
                 <div style={{ "font-size": "12px", color: "#8b949e", "margin-bottom": "8px" }}>{t("Entrypoints")}</div>
@@ -4565,8 +4527,7 @@ spec:
                 {traefikForwarding() ? t("Connecting...") : t("Open dashboard")}
               </button>
             </div>
-          </div>
-        </div>
+        </Modal>
       </Show>
 
       {/* eslint-disable-next-line orca/no-untranslated-text */}
