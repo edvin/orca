@@ -675,7 +675,6 @@
   "Could not start {name}: {error}": "{name} を起動できませんでした: {error}",
   "Could not update: {error}": "更新できませんでした: {error}",
   "Couldn't check the ports: {error}": "ポートを確認できませんでした: {error}",
-  "Couldn't pull the workspace: {error}. Applied it as it is in its folder.": "ワークスペースを pull できませんでした: {error}。フォルダ内の現在の状態で適用しました。",
   "Count": "数",
   "CPU": "CPU",
   "CPU {count}": "CPU {count}",
@@ -1884,7 +1883,6 @@
   "Pull failed: {error}": "pull に失敗しました: {error}",
   "Pull image": "イメージを pull",
   "Pull images": "イメージを pull",
-  "Pull the workspace and apply it: shared services, routes, gateway": "ワークスペースを pull して適用: 共有サービス、ルート、ゲートウェイ",
   "Pulled {image}": "{image} を pull しました",
   "Pulled {image} successfully": "{image} を正常に pull しました",
   "Pulling {image}...": "{image} を pull 中...",
@@ -2770,5 +2768,28 @@
   "Where should new projects be cloned?": "新しいプロジェクトをどこにクローンしますか？",
   "Show in Dock": "Dockに表示",
   "Off, Orca Desktop lives in the menu bar only": "オフにすると、Orca Desktopはメニューバーだけに表示されます",
-  "Needs the tray icon: without it, the Dock is the only way back to Orca Desktop": "トレイアイコンが必要です。トレイアイコンがないと、Orca Desktopに戻る方法はDockだけになります"
+  "Needs the tray icon: without it, the Dock is the only way back to Orca Desktop": "トレイアイコンが必要です。トレイアイコンがないと、Orca Desktopに戻る方法はDockだけになります",
+  "Review the workspace update": "ワークスペースの更新を確認",
+  "There's no update waiting: the workspace is up to date.": "保留中の更新はありません。ワークスペースは最新です。",
+  "Applying it can run commands and start containers on this computer: shared services, hooks, setup and start commands, and the gateway's certificate all come from the workspace. Apply it only if you expected these changes.": "適用すると、このコンピューターでコマンドが実行され、コンテナが起動されることがあります。共有サービス、フック、セットアップと起動のコマンド、ゲートウェイの証明書はすべてワークスペースから来ます。これらの変更を予期していた場合にのみ適用してください。",
+  "Your copy of the workspace has commits of its own, so it can't be updated here. Rebase or reset them in {path} first.": "ワークスペースのコピーに独自のコミットがあるため、ここでは更新できません。先に {path} でリベースまたはリセットしてください。",
+  "{count} new commits": {
+    "other": "{count} 件の新しいコミット"
+  },
+  "{count} changed files": {
+    "other": "{count} 個の変更されたファイル"
+  },
+  "Some changes are too large to show here: {files}. Look at them in {path} with {command} before applying.": "一部の変更は大きすぎてここに表示できません: {files}。適用する前に {path} で {command} を使って確認してください。",
+  "Keep the workspace as it is, and hide this until a newer update arrives": "ワークスペースをそのままにし、新しい更新が届くまでこれを非表示にする",
+  "Skip this update": "この更新をスキップ",
+  "Apply update": "更新を適用",
+  "Couldn't fetch the workspace: {error}. Applied it as it is in its folder.": "ワークスペースを取得できませんでした: {error}。フォルダー内の状態のまま適用しました。",
+  "Workspace updated": "ワークスペースを更新しました",
+  "Fetch the workspace and apply it: shared services, routes, gateway. New changes from your team are shown for you to review first.": "ワークスペースを取得して適用します: 共有サービス、ルート、ゲートウェイ。チームからの新しい変更は、まず確認のために表示されます。",
+  "The workspace has {count} new commits to review": {
+    "other": "ワークスペースに確認が必要な新しいコミットが {count} 件あります"
+  },
+  "Nothing from it runs until you apply it.": "適用するまで、その内容は何も実行されません。",
+  "Review…": "確認…",
+  "Joining runs commands from that repository on this computer: its shared services, setup and start commands. Only join workspaces you trust. Later changes to it are shown to you before they're applied.": "参加すると、そのリポジトリのコマンド（共有サービス、セットアップと起動のコマンド）がこのコンピューターで実行されます。信頼できるワークスペースにのみ参加してください。以降の変更は、適用される前に表示されます。"
 }

@@ -4306,6 +4306,18 @@ tr.service-off td { opacity: 0.55; }
 .ws-shared { display: flex; flex-wrap: wrap; gap: 6px; }
 .ws-job { margin: 12px 0; padding: 12px 14px; border-radius: 10px; border: 1px solid #21262d; background: #0d1117; }
 .ws-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 12px; }
+.ws-alert.ws-pending { border-color: rgba(88, 166, 255, 0.4); background: rgba(88, 166, 255, 0.07); }
+.ws-join-trust { margin: 8px 0 0; font-size: 12px; }
+.modal-dialog.ws-review-dialog { max-width: 860px; width: 92vw; }
+.ws-review-intro { margin: 0 0 12px; color: #c9d1d9; font-size: 13px; }
+.ws-review-commits { margin: 4px 0 12px; padding-left: 18px; font-size: 12px; color: #c9d1d9; }
+.ws-review-stat, .ws-review-diff { margin: 4px 0 12px; padding: 8px 10px; border-radius: 8px; background: #0d1117; border: 1px solid #30363d; font-size: 11.5px; color: #c9d1d9; overflow-x: auto; white-space: pre; }
+.ws-review-diff { max-height: 45vh; overflow-y: auto; }
+.ws-review-diff .file { color: #e6edf3; font-weight: 600; margin-top: 8px; }
+.ws-review-diff .meta { color: #8b949e; }
+.ws-review-diff .hunk { color: #58a6ff; }
+.ws-review-diff .add { color: #3fb950; background: rgba(63, 185, 80, 0.08); }
+.ws-review-diff .del { color: #f85149; background: rgba(248, 81, 73, 0.08); }
 .ws-updated { border: 1px solid rgba(88, 166, 255, 0.3); background: rgba(88, 166, 255, 0.06); border-radius: 10px; padding: 10px 14px; margin-bottom: 12px; font-size: 13px; }
 .ws-updated-head { display: flex; align-items: center; justify-content: space-between; color: #e6edf3; }
 .ws-updated-close { background: none; border: none; color: #8b949e; cursor: pointer; font-size: 16px; line-height: 1; padding: 0 2px; }

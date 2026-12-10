@@ -675,7 +675,6 @@
   "Could not start {name}: {error}": "{name}을(를) 시작할 수 없습니다: {error}",
   "Could not update: {error}": "업데이트할 수 없습니다: {error}",
   "Couldn't check the ports: {error}": "포트를 확인할 수 없습니다: {error}",
-  "Couldn't pull the workspace: {error}. Applied it as it is in its folder.": "워크스페이스를 pull할 수 없습니다: {error}. 폴더에 있는 그대로 적용했습니다.",
   "Count": "개수",
   "CPU": "CPU",
   "CPU {count}": "CPU {count}",
@@ -1884,7 +1883,6 @@
   "Pull failed: {error}": "Pull 실패: {error}",
   "Pull image": "이미지 pull",
   "Pull images": "이미지 pull",
-  "Pull the workspace and apply it: shared services, routes, gateway": "워크스페이스를 pull하고 적용: 공유 서비스, 라우트, 게이트웨이",
   "Pulled {image}": "{image} pull 완료",
   "Pulled {image} successfully": "{image}을(를) pull했습니다",
   "Pulling {image}...": "{image} pull 중...",
@@ -2770,5 +2768,28 @@
   "Where should new projects be cloned?": "새 프로젝트를 어디에 클론할까요?",
   "Show in Dock": "Dock에 표시",
   "Off, Orca Desktop lives in the menu bar only": "끄면 Orca Desktop은 메뉴 막대에만 표시됩니다",
-  "Needs the tray icon: without it, the Dock is the only way back to Orca Desktop": "트레이 아이콘이 필요합니다. 트레이 아이콘이 없으면 Dock만이 Orca Desktop으로 돌아가는 방법입니다"
+  "Needs the tray icon: without it, the Dock is the only way back to Orca Desktop": "트레이 아이콘이 필요합니다. 트레이 아이콘이 없으면 Dock만이 Orca Desktop으로 돌아가는 방법입니다",
+  "Review the workspace update": "워크스페이스 업데이트 검토",
+  "There's no update waiting: the workspace is up to date.": "대기 중인 업데이트가 없습니다. 워크스페이스가 최신 상태입니다.",
+  "Applying it can run commands and start containers on this computer: shared services, hooks, setup and start commands, and the gateway's certificate all come from the workspace. Apply it only if you expected these changes.": "적용하면 이 컴퓨터에서 명령이 실행되고 컨테이너가 시작될 수 있습니다. 공유 서비스, 훅, 설정 및 시작 명령, 게이트웨이 인증서는 모두 워크스페이스에서 옵니다. 이 변경을 예상한 경우에만 적용하세요.",
+  "Your copy of the workspace has commits of its own, so it can't be updated here. Rebase or reset them in {path} first.": "워크스페이스 사본에 자체 커밋이 있어 여기서 업데이트할 수 없습니다. 먼저 {path}에서 리베이스하거나 리셋하세요.",
+  "{count} new commits": {
+    "other": "새 커밋 {count}개"
+  },
+  "{count} changed files": {
+    "other": "변경된 파일 {count}개"
+  },
+  "Some changes are too large to show here: {files}. Look at them in {path} with {command} before applying.": "일부 변경은 너무 커서 여기에 표시할 수 없습니다: {files}. 적용하기 전에 {path}에서 {command}로 확인하세요.",
+  "Keep the workspace as it is, and hide this until a newer update arrives": "워크스페이스를 그대로 두고 더 새로운 업데이트가 올 때까지 이것을 숨기기",
+  "Skip this update": "이 업데이트 건너뛰기",
+  "Apply update": "업데이트 적용",
+  "Couldn't fetch the workspace: {error}. Applied it as it is in its folder.": "워크스페이스를 가져올 수 없습니다: {error}. 폴더에 있는 그대로 적용했습니다.",
+  "Workspace updated": "워크스페이스가 업데이트됨",
+  "Fetch the workspace and apply it: shared services, routes, gateway. New changes from your team are shown for you to review first.": "워크스페이스를 가져와 적용합니다: 공유 서비스, 라우트, 게이트웨이. 팀의 새 변경은 먼저 검토할 수 있도록 표시됩니다.",
+  "The workspace has {count} new commits to review": {
+    "other": "워크스페이스에 검토할 새 커밋이 {count}개 있습니다"
+  },
+  "Nothing from it runs until you apply it.": "적용하기 전까지는 아무것도 실행되지 않습니다.",
+  "Review…": "검토…",
+  "Joining runs commands from that repository on this computer: its shared services, setup and start commands. Only join workspaces you trust. Later changes to it are shown to you before they're applied.": "참여하면 해당 저장소의 명령(공유 서비스, 설정 및 시작 명령)이 이 컴퓨터에서 실행됩니다. 신뢰하는 워크스페이스에만 참여하세요. 이후 변경은 적용되기 전에 표시됩니다."
 }

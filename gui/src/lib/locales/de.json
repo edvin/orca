@@ -510,7 +510,6 @@
   "Could not start {name}: {error}": "{name} konnte nicht gestartet werden: {error}",
   "Could not update: {error}": "Konnte nicht aktualisiert werden: {error}",
   "Couldn't check the ports: {error}": "Ports konnten nicht geprüft werden: {error}",
-  "Couldn't pull the workspace: {error}. Applied it as it is in its folder.": "Workspace konnte nicht gepullt werden: {error}. Er wurde so übernommen, wie er in seinem Ordner liegt.",
   "Count": "Anzahl",
   "Create": "Erstellen",
   "Create HPA": "HPA erstellen",
@@ -1653,7 +1652,6 @@
   "Pull failed: {error}": "Pull fehlgeschlagen: {error}",
   "Pull image": "Image laden",
   "Pull images": "Images laden",
-  "Pull the workspace and apply it: shared services, routes, gateway": "Workspace laden und anwenden: gemeinsame Services, Routen, Gateway",
   "Pulled {image}": "{image} geladen",
   "Pulled {image} successfully": "{image} erfolgreich geladen",
   "Pulling the Ollama image…": "Ollama-Image wird geladen…",
@@ -3124,5 +3122,31 @@
   "Where should new projects be cloned?": "Wohin sollen neue Projekte geklont werden?",
   "Show in Dock": "Im Dock anzeigen",
   "Off, Orca Desktop lives in the menu bar only": "Aus: Orca Desktop ist nur in der Menüleiste",
-  "Needs the tray icon: without it, the Dock is the only way back to Orca Desktop": "Braucht das Tray-Symbol: ohne es führt nur das Dock zurück zu Orca Desktop"
+  "Needs the tray icon: without it, the Dock is the only way back to Orca Desktop": "Braucht das Tray-Symbol: ohne es führt nur das Dock zurück zu Orca Desktop",
+  "Review the workspace update": "Workspace-Update prüfen",
+  "There's no update waiting: the workspace is up to date.": "Es wartet kein Update: Der Workspace ist aktuell.",
+  "Applying it can run commands and start containers on this computer: shared services, hooks, setup and start commands, and the gateway's certificate all come from the workspace. Apply it only if you expected these changes.": "Das Anwenden kann Befehle ausführen und Container auf diesem Computer starten: Gemeinsame Dienste, Hooks, Setup- und Startbefehle sowie das Zertifikat des Gateways kommen alle aus dem Workspace. Wende es nur an, wenn du diese Änderungen erwartet hast.",
+  "Your copy of the workspace has commits of its own, so it can't be updated here. Rebase or reset them in {path} first.": "Deine Kopie des Workspace hat eigene Commits und kann daher hier nicht aktualisiert werden. Rebase oder setze sie zuerst in {path} zurück.",
+  "{count} new commits": {
+    "one": "{count} neuer Commit",
+    "other": "{count} neue Commits"
+  },
+  "{count} changed files": {
+    "one": "{count} geänderte Datei",
+    "other": "{count} geänderte Dateien"
+  },
+  "Some changes are too large to show here: {files}. Look at them in {path} with {command} before applying.": "Einige Änderungen sind zu groß, um sie hier anzuzeigen: {files}. Sieh sie dir vor dem Anwenden in {path} mit {command} an.",
+  "Keep the workspace as it is, and hide this until a newer update arrives": "Den Workspace so lassen und dies ausblenden, bis ein neueres Update kommt",
+  "Skip this update": "Dieses Update überspringen",
+  "Apply update": "Update anwenden",
+  "Couldn't fetch the workspace: {error}. Applied it as it is in its folder.": "Der Workspace konnte nicht abgerufen werden: {error}. Er wurde so angewendet, wie er in seinem Ordner ist.",
+  "Workspace updated": "Workspace aktualisiert",
+  "Fetch the workspace and apply it: shared services, routes, gateway. New changes from your team are shown for you to review first.": "Den Workspace abrufen und anwenden: gemeinsame Dienste, Routen, Gateway. Neue Änderungen deines Teams werden dir zuerst zur Prüfung gezeigt.",
+  "The workspace has {count} new commits to review": {
+    "one": "Der Workspace hat {count} neuen Commit zum Prüfen",
+    "other": "Der Workspace hat {count} neue Commits zum Prüfen"
+  },
+  "Nothing from it runs until you apply it.": "Nichts davon wird ausgeführt, bis du es anwendest.",
+  "Review…": "Prüfen…",
+  "Joining runs commands from that repository on this computer: its shared services, setup and start commands. Only join workspaces you trust. Later changes to it are shown to you before they're applied.": "Beim Beitreten werden Befehle aus diesem Repository auf diesem Computer ausgeführt: seine gemeinsamen Dienste, Setup- und Startbefehle. Tritt nur Workspaces bei, denen du vertraust. Spätere Änderungen werden dir gezeigt, bevor sie angewendet werden."
 }

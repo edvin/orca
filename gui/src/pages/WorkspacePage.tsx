@@ -12,6 +12,7 @@ import FolderActions from "../components/FolderActions";
 import AppIcon from "../components/AppIcon";
 import { iconSrc } from "../lib/icons";
 import SecretsDialog from "../components/SecretsDialog";
+import WorkspaceUpdateDialog from "../components/WorkspaceUpdateDialog";
 import { JobProgress, JobSteps } from "../components/dev/DevBits";
 import { ago, followJob, tildify, type DevJob } from "../lib/dev";
 import { certExpiry } from "../lib/format";
@@ -123,22 +124,48 @@ export default function WorkspacePage(props: { onNavigate?: (target: string) => 
     }
   };
 
+  const clearWorkspaceJob = () => {
+    const { [""]: _, ...rest } = jobs();
+    setJobs(rest);
+  };
+
+  // An update from upstream is only applied once the user has looked at it.
+  const [reviewing, setReviewing] = createSignal(false);
   const update = async () => {
     const done = await track("", workspaceApi.update());
     if (done?.status === "succeeded") {
-      // A pull that didn't work is skipped, not failed: say so, and keep the
+      if ((done.result as { pending?: unknown } | null)?.pending) {
+        clearWorkspaceJob();
+        setReviewing(true);
+        return;
+      }
+      // A fetch that didn't work is skipped, not failed: say so, and keep the
       // steps showing why. ("No upstream branch" is skipped too, and fine.)
-      const pull = done.steps.find((st) => st.key === "clone");
-      const pullFailed = pull?.status === "failed" || (pull?.status === "skipped" && /^Couldn't pull/.test(pull.detail ?? ""));
-      if (pullFailed) {
-        const why = pull?.detail?.match(/^Couldn't pull \((.*)\)/)?.[1] ?? pull?.detail ?? t("unknown error");
-        showToast(t("Couldn't pull the workspace: {error}. Applied it as it is in its folder.", { error: why }), "info");
+      const fetch = done.steps.find((st) => st.key === "clone");
+      const fetchFailed = fetch?.status === "failed" || (fetch?.status === "skipped" && /^Couldn't fetch/.test(fetch.detail ?? ""));
+      if (fetchFailed) {
+        const why = fetch?.detail?.match(/^Couldn't fetch \((.*)\)/)?.[1] ?? fetch?.detail ?? t("unknown error");
+        showToast(t("Couldn't fetch the workspace: {error}. Applied it as it is in its folder.", { error: why }), "info");
         return;
       }
       showToast(t("Workspace up to date"), "success");
-      const { [""]: _, ...rest } = jobs();
-      setJobs(rest);
+      clearWorkspaceJob();
     }
+  };
+  const applyUpdate = async (sha: string, from: string) => {
+    setReviewing(false);
+    const done = await track("", workspaceApi.applyUpdate(sha, from));
+    if (done?.status === "succeeded") {
+      showToast(t("Workspace updated"), "success");
+      clearWorkspaceJob();
+    } else if (done?.status === "failed") {
+      showToast(done.error ?? t("unknown error"), "error");
+    }
+  };
+  const skipUpdate = async (sha: string) => {
+    setReviewing(false);
+    await workspaceApi.dismissUpdate(sha).catch((e) => showToast(String(e), "error"));
+    void refetch();
   };
 
   // Where this machine clones projects, in place of the workspace file's
@@ -177,7 +204,7 @@ export default function WorkspacePage(props: { onNavigate?: (target: string) => 
                 {checking() ? t("Checking…") : t("Check this machine")}
               </button>
               <button class="btn btn-iconed" onClick={() => void update()} disabled={jobs()[""]?.status === "running"}
-                title={t("Pull the workspace and apply it: shared services, routes, gateway")}>
+                title={t("Fetch the workspace and apply it: shared services, routes, gateway. New changes from your team are shown for you to review first.")}>
                 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.3-5.6" /><path d="M20 4v5h-5" /></svg>
                 {jobs()[""]?.status === "running" ? t("Updating…") : t("Update")}
               </button>
@@ -189,6 +216,17 @@ export default function WorkspacePage(props: { onNavigate?: (target: string) => 
           </div>
         </Show>
       </div>
+
+      {/* Also when the file is broken: the fix may be the update. */}
+      <Show when={reviewing()}>
+        <WorkspaceUpdateDialog
+          path={ws()?.path}
+          busy={jobs()[""]?.status === "running"}
+          onApply={(sha, from) => void applyUpdate(sha, from)}
+          onDismiss={(sha) => void skipUpdate(sha)}
+          onClose={() => setReviewing(false)}
+        />
+      </Show>
 
       <Show when={ws()} fallback={<div class="ws-muted">{t("Loading…")}</div>}>
         {(w) => (
@@ -210,8 +248,25 @@ export default function WorkspacePage(props: { onNavigate?: (target: string) => 
                 >
                   {jobs()[""]?.status === "running" ? t("Updating…") : t("Update")}
                 </button>
+                <Show when={w().pending_update}>
+                  {(p) => (
+                    <>
+                      <span>{tn(p().commits.length + p().more, "The workspace has {count} new commit to review", "The workspace has {count} new commits to review")}</span>
+                      <button class="btn btn-sm btn-primary" disabled={jobs()[""]?.status === "running"} onClick={() => setReviewing(true)}>{t("Review…")}</button>
+                    </>
+                  )}
+                </Show>
               </div>
             }>
+              <Show when={w().pending_update && !w().pending_update!.dismissed ? w().pending_update : null}>
+                {(p) => (
+                  <div class="ws-alert ws-pending">
+                    <b>{tn(p().commits.length + p().more, "The workspace has {count} new commit to review", "The workspace has {count} new commits to review")}</b>
+                    <span>{t("Nothing from it runs until you apply it.")}</span>
+                    <button class="btn btn-sm btn-primary" disabled={jobs()[""]?.status === "running"} onClick={() => setReviewing(true)}>{t("Review…")}</button>
+                  </div>
+                )}
+              </Show>
               <Show when={freshUpdate()}>
                 {(u) => (
                   <div class="ws-updated">
@@ -542,6 +597,9 @@ function JoinPanel(props: { onJoined: () => void }) {
           onInput={(e) => setRepo(e.currentTarget.value)} disabled={running()} />
         <button class="btn btn-primary" type="submit" disabled={!repo().trim() || running()}>{running() ? t("Joining…") : t("Join")}</button>
       </form>
+      <p class="ws-muted ws-join-trust">
+        {t("Joining runs commands from that repository on this computer: its shared services, setup and start commands. Only join workspaces you trust. Later changes to it are shown to you before they're applied.")}
+      </p>
       <Show when={!repo().trim() && !running()}>
         <p class="ws-muted ws-join-where">
           {t("Already have it checked out?")}{" "}

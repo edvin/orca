@@ -929,7 +929,6 @@
   "Could not start {name}: {error}": "Kunne ikke starte {name}: {error}",
   "Could not update: {error}": "Kunne ikke oppdatere: {error}",
   "Couldn't check the ports: {error}": "Kunne ikke sjekke portene: {error}",
-  "Couldn't pull the workspace: {error}. Applied it as it is in its folder.": "Kunne ikke hente arbeidsområdet: {error}. Tok det i bruk slik det er i mappen.",
   "Count": "Antall",
   "CPU": "CPU",
   "CPU {count}": "CPU {count}",
@@ -2198,7 +2197,6 @@
   "Pull failed: {error}": "Hentingen mislyktes: {error}",
   "Pull image": "Hent image",
   "Pull images": "Hent images",
-  "Pull the workspace and apply it: shared services, routes, gateway": "Hent arbeidsområdet og ta det i bruk: delte tjenester, ruter, gateway",
   "Pulled {image}": "Hentet {image}",
   "Pulled {image} successfully": "Hentet {image}",
   "Pulling {image}...": "Henter {image}...",
@@ -3126,5 +3124,31 @@
   "Where should new projects be cloned?": "Hvor skal nye prosjekter klones?",
   "Show in Dock": "Vis i Dock",
   "Off, Orca Desktop lives in the menu bar only": "Av: Orca Desktop finnes bare i menylinjen",
-  "Needs the tray icon: without it, the Dock is the only way back to Orca Desktop": "Trenger ikonet i systemstatusfeltet: uten det er Dock eneste vei tilbake til Orca Desktop"
+  "Needs the tray icon: without it, the Dock is the only way back to Orca Desktop": "Trenger ikonet i systemstatusfeltet: uten det er Dock eneste vei tilbake til Orca Desktop",
+  "Review the workspace update": "Se gjennom oppdateringen av arbeidsområdet",
+  "There's no update waiting: the workspace is up to date.": "Ingen oppdatering venter: arbeidsområdet er oppdatert.",
+  "Applying it can run commands and start containers on this computer: shared services, hooks, setup and start commands, and the gateway's certificate all come from the workspace. Apply it only if you expected these changes.": "Å ta den i bruk kan kjøre kommandoer og starte containere på denne maskinen: delte tjenester, hooks, oppsetts- og startkommandoer og gatewayens sertifikat kommer alle fra arbeidsområdet. Ta den bare i bruk hvis du ventet disse endringene.",
+  "Your copy of the workspace has commits of its own, so it can't be updated here. Rebase or reset them in {path} first.": "Din kopi av arbeidsområdet har egne commits, så den kan ikke oppdateres her. Rebase eller tilbakestill dem i {path} først.",
+  "{count} new commits": {
+    "one": "{count} ny commit",
+    "other": "{count} nye commits"
+  },
+  "{count} changed files": {
+    "one": "{count} endret fil",
+    "other": "{count} endrede filer"
+  },
+  "Some changes are too large to show here: {files}. Look at them in {path} with {command} before applying.": "Noen endringer er for store til å vises her: {files}. Se på dem i {path} med {command} før du tar dem i bruk.",
+  "Keep the workspace as it is, and hide this until a newer update arrives": "Behold arbeidsområdet som det er, og skjul dette til en nyere oppdatering kommer",
+  "Skip this update": "Hopp over denne oppdateringen",
+  "Apply update": "Ta i bruk oppdateringen",
+  "Couldn't fetch the workspace: {error}. Applied it as it is in its folder.": "Kunne ikke hente arbeidsområdet: {error}. Tok det i bruk slik det er i mappen sin.",
+  "Workspace updated": "Arbeidsområdet er oppdatert",
+  "Fetch the workspace and apply it: shared services, routes, gateway. New changes from your team are shown for you to review first.": "Hent arbeidsområdet og ta det i bruk: delte tjenester, ruter, gateway. Nye endringer fra teamet ditt vises først, så du kan se gjennom dem.",
+  "The workspace has {count} new commits to review": {
+    "one": "Arbeidsområdet har {count} ny commit å se gjennom",
+    "other": "Arbeidsområdet har {count} nye commits å se gjennom"
+  },
+  "Nothing from it runs until you apply it.": "Ingenting fra den kjøres før du tar den i bruk.",
+  "Review…": "Se gjennom…",
+  "Joining runs commands from that repository on this computer: its shared services, setup and start commands. Only join workspaces you trust. Later changes to it are shown to you before they're applied.": "Å bli med kjører kommandoer fra det repoet på denne maskinen: delte tjenester, oppsetts- og startkommandoer. Bli bare med i arbeidsområder du stoler på. Senere endringer vises deg før de tas i bruk."
 }

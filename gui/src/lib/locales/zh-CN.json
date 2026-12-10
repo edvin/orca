@@ -488,7 +488,6 @@
   "Could not start {name}: {error}": "无法启动 {name}：{error}",
   "Could not update: {error}": "无法更新：{error}",
   "Couldn't check the ports: {error}": "无法检查端口：{error}",
-  "Couldn't pull the workspace: {error}. Applied it as it is in its folder.": "无法拉取工作区：{error}。已按文件夹中的原样应用。",
   "Count": "次数",
   "Create": "创建",
   "Create HPA": "创建 HPA",
@@ -1589,7 +1588,6 @@
   "Pull failed: {error}": "拉取失败：{error}",
   "Pull image": "拉取镜像",
   "Pull images": "拉取镜像",
-  "Pull the workspace and apply it: shared services, routes, gateway": "拉取并应用工作区：共享服务、路由、网关",
   "Pulled {image}": "已拉取 {image}",
   "Pulled {image} successfully": "{image} 拉取成功",
   "Pulling the Ollama image…": "正在拉取 Ollama 镜像…",
@@ -2772,5 +2770,28 @@
   "Where should new projects be cloned?": "新项目要克隆到哪里？",
   "Show in Dock": "在程序坞中显示",
   "Off, Orca Desktop lives in the menu bar only": "关闭后，Orca Desktop 只显示在菜单栏中",
-  "Needs the tray icon: without it, the Dock is the only way back to Orca Desktop": "需要托盘图标：没有它，程序坞是返回 Orca Desktop 的唯一途径"
+  "Needs the tray icon: without it, the Dock is the only way back to Orca Desktop": "需要托盘图标：没有它，程序坞是返回 Orca Desktop 的唯一途径",
+  "Review the workspace update": "审查工作区更新",
+  "There's no update waiting: the workspace is up to date.": "没有待处理的更新：工作区已是最新。",
+  "Applying it can run commands and start containers on this computer: shared services, hooks, setup and start commands, and the gateway's certificate all come from the workspace. Apply it only if you expected these changes.": "应用它可能会在这台电脑上运行命令并启动容器：共享服务、钩子、设置和启动命令以及网关证书都来自工作区。只有在你预期这些更改时才应用它。",
+  "Your copy of the workspace has commits of its own, so it can't be updated here. Rebase or reset them in {path} first.": "你的工作区副本有自己的提交，因此无法在这里更新。请先在 {path} 中变基或重置它们。",
+  "{count} new commits": {
+    "other": "{count} 个新提交"
+  },
+  "{count} changed files": {
+    "other": "{count} 个已更改的文件"
+  },
+  "Some changes are too large to show here: {files}. Look at them in {path} with {command} before applying.": "部分更改太大，无法在此显示：{files}。应用之前，请在 {path} 中用 {command} 查看。",
+  "Keep the workspace as it is, and hide this until a newer update arrives": "保持工作区不变，并在有更新的版本到来前隐藏此提示",
+  "Skip this update": "跳过此更新",
+  "Apply update": "应用更新",
+  "Couldn't fetch the workspace: {error}. Applied it as it is in its folder.": "无法获取工作区：{error}。已按其文件夹中的现状应用。",
+  "Workspace updated": "工作区已更新",
+  "Fetch the workspace and apply it: shared services, routes, gateway. New changes from your team are shown for you to review first.": "获取工作区并应用：共享服务、路由、网关。团队的新更改会先显示给你审查。",
+  "The workspace has {count} new commits to review": {
+    "other": "工作区有 {count} 个新提交待审查"
+  },
+  "Nothing from it runs until you apply it.": "在你应用之前，其中的任何内容都不会运行。",
+  "Review…": "审查…",
+  "Joining runs commands from that repository on this computer: its shared services, setup and start commands. Only join workspaces you trust. Later changes to it are shown to you before they're applied.": "加入会在这台电脑上运行该仓库中的命令：它的共享服务、设置和启动命令。只加入你信任的工作区。之后的更改会在应用前先显示给你。"
 }

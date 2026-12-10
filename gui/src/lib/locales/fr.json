@@ -927,7 +927,6 @@
   "Could not start {name}: {error}": "Impossible de démarrer {name} : {error}",
   "Could not update: {error}": "Impossible de mettre à jour : {error}",
   "Couldn't check the ports: {error}": "Impossible de vérifier les ports : {error}",
-  "Couldn't pull the workspace: {error}. Applied it as it is in its folder.": "Impossible de récupérer l'espace de travail : {error}. Il a été appliqué tel qu'il est dans son dossier.",
   "Count": "Nombre",
   "CPU": "CPU",
   "CPU {count}": "CPU {count}",
@@ -2196,7 +2195,6 @@
   "Pull failed: {error}": "Échec de la récupération : {error}",
   "Pull image": "Récupérer l'image",
   "Pull images": "Récupérer les images",
-  "Pull the workspace and apply it: shared services, routes, gateway": "Récupérer l'espace de travail et l'appliquer : services partagés, routes, passerelle",
   "Pulled {image}": "{image} récupérée",
   "Pulled {image} successfully": "{image} récupérée avec succès",
   "Pulling {image}...": "Récupération de {image}...",
@@ -3124,5 +3122,34 @@
   "Where should new projects be cloned?": "Où cloner les nouveaux projets ?",
   "Show in Dock": "Afficher dans le Dock",
   "Off, Orca Desktop lives in the menu bar only": "Désactivé, Orca Desktop ne vit que dans la barre des menus",
-  "Needs the tray icon: without it, the Dock is the only way back to Orca Desktop": "Nécessite l'icône de la barre d'état : sans elle, le Dock est le seul moyen de revenir à Orca Desktop"
+  "Needs the tray icon: without it, the Dock is the only way back to Orca Desktop": "Nécessite l'icône de la barre d'état : sans elle, le Dock est le seul moyen de revenir à Orca Desktop",
+  "Review the workspace update": "Examiner la mise à jour du espace de travail",
+  "There's no update waiting: the workspace is up to date.": "Aucune mise à jour en attente : le espace de travail est à jour.",
+  "Applying it can run commands and start containers on this computer: shared services, hooks, setup and start commands, and the gateway's certificate all come from the workspace. Apply it only if you expected these changes.": "L'appliquer peut exécuter des commandes et démarrer des conteneurs sur cet ordinateur : les services partagés, les hooks, les commandes d'installation et de démarrage et le certificat de la passerelle viennent tous du espace de travail. Ne l'appliquez que si vous attendiez ces changements.",
+  "Your copy of the workspace has commits of its own, so it can't be updated here. Rebase or reset them in {path} first.": "Votre copie du espace de travail a ses propres commits, elle ne peut donc pas être mise à jour ici. Faites d'abord un rebase ou annulez-les dans {path}.",
+  "{count} new commits": {
+    "one": "{count} nouveau commit",
+    "many": "{count} nouveaux commits",
+    "other": "{count} nouveaux commits"
+  },
+  "{count} changed files": {
+    "one": "{count} fichier modifié",
+    "many": "{count} fichiers modifiés",
+    "other": "{count} fichiers modifiés"
+  },
+  "Some changes are too large to show here: {files}. Look at them in {path} with {command} before applying.": "Certains changements sont trop volumineux pour être affichés ici : {files}. Examinez-les dans {path} avec {command} avant d'appliquer.",
+  "Keep the workspace as it is, and hide this until a newer update arrives": "Garder le espace de travail tel quel et masquer ceci jusqu'à l'arrivée d'une mise à jour plus récente",
+  "Skip this update": "Ignorer cette mise à jour",
+  "Apply update": "Appliquer la mise à jour",
+  "Couldn't fetch the workspace: {error}. Applied it as it is in its folder.": "Impossible de récupérer le espace de travail : {error}. Il a été appliqué tel qu'il est dans son dossier.",
+  "Workspace updated": "Espace de travail mis à jour",
+  "Fetch the workspace and apply it: shared services, routes, gateway. New changes from your team are shown for you to review first.": "Récupérer le espace de travail et l'appliquer : services partagés, routes, passerelle. Les nouveaux changements de votre équipe vous sont d'abord montrés pour examen.",
+  "The workspace has {count} new commits to review": {
+    "one": "Le espace de travail a {count} nouveau commit à examiner",
+    "many": "Le espace de travail a {count} nouveaux commits à examiner",
+    "other": "Le espace de travail a {count} nouveaux commits à examiner"
+  },
+  "Nothing from it runs until you apply it.": "Rien n'est exécuté tant que vous ne l'appliquez pas.",
+  "Review…": "Examiner…",
+  "Joining runs commands from that repository on this computer: its shared services, setup and start commands. Only join workspaces you trust. Later changes to it are shown to you before they're applied.": "Rejoindre exécute des commandes de ce dépôt sur cet ordinateur : ses services partagés et ses commandes d'installation et de démarrage. Ne rejoignez que des espaces de travail de confiance. Les changements ultérieurs vous sont montrés avant d'être appliqués."
 }

@@ -927,7 +927,6 @@
   "Could not start {name}: {error}": "Não foi possível iniciar {name}: {error}",
   "Could not update: {error}": "Não foi possível atualizar: {error}",
   "Couldn't check the ports: {error}": "Não foi possível verificar as portas: {error}",
-  "Couldn't pull the workspace: {error}. Applied it as it is in its folder.": "Não foi possível fazer pull do workspace: {error}. Ele foi aplicado como está na pasta.",
   "Count": "Quantidade",
   "CPU": "CPU",
   "CPU {count}": "CPU {count}",
@@ -2196,7 +2195,6 @@
   "Pull failed: {error}": "Falha no pull: {error}",
   "Pull image": "Fazer pull da imagem",
   "Pull images": "Fazer pull das imagens",
-  "Pull the workspace and apply it: shared services, routes, gateway": "Fazer pull do workspace e aplicá-lo: serviços compartilhados, rotas, gateway",
   "Pulled {image}": "Pull de {image} concluído",
   "Pulled {image} successfully": "Pull de {image} concluído com sucesso",
   "Pulling {image}...": "Fazendo pull de {image}...",
@@ -3124,5 +3122,34 @@
   "Where should new projects be cloned?": "Onde clonar os novos projetos?",
   "Show in Dock": "Mostrar no Dock",
   "Off, Orca Desktop lives in the menu bar only": "Desativado, o Orca Desktop fica apenas na barra de menus",
-  "Needs the tray icon: without it, the Dock is the only way back to Orca Desktop": "Precisa do ícone da bandeja: sem ele, o Dock é a única forma de voltar ao Orca Desktop"
+  "Needs the tray icon: without it, the Dock is the only way back to Orca Desktop": "Precisa do ícone da bandeja: sem ele, o Dock é a única forma de voltar ao Orca Desktop",
+  "Review the workspace update": "Revisar a atualização do workspace",
+  "There's no update waiting: the workspace is up to date.": "Nenhuma atualização pendente: o workspace está atualizado.",
+  "Applying it can run commands and start containers on this computer: shared services, hooks, setup and start commands, and the gateway's certificate all come from the workspace. Apply it only if you expected these changes.": "Aplicá-la pode executar comandos e iniciar contêineres neste computador: serviços compartilhados, hooks, comandos de configuração e de início e o certificado do gateway vêm todos do workspace. Aplique-a somente se você esperava essas mudanças.",
+  "Your copy of the workspace has commits of its own, so it can't be updated here. Rebase or reset them in {path} first.": "Sua cópia do workspace tem commits próprios, então não pode ser atualizada aqui. Faça rebase ou desfaça-os primeiro em {path}.",
+  "{count} new commits": {
+    "one": "{count} commit novo",
+    "many": "{count} commits novos",
+    "other": "{count} commits novos"
+  },
+  "{count} changed files": {
+    "one": "{count} arquivo alterado",
+    "many": "{count} arquivos alterados",
+    "other": "{count} arquivos alterados"
+  },
+  "Some changes are too large to show here: {files}. Look at them in {path} with {command} before applying.": "Algumas mudanças são grandes demais para mostrar aqui: {files}. Veja-as em {path} com {command} antes de aplicar.",
+  "Keep the workspace as it is, and hide this until a newer update arrives": "Manter o workspace como está e ocultar isto até chegar uma atualização mais recente",
+  "Skip this update": "Pular esta atualização",
+  "Apply update": "Aplicar atualização",
+  "Couldn't fetch the workspace: {error}. Applied it as it is in its folder.": "Não foi possível buscar o workspace: {error}. Ele foi aplicado como está na pasta.",
+  "Workspace updated": "Workspace atualizado",
+  "Fetch the workspace and apply it: shared services, routes, gateway. New changes from your team are shown for you to review first.": "Buscar o workspace e aplicá-lo: serviços compartilhados, rotas, gateway. Mudanças novas da sua equipe são mostradas primeiro para você revisar.",
+  "The workspace has {count} new commits to review": {
+    "one": "O workspace tem {count} commit novo para revisar",
+    "many": "O workspace tem {count} commits novos para revisar",
+    "other": "O workspace tem {count} commits novos para revisar"
+  },
+  "Nothing from it runs until you apply it.": "Nada dela é executado até você aplicá-la.",
+  "Review…": "Revisar…",
+  "Joining runs commands from that repository on this computer: its shared services, setup and start commands. Only join workspaces you trust. Later changes to it are shown to you before they're applied.": "Entrar executa comandos desse repositório neste computador: seus serviços compartilhados e comandos de configuração e de início. Só entre em workspaces em que você confia. Mudanças posteriores são mostradas a você antes de serem aplicadas."
 }

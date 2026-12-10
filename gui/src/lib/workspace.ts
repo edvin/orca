@@ -43,6 +43,33 @@ export interface WorkspaceProject {
   worktrees: boolean;
 }
 
+/** An update fetched from the workspace's upstream that isn't applied yet. */
+export interface PendingUpdateSummary {
+  /** The upstream commit it brings. */
+  sha: string;
+  /** The commit it was compared with: the one applied now. */
+  from: string;
+  /** `git log --oneline`, with authors; newest first. */
+  commits: string[];
+  more: number;
+  /** `git diff --stat`. */
+  stat: string;
+  /** How many files it changes. */
+  files: number;
+  /** The checkout has commits of its own: it can't be fast-forwarded. */
+  diverged: boolean;
+  /** The user chose to skip it: no banner. */
+  dismissed: boolean;
+}
+
+export interface PendingUpdate extends Omit<PendingUpdateSummary, "files"> {
+  /** Every changed file, the workspace file and what it runs first. */
+  files: string[];
+  diff: string;
+  /** Files whose diff is cut short or left out for its size. */
+  cut: string[];
+}
+
 export interface WorkspaceStatus {
   joined: boolean;
   name?: string;
@@ -62,6 +89,8 @@ export interface WorkspaceStatus {
   certificate_expires?: string | null;
   /** What the last pull brought in. */
   last_update?: { at: string; commits: string[]; more: number } | null;
+  /** Fetched, waiting for the user to review and apply it. */
+  pending_update?: PendingUpdateSummary | null;
   /** The workspace's logo, also on the gateway's landing page. */
   logo?: string | null;
   shared?: { name: string; running: number; total: number } | null;
@@ -100,7 +129,12 @@ export const workspaceApi = {
   /** Where joining `repo` would clone it: next to the user's checkouts, or a copy already there. */
   suggestFolder: (repo: string) => call<FolderSuggestion>("GET", `/workspace/suggest-folder?repo=${enc(repo)}`),
   join: (repo: string, folder?: string) => call<DevJob>("POST", "/workspace/join", { repo, folder: folder || null }),
+  /** Fetch; applies again only when there's nothing new to review (then the job's result has `pending`). */
   update: () => call<DevJob>("POST", "/workspace/update"),
+  pendingUpdate: () => call<{ pending: PendingUpdate | null }>("GET", "/workspace/update"),
+  /** Bring in the reviewed commit (only that one) and apply it. */
+  applyUpdate: (sha: string, from: string) => call<DevJob>("POST", "/workspace/update/apply", { sha, from }),
+  dismissUpdate: (sha: string) => call<{ dismissed: boolean }>("POST", "/workspace/update/dismiss", { sha }),
   /** What this machine still needs: ports, domain, certificates, logins, repo access. */
   check: () => call<{ checks: MachineCheck[] }>("POST", "/workspace/check"),
   leave: () => call<{ left: boolean }>("POST", "/workspace/leave"),
