@@ -246,8 +246,23 @@ pub async fn set_env(Json(body): Json<EnvBody>) -> Result<impl IntoResponse, Api
         Err(e) => return Err(ApiError::bad_request(format!("Can't read {}: {e}", file.display()))),
     };
     let text = with_env_values(&existing, &body.values).map_err(ApiError::bad_request)?;
-    std::fs::write(&file, text).map_err(|e| ApiError::bad_request(format!("Can't write {}: {e}", file.display())))?;
+    write_env_file(&file, &text).map_err(|e| ApiError::bad_request(format!("Can't write {}: {e:#}", file.display())))?;
     Ok(Json(serde_json::json!({ "path": file.to_string_lossy() })))
+}
+
+/// Write a folder's `.env`, which holds the values its compose file
+/// requires (passwords, tokens), readable by its owner only (mode 600):
+/// to a temporary file first, then renamed over it. A symlinked `.env`
+/// keeps its link; the file it points to is replaced.
+fn write_env_file(file: &Path, text: &str) -> anyhow::Result<()> {
+    let file = file.canonicalize().unwrap_or_else(|_| file.to_path_buf());
+    let tmp = file.with_extension("orca-tmp");
+    crate::workspace::write_private(&tmp, text)?;
+    if let Err(e) = std::fs::rename(&tmp, &file) {
+        let _ = std::fs::remove_file(&tmp);
+        return Err(e.into());
+    }
+    Ok(())
 }
 
 /// `existing` (a .env file) with `values` set: replaced where the variable
@@ -339,6 +354,33 @@ pub async fn create_compose(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[cfg(unix)]
+    #[test]
+    fn env_file_is_written_for_its_owner_only() {
+        use std::os::unix::fs::PermissionsExt;
+        let dir = std::env::temp_dir().join(format!("orca-folder-env-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let file = dir.join(".env");
+        let mode = |p: &Path| std::fs::metadata(p).unwrap().permissions().mode() & 0o777;
+
+        write_env_file(&file, "A=1\n").unwrap();
+        assert_eq!(mode(&file), 0o600);
+        assert_eq!(std::fs::read_to_string(&file).unwrap(), "A=1\n");
+
+        // One that was readable by others is narrowed, and so is a
+        // left-over temporary file.
+        std::fs::set_permissions(&file, std::fs::Permissions::from_mode(0o644)).unwrap();
+        let tmp = dir.join(".env.orca-tmp");
+        std::fs::write(&tmp, "old").unwrap();
+        std::fs::set_permissions(&tmp, std::fs::Permissions::from_mode(0o644)).unwrap();
+        write_env_file(&file, "A=2\n").unwrap();
+        assert_eq!(mode(&file), 0o600);
+        assert_eq!(std::fs::read_to_string(&file).unwrap(), "A=2\n");
+        assert!(!tmp.exists());
+
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
 
     #[test]
     fn finds_missing_variables() {

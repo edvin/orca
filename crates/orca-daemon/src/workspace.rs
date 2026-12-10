@@ -1859,19 +1859,26 @@ fn write_env(path: &Path, values: &BTreeMap<String, String>) -> Result<()> {
     Ok(())
 }
 
-/// Write a file only its owner can read: it holds, or will hold, secrets.
-fn write_private(path: &Path, text: &str) -> Result<()> {
+/// Write a file only its owner can read (mode 600): it holds, or will
+/// hold, secrets. A file that was already there is narrowed to 600 too.
+pub(crate) fn write_private(path: &Path, text: &str) -> Result<()> {
+    use std::io::Write;
+    let mut opts = std::fs::OpenOptions::new();
+    opts.write(true).create(true).truncate(true);
+    #[cfg(unix)]
     {
-        use std::io::Write;
-        let mut opts = std::fs::OpenOptions::new();
-        opts.write(true).create(true).truncate(true);
-        #[cfg(unix)]
-        {
-            use std::os::unix::fs::OpenOptionsExt;
-            opts.mode(0o600);
-        }
-        opts.open(path)?.write_all(text.as_bytes())?;
+        use std::os::unix::fs::OpenOptionsExt;
+        opts.mode(0o600);
     }
+    let mut file = opts.open(path)?;
+    // `mode` applies only when the file is created: narrow one that was
+    // already there (a left-over temporary file, say) before writing to it.
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        file.set_permissions(std::fs::Permissions::from_mode(0o600))?;
+    }
+    file.write_all(text.as_bytes())?;
     Ok(())
 }
 
