@@ -402,11 +402,8 @@ async fn run_tool(
             let output = crate::stack_profiles::up(state, name, &dir, config.as_deref())
                 .await
                 .map_err(|e| e.to_string())?;
-            let hooks = if output.success {
-                crate::api::run_stack_hooks(state, &dir, config.as_deref()).await
-            } else {
-                Vec::new()
-            };
+            crate::api::compose_check(&format!("Starting {name}"), &output)?;
+            let hooks = crate::api::run_stack_hooks(state, &dir, config.as_deref()).await;
             let mut body = serde_json::to_value(output).unwrap_or_default();
             body["hooks"] = serde_json::json!(hooks);
             Ok(body)
@@ -419,6 +416,7 @@ async fn run_tool(
                 orca_core::compose::ComposeRunner::compose_down(state.rt().await.as_ref(), &dir, config.as_deref())
                     .await
                     .map_err(|e| e.to_string())?;
+            crate::api::compose_check(&format!("Removing {name}"), &output)?;
             Ok(serde_json::to_value(output).unwrap_or_default())
         }
 

@@ -3303,6 +3303,17 @@ async fn get_stack(
     Ok(Json(stack))
 }
 
+/// 204 when every service did what was asked; otherwise an error naming
+/// the services that failed and why. (A 207 with the errors in its body
+/// read as success to every client.)
+fn services_done(what: &str, errors: Vec<String>) -> Result<axum::response::Response, ApiError> {
+    if errors.is_empty() {
+        Ok(StatusCode::NO_CONTENT.into_response())
+    } else {
+        Err(ApiError(anyhow::anyhow!("{what} failed:\n{}", errors.join("\n"))))
+    }
+}
+
 async fn start_stack(
     State(state): State<Arc<AppState>>,
     Path(name): Path<String>,
@@ -3326,17 +3337,7 @@ async fn start_stack(
         }
     }
 
-    if errors.is_empty() {
-        Ok(StatusCode::NO_CONTENT.into_response())
-    } else {
-        Ok((
-            StatusCode::MULTI_STATUS,
-            Json(serde_json::json!({
-                "partial_errors": errors,
-            })),
-        )
-            .into_response())
-    }
+    services_done(&format!("Starting {name}"), errors)
 }
 
 async fn stop_stack(
@@ -3358,17 +3359,7 @@ async fn stop_stack(
         }
     }
 
-    if errors.is_empty() {
-        Ok(StatusCode::NO_CONTENT.into_response())
-    } else {
-        Ok((
-            StatusCode::MULTI_STATUS,
-            Json(serde_json::json!({
-                "partial_errors": errors,
-            })),
-        )
-            .into_response())
-    }
+    services_done(&format!("Stopping {name}"), errors)
 }
 
 async fn restart_stack(
@@ -3401,17 +3392,7 @@ async fn restart_stack(
         }
     }
 
-    if errors.is_empty() {
-        Ok(StatusCode::NO_CONTENT.into_response())
-    } else {
-        Ok((
-            StatusCode::MULTI_STATUS,
-            Json(serde_json::json!({
-                "partial_errors": errors,
-            })),
-        )
-            .into_response())
-    }
+    services_done(&format!("Restarting {name}"), errors)
 }
 
 // --- Compose CLI operations ---
@@ -3431,17 +3412,41 @@ pub(crate) async fn resolve_stack_dir(state: &AppState, name: &str) -> Result<(S
     Ok((working_dir, stack.config_file))
 }
 
+/// `Ok` when a compose command succeeded; otherwise "{what} failed:" and
+/// the last 20 lines of its stderr (where Compose puts the reason), else of
+/// its stdout, else its exit code.
+pub(crate) fn compose_check(what: &str, output: &orca_core::compose::ComposeOutput) -> Result<(), String> {
+    if output.success {
+        return Ok(());
+    }
+    let text = if output.stderr.trim().is_empty() {
+        &output.stdout
+    } else {
+        &output.stderr
+    };
+    let tail: Vec<&str> = text.trim_end().lines().rev().take(20).collect();
+    let detail = if tail.is_empty() {
+        format!("exit code {}", output.exit_code)
+    } else {
+        tail.into_iter().rev().collect::<Vec<_>>().join("\n")
+    };
+    Err(format!("{what} failed:\n{detail}"))
+}
+
+/// [`compose_check`] as a 400, so every client (GUI, CLI, agents) sees a
+/// failed compose command as a failure, with Compose's reason.
+pub(crate) fn compose_ok(what: &str, output: &orca_core::compose::ComposeOutput) -> Result<(), ApiError> {
+    compose_check(what, output).map_err(ApiError::bad_request)
+}
+
 async fn compose_up(
     State(state): State<Arc<AppState>>,
     Path(name): Path<String>,
 ) -> Result<impl IntoResponse, ApiError> {
     let (dir, config) = resolve_stack_dir(&state, &name).await?;
     let output = crate::stack_profiles::up(&state, &name, &dir, config.as_deref()).await?;
-    let hooks = if output.success {
-        run_stack_hooks(&state, &dir, config.as_deref()).await
-    } else {
-        Vec::new()
-    };
+    compose_ok(&format!("Starting {name}"), &output)?;
+    let hooks = run_stack_hooks(&state, &dir, config.as_deref()).await;
     let mut body = serde_json::to_value(&output).map_err(anyhow::Error::from)?;
     body["hooks"] = serde_json::json!(hooks);
     Ok(Json(body))
@@ -3466,13 +3471,7 @@ async fn compose_deploy_path(
         .await
         .map_err(|e| ApiError::bad_request(e.to_string()))?;
     let output = crate::stack_profiles::up(&state, &project, &validated_str, compose_file.as_deref()).await?;
-    if !output.success {
-        let tail: Vec<&str> = output.stderr.lines().rev().take(20).collect();
-        return Err(ApiError::bad_request(format!(
-            "Starting {project} failed:\n{}",
-            tail.into_iter().rev().collect::<Vec<_>>().join("\n")
-        )));
-    }
+    compose_ok(&format!("Starting {project}"), &output)?;
 
     // The stack's orca.yaml routes and links are applied by the gateway
     // sync, as for any compose project; show which hostnames it asks for.
@@ -3582,6 +3581,7 @@ async fn compose_down(
     let rt = state.rt().await;
     let output = rt.compose_down(&dir, config.as_deref()).await?;
     rt.forget_disk();
+    compose_ok(&format!("Removing {name}"), &output)?;
     Ok(Json(output))
 }
 
@@ -3591,6 +3591,7 @@ async fn compose_pull(
 ) -> Result<impl IntoResponse, ApiError> {
     let (dir, config) = resolve_stack_dir(&state, &name).await?;
     let output = state.rt().await.compose_pull(&dir, config.as_deref()).await?;
+    compose_ok(&format!("Pulling images for {name}"), &output)?;
     Ok(Json(output))
 }
 
@@ -5631,6 +5632,7 @@ async fn deploy_template(
             .compose_up(&dir_str, None)
             .await
             .map_err(|e| anyhow::anyhow!("Compose deploy failed: {e}"))?;
+        compose_ok(&format!("Starting {stack_name}"), &output)?;
 
         // Auto-register gateway routes from template or orca.yaml
         let gateway_routes = template
@@ -8706,12 +8708,7 @@ async fn gateway_app_action(
     match body["action"].as_str().unwrap_or("start") {
         "start" => {
             let output = crate::stack_profiles::up(&state, &name, &dir, config.as_deref()).await?;
-            if !output.success {
-                return Err(ApiError::bad_request(format!(
-                    "Starting {name} failed:\n{}",
-                    output.stderr
-                )));
-            }
+            compose_ok(&format!("Starting {name}"), &output)?;
             run_stack_hooks(&state, &dir, config.as_deref()).await;
         }
         "stop" => {

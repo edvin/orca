@@ -230,6 +230,8 @@ pub async fn set(
                 out.stdout.push_str(&rm.stdout);
                 out.stderr.push_str(&rm.stderr);
             }
+            // The choice is saved either way; say that applying it failed.
+            crate::api::compose_ok(&format!("Profiles saved; applying them to {name}"), &out)?;
             output = Some(out);
         }
     }
