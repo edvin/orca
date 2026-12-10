@@ -92,20 +92,18 @@ export default function ConfirmDialog() {
       e.preventDefault();
       handleResult(false);
     } else if (e.key === "Enter") {
-      // Only react if focus isn't inside another input inside the dialog.
-      const target = e.target as HTMLElement | null;
-      if (
-        target
-        && (target.tagName === "INPUT" || target.tagName === "TEXTAREA" || target.isContentEditable)
-      ) {
-        return;
-      }
       // Swallow Enter during the guard window so a rapid double-tap can't
       // blow through two queued dialogs without the user seeing the second.
       if (performance.now() < keyGuardUntil) {
         e.preventDefault();
         return;
       }
+      // Enter on a button, link or field does what that element does: on
+      // Cancel it cancels. Only with focus nowhere in particular does Enter
+      // confirm, and never a destructive action.
+      const target = e.target as HTMLElement | null;
+      if (target?.closest?.("button, a, input, textarea, select, [contenteditable], [tabindex]")) return;
+      if (current()?.opts.danger) return;
       e.preventDefault();
       handleResult(true);
     }
