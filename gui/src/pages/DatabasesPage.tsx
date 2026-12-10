@@ -32,6 +32,9 @@ import {
 } from "../lib/databases";
 import Modal from "../components/Modal";
 
+/** How often the poll measures database sizes too. */
+const SIZES_EVERY_MS = 60_000;
+
 /** An orca.yaml key, shown as written. */
 const REPLACES_KEY = "replaces";
 
@@ -40,9 +43,21 @@ const openUrl = (url: string) => shellOpen(url).catch(() => window.open(url, "_b
 export default function DatabasesPage(props: { onNavigate?: (target: string) => void }) {
   // A failed load keeps what was shown before, and says why.
   const [loadError, setLoadError] = createSignal<string | null>(null);
-  const [data, { refetch }] = createResource<DatabasesOverview | null>(async (_, { value }) => {
+  // Sizes run a query in every database server, so the 10 s poll leaves
+  // them out and shows the last ones: they're measured at most once a
+  // minute, and whenever the page loads or something was changed here.
+  let sizesAt = 0;
+  let sizes = new Map<string, number | null>();
+  const [data, { refetch }] = createResource<DatabasesOverview | null, "poll">(async (_, { value, refetching }) => {
     try {
-      const o = await databasesApi.overview();
+      const full = refetching !== "poll" || Date.now() - sizesAt >= SIZES_EVERY_MS;
+      const o = full ? await databasesApi.overview() : await databasesApi.quick();
+      if (full) {
+        sizesAt = Date.now();
+        sizes = new Map(o.servers.flatMap((s) => s.databases.map((d) => [`${s.id}/${d.name}`, d.size] as const)));
+      } else {
+        for (const s of o.servers) for (const d of s.databases) d.size = sizes.get(`${s.id}/${d.name}`) ?? null;
+      }
       setLoadError(null);
       return o;
     } catch (e) {
@@ -52,7 +67,7 @@ export default function DatabasesPage(props: { onNavigate?: (target: string) => 
   });
   const [own, { refetch: refetchOwn }] = createResource(() => databasesApi.ownServices().catch(() => [] as OwnService[]));
   const [routes] = createResource(() => invoke<GatewayRoute[]>("gateway_list_routes").catch(() => [] as GatewayRoute[]));
-  const timer = setInterval(() => { if (!document.hidden) void refetch(); }, 10_000);
+  const timer = setInterval(() => { if (!document.hidden) void refetch("poll"); }, 10_000);
   onCleanup(() => clearInterval(timer));
 
   const [busy, setBusy] = createSignal<string | null>(null);

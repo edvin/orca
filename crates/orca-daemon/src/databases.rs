@@ -1161,10 +1161,6 @@ pub struct DatabaseInfo {
     pub snapshots: usize,
 }
 
-pub async fn servers(state: &AppState) -> Vec<ServerInfo> {
-    servers_with(state, true).await
-}
-
 /// The servers, and with `sizes` each database's size, which asks each
 /// server (a second or two).
 pub async fn servers_with(state: &AppState, sizes: bool) -> Vec<ServerInfo> {
@@ -1263,7 +1259,7 @@ pub async fn servers_with(state: &AppState, sizes: bool) -> Vec<ServerInfo> {
 
 /// A server's running container and engine, by id.
 pub async fn server_container(state: &AppState, server: &str) -> Result<(String, Engine)> {
-    let info = servers(state)
+    let info = servers_with(state, false)
         .await
         .into_iter()
         .find(|s| s.id == server)
@@ -1277,7 +1273,7 @@ pub async fn server_container(state: &AppState, server: &str) -> Result<(String,
 /// How to connect to a database: from the project's containers, and from
 /// this computer (for database tools).
 pub async fn connection(state: &AppState, server: &str, database: &str) -> Result<serde_json::Value> {
-    let info = servers(state)
+    let info = servers_with(state, false)
         .await
         .into_iter()
         .find(|s| s.id == server)
