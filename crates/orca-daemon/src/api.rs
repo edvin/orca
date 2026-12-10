@@ -4614,6 +4614,10 @@ pub(crate) async fn system_health_report(state: &AppState, refresh: bool) -> orc
     if let Some(w) = crate::host_relay::firewall_warning() {
         health.warnings.push(w);
     }
+    // Changes to the VM's lima.yaml that the startup reconcile gave up on.
+    health
+        .warnings
+        .extend(crate::lima::failed_patch_warnings(&crate::lima::load_state()));
 
     if connected {
         if let Ok(version) = rt.server_version().await {

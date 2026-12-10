@@ -1086,17 +1086,27 @@ async fn reconcile_lima_config(vm_name: &str, is_running: bool) -> bool {
         ));
     }
 
-    // Also check if we need to remove the broken `ignore: true` rule
-    let has_ignore_rule = yaml_content.contains("ignore: true");
-
-    let mut needed: Vec<(&str, &str)> = Vec::new();
-    for (desc, present, set_expr) in &patches {
-        if !present {
-            needed.push((desc, set_expr));
-        }
+    // Also remove the broken `ignore: true` rule, if it's there.
+    if yaml_content.contains("ignore: true") {
+        patches.push((
+            "removing the broken 'ignore: true' port forwarding rule",
+            false,
+            r#".portForwards = [.portForwards[] | select(.ignore != true)]"#,
+        ));
     }
 
-    if needed.is_empty() && !has_ignore_rule {
+    let missing: Vec<(&str, &str)> = patches
+        .iter()
+        .filter(|(_, present, _)| !present)
+        .map(|(desc, _, expr)| (*desc, *expr))
+        .collect();
+    // A patch that failed before (or never shows in lima.yaml) isn't tried
+    // again: each try restarts the VM. System Health lists it instead.
+    let version = env!("CARGO_PKG_VERSION");
+    let mut reconcile_state = lima::load_state();
+    let needed = lima::plan_patches(&mut reconcile_state, vm_name, version, &missing);
+    if needed.is_empty() {
+        lima::save_state(&reconcile_state);
         tracing::debug!("Lima VM '{vm_name}' config is up to date");
         return false;
     }
@@ -1104,9 +1114,6 @@ async fn reconcile_lima_config(vm_name: &str, is_running: bool) -> bool {
     tracing::info!("Lima VM '{vm_name}' config needs updates:");
     for (desc, _) in &needed {
         tracing::info!("  - Missing: {desc}");
-    }
-    if has_ignore_rule {
-        tracing::info!("  - Removing broken 'ignore: true' port forwarding rule");
     }
 
     // If running, stop first — limactl edit requires a stopped VM. Try a
@@ -1141,42 +1148,39 @@ async fn reconcile_lima_config(vm_name: &str, is_running: bool) -> bool {
         remove_stale_lima_sockets(vm_name);
     }
 
-    // Remove the broken ignore rule if present
-    if has_ignore_rule {
-        // Filter out the portForward entry that has ignore: true
-        let _ = Command::new("limactl")
-            .env("PATH", &path_env)
-            .args([
-                "edit",
-                vm_name,
-                "--set",
-                r#".portForwards = [.portForwards[] | select(.ignore != true)]"#,
-            ])
-            .output()
-            .await;
-        tracing::info!("Removed 'ignore: true' port forwarding rule");
-    }
-
-    // Apply each missing patch
+    // Apply each missing patch, and note how it went.
     for (desc, set_expr) in &needed {
         let output = Command::new("limactl")
             .env("PATH", &path_env)
             .args(["edit", vm_name, "--set", set_expr])
             .output()
             .await;
-        match output {
+        let error = match output {
             Ok(o) if o.status.success() => {
                 tracing::info!("Applied: {desc}");
+                None
             }
             Ok(o) => {
                 let stderr = String::from_utf8_lossy(&o.stderr);
                 tracing::warn!("Failed to apply {desc}: {stderr}");
+                Some(
+                    stderr
+                        .lines()
+                        .rev()
+                        .find(|l| !l.trim().is_empty())
+                        .unwrap_or("limactl edit failed")
+                        .trim()
+                        .to_string(),
+                )
             }
             Err(e) => {
                 tracing::warn!("Failed to run limactl edit for {desc}: {e}");
+                Some(format!("couldn't run limactl edit: {e}"))
             }
-        }
+        };
+        lima::record_patch(&mut reconcile_state, vm_name, version, desc, set_expr, error);
     }
+    lima::save_state(&reconcile_state);
 
     // The VM will be started by the caller (the existing start logic)
     tracing::info!("Lima VM '{vm_name}' config updated — VM will be started next");

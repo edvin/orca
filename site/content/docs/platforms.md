@@ -55,7 +55,7 @@ If System Health shows **Docker VM Base**, your VM was built on the older Ubuntu
 
 ### Auto-reconciliation
 
-Every time the daemon starts, it reads `~/.lima/orca/lima.yaml` and adds anything an older Orca version didn't set: the port forwarding rule, the `/Volumes` and `/private` mounts, vsock SSH (or the HWE kernel on older VMs), and a fix for Apple M4 and M5 chips. If something is missing, Orca stops the VM, applies it with `limactl edit` and starts it again. Upgrading Orca doesn't require recreating the VM.
+Every time the daemon starts, it reads `~/.lima/orca/lima.yaml` and adds anything an older Orca version didn't set: the port forwarding rule, the `/Volumes` and `/private` mounts, vsock SSH (or the HWE kernel on older VMs), and a fix for Apple M4 and M5 chips. If something is missing, Orca stops the VM, applies it with `limactl edit` and starts it again. If a change can't be applied (or `lima.yaml` still lacks it afterwards), that Orca version doesn't try it again, so the VM isn't restarted on every start: **System Health** shows a warning naming it, and the next Orca version tries again. Upgrading Orca doesn't require recreating the VM.
 
 On a running VM the daemon also makes sure IPv4 forwarding is on, so `docker compose up` networking works after a reboot.
 

@@ -160,6 +160,127 @@ async fn start_again(ctl: &impl LimaCtl, name: &str, failure: String) -> String 
     }
 }
 
+// ---- Config patches at daemon start ----
+
+/// Patches to lima.yaml that the startup reconcile applied or failed to
+/// apply, kept in `lima-reconcile.json` next to config.json. A patch costs a
+/// VM restart; one that fails (or that lima.yaml never shows afterwards)
+/// would otherwise restart the VM on every daemon start. Such a patch isn't
+/// tried again by the same Orca version; System Health says so instead.
+#[derive(Debug, Default, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
+pub struct ReconcileState {
+    #[serde(default)]
+    pub patches: Vec<PatchRecord>,
+}
+
+#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
+pub struct PatchRecord {
+    pub vm: String,
+    /// The `limactl edit --set` expression's hash.
+    pub hash: String,
+    pub desc: String,
+    /// The Orca version that tried it.
+    pub version: String,
+    /// None: applied.
+    pub error: Option<String>,
+}
+
+pub fn patch_hash(set_expr: &str) -> String {
+    use sha2::Digest;
+    sha2::Sha256::digest(set_expr.as_bytes())
+        .iter()
+        .take(8)
+        .map(|b| format!("{b:02x}"))
+        .collect()
+}
+
+fn state_path() -> std::path::PathBuf {
+    orca_core::config::OrcaConfig::config_path()
+        .parent()
+        .map(|p| p.join("lima-reconcile.json"))
+        .unwrap_or_else(|| "lima-reconcile.json".into())
+}
+
+pub fn load_state() -> ReconcileState {
+    std::fs::read_to_string(state_path())
+        .ok()
+        .and_then(|t| serde_json::from_str(&t).ok())
+        .unwrap_or_default()
+}
+
+#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+pub fn save_state(state: &ReconcileState) {
+    let path = state_path();
+    let text = serde_json::to_string_pretty(state).unwrap_or_default();
+    if let Err(e) = std::fs::write(&path, text) {
+        tracing::warn!("Couldn't write {}: {e}", path.display());
+    }
+}
+
+/// Of the patches lima.yaml lacks (`(desc, set_expr)`), the ones to apply.
+/// Left out, and recorded as failed: one this version failed before, and
+/// one it applied before that lima.yaml still lacks (applying it again
+/// would only restart the VM again). Records of patches no longer missing
+/// are dropped.
+#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+pub fn plan_patches<'a>(
+    state: &mut ReconcileState,
+    vm: &str,
+    version: &str,
+    missing: &[(&'a str, &'a str)],
+) -> Vec<(&'a str, &'a str)> {
+    let hashes: Vec<String> = missing.iter().map(|(_, e)| patch_hash(e)).collect();
+    state.patches.retain(|r| r.vm != vm || hashes.contains(&r.hash));
+    let mut apply = Vec::new();
+    for ((desc, expr), hash) in missing.iter().zip(&hashes) {
+        match state
+            .patches
+            .iter_mut()
+            .find(|r| r.vm == vm && &r.hash == hash && r.version == version)
+        {
+            Some(r) if r.error.is_some() => {
+                tracing::warn!("Lima VM '{vm}': not applying {desc} again: it failed before");
+            }
+            Some(r) => {
+                tracing::warn!("Lima VM '{vm}': {desc} was applied before but lima.yaml still lacks it; not again");
+                r.error = Some("it was applied, but lima.yaml still doesn't have it".into());
+            }
+            None => apply.push((*desc, *expr)),
+        }
+    }
+    apply
+}
+
+/// Note how applying a patch went.
+#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+pub fn record_patch(state: &mut ReconcileState, vm: &str, version: &str, desc: &str, set_expr: &str, error: Option<String>) {
+    let hash = patch_hash(set_expr);
+    state.patches.retain(|r| !(r.vm == vm && r.hash == hash));
+    state.patches.push(PatchRecord {
+        vm: vm.to_string(),
+        hash,
+        desc: desc.to_string(),
+        version: version.to_string(),
+        error,
+    });
+}
+
+/// System Health's warnings for patches that failed.
+pub fn failed_patch_warnings(state: &ReconcileState) -> Vec<String> {
+    state
+        .patches
+        .iter()
+        .filter_map(|r| {
+            r.error.as_ref().map(|e| {
+                format!(
+                    "Orca couldn't update the settings of its VM '{}' ({}): {e}. It won't restart the VM to try again until Orca is updated.",
+                    r.vm, r.desc
+                )
+            })
+        })
+        .collect()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -274,5 +395,31 @@ mod tests {
         ]);
         let err = change_resources(&fake, "orca", 6, 12, 120).await.unwrap_err();
         assert!(err.contains("didn't start again: still broken"), "{err}");
+    }
+
+    #[test]
+    fn a_failed_patch_is_not_tried_again_by_the_same_version() {
+        let mut st = ReconcileState::default();
+        let missing = [("mount", ".mounts += [1]"), ("vsock", ".ssh.overVsock = true")];
+        assert_eq!(plan_patches(&mut st, "orca", "1.0", &missing).len(), 2);
+        record_patch(&mut st, "orca", "1.0", "mount", ".mounts += [1]", Some("locked".into()));
+        record_patch(&mut st, "orca", "1.0", "vsock", ".ssh.overVsock = true", None);
+
+        // Next start: both still missing. Neither restarts the VM again.
+        assert!(plan_patches(&mut st, "orca", "1.0", &missing).is_empty());
+        let warnings = failed_patch_warnings(&st);
+        assert_eq!(warnings.len(), 2, "{warnings:?}");
+        assert!(warnings[0].contains("mount") && warnings[0].contains("locked"));
+        assert!(warnings[1].contains("still doesn't have it"));
+
+        // A new version tries them again.
+        assert_eq!(plan_patches(&mut st, "orca", "1.1", &missing).len(), 2);
+        // Another VM's records don't count.
+        assert_eq!(plan_patches(&mut st, "other", "1.0", &missing).len(), 2);
+
+        // Once lima.yaml has them, their records go.
+        plan_patches(&mut st, "orca", "1.0", &[]);
+        assert!(st.patches.iter().all(|r| r.vm != "orca"));
+        assert!(failed_patch_warnings(&st).is_empty());
     }
 }
