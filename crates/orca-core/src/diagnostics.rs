@@ -310,11 +310,23 @@ fn field_kind(name: &str) -> Mode {
     }
 }
 
-/// A private key, or a long run of characters with no spaces that isn't a
-/// path or a URL: an API key, a token, base64 of something.
+/// A private key, or what an API key or token looks like: no spaces, letters
+/// and digits, and a run of at least 16 of them. A name such as
+/// `customer-portal-frontend` (words) or a path isn't.
 pub fn is_key_material(s: &str) -> bool {
     let s = s.trim();
-    is_private_key(s) || (s.len() >= 16 && !s.chars().any(char::is_whitespace) && !s.contains('/') && !s.contains('\\'))
+    if is_private_key(s) {
+        return true;
+    }
+    let longest_run = s
+        .split(|c: char| !c.is_ascii_alphanumeric())
+        .map(str::len)
+        .max()
+        .unwrap_or(0);
+    !s.chars().any(char::is_whitespace)
+        && s.chars().any(|c| c.is_ascii_digit())
+        && s.chars().any(|c| c.is_ascii_alphabetic())
+        && longest_run >= 16
 }
 
 fn is_private_key(s: &str) -> bool {
@@ -506,7 +518,7 @@ mod tests {
                 "project_paths": { "billing": "/Users/me/projects/billing" },
                 "deep": { "deeper": { "client_secret": "nested-secret-value", "tokens": ["t-one-value", "t-two-value"] } }
             },
-            "projects": [ { "key": "billing", "dir_key": "/Users/me/projects/billing" } ],
+            "projects": [ { "key": "customer-portal-frontend", "dir_key": "/Users/me/projects/billing", "license_key": "lk_9f8e7d6c5b4a39281706" } ],
             "token_count": 3
         })
     }
@@ -552,6 +564,7 @@ mod tests {
             "databases.users.workspace:mysql.billing",
             "workspace.deep.deeper.client_secret",
             "workspace.deep.deeper.tokens[1]",
+            "projects[0].license_key",
         ] {
             assert!(r.paths.iter().any(|p| p == path), "{path} not redacted: {:?}", r.paths);
         }
@@ -567,7 +580,7 @@ mod tests {
         // A certificate is public.
         assert!(v["gateway"]["custom_cert"].as_str().unwrap().contains("MIIB"));
         assert_eq!(v["registries"][0]["username"], "edvin");
-        assert_eq!(v["projects"][0]["key"], "billing");
+        assert_eq!(v["projects"][0]["key"], "customer-portal-frontend");
         assert_eq!(v["projects"][0]["dir_key"], "/Users/me/projects/billing");
         assert_eq!(v["token_count"], 3);
         assert_eq!(v["databases"]["servers"]["orca:mysql-8.4"]["port"], 3306);
