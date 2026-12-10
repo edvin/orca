@@ -179,7 +179,7 @@ A project's database also shows on its stack page, above its services, and on it
 
 ### Snapshots
 
-Snapshots are `.sql.gz` files in Orca's data folder on this computer: `~/Library/Application Support/orca/database-snapshots` on macOS, `~/.local/share/orca/database-snapshots` on Linux. A snapshot holds the one database, not the `<name>_…` databases a project makes itself. Restoring one takes a snapshot of what's there first (`before-restore`), empties the database, then loads the snapshot; on PostgreSQL the tables belong to the project's user again afterwards. Each database's snapshots are in a folder of their own, such as `database-snapshots/workspace-mysql/onecrm`; copy one into the same folder on a colleague's computer, and they can restore it there.
+Snapshots are `.sql.gz` files in Orca's data folder on this computer: `~/Library/Application Support/orca/database-snapshots` on macOS, `~/.local/share/orca/database-snapshots` on Linux. A snapshot holds the one database, not the `<name>_…` databases a project makes itself. Restoring one first checks the snapshot is whole: a file that's empty, damaged or cut short, or a dump that doesn't end the way a finished `pg_dump` or `mysqldump` does, is refused and the database is left as it is. Then Orca takes a snapshot of what's there (`before-restore`), empties the database, and loads the snapshot; on PostgreSQL the tables belong to the project's user again afterwards. Each database's snapshots are in a folder of their own, such as `database-snapshots/workspace-mysql/onecrm`; copy one into the same folder on a colleague's computer, and they can restore it there.
 
 ## Move a project onto a shared server
 

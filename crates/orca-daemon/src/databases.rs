@@ -1464,6 +1464,12 @@ pub async fn restore(state: &AppState, server: &str, database: &str, snapshot: &
     let bytes = std::fs::read(&path).with_context(|| format!("no snapshot {snapshot}"))?;
     check_orca_made(state, server, database).await?;
     let (container, engine) = server_container(state, server).await?;
+    // A truncated or damaged file would leave the database half loaded
+    // once it's emptied: check the whole snapshot before touching it.
+    let check = bytes.clone();
+    tokio::task::spawn_blocking(move || check_snapshot(&check, engine))
+        .await?
+        .with_context(|| format!("{snapshot} can't be restored, so nothing was changed"))?;
     let user = owner_user(state, server, database).await;
     // What's there now can be had back, or nothing is changed.
     self::snapshot(state, server, database, Some("before-restore"))
@@ -1498,6 +1504,46 @@ pub async fn restore(state: &AppState, server: &str, database: &str, snapshot: &
             "the restore failed: {}",
             String::from_utf8_lossy(&out.stderr).lines().last().unwrap_or("")
         );
+    }
+    Ok(())
+}
+
+/// Whether a snapshot can be loaded whole: a complete gzip stream (its
+/// checksum and length match) of a dump that isn't empty and that ends the
+/// way a finished `pg_dump` or `mysqldump` ends.
+fn check_snapshot(bytes: &[u8], engine: Engine) -> Result<()> {
+    use std::io::Read;
+    if bytes.is_empty() {
+        anyhow::bail!("the file is empty");
+    }
+    let mut gz = flate2::read::MultiGzDecoder::new(bytes);
+    let mut buf = vec![0u8; 64 * 1024];
+    // The last bytes of the dump, where its end marker is.
+    let mut tail: Vec<u8> = Vec::new();
+    let mut total = 0u64;
+    loop {
+        let n = gz
+            .read(&mut buf)
+            .map_err(|e| anyhow::anyhow!("the file is damaged or cut short ({e})"))?;
+        if n == 0 {
+            break;
+        }
+        total += n as u64;
+        tail.extend_from_slice(&buf[..n]);
+        if tail.len() > 8192 {
+            tail.drain(..tail.len() - 4096);
+        }
+    }
+    if total == 0 {
+        anyhow::bail!("the dump in it is empty");
+    }
+    let tail = String::from_utf8_lossy(&tail);
+    let (marker, tool) = match engine {
+        Engine::Postgres => ("-- PostgreSQL database dump complete", "pg_dump"),
+        Engine::Mysql | Engine::Percona | Engine::Mariadb => ("-- Dump completed", "mysqldump"),
+    };
+    if !tail.contains(marker) {
+        anyhow::bail!("the dump doesn't end the way a finished {tool} does; it may be cut short");
     }
     Ok(())
 }
@@ -2272,6 +2318,38 @@ mod tests {
         assert!(snapshots("orca:..", "x").is_empty());
         assert!(check_snapshot_name("2026-10-24-120000.sql.gz").is_ok());
         assert!(check_snapshot_name("../a.sql.gz").is_err() && check_snapshot_name("a.txt").is_err());
+    }
+
+    fn gz(text: &[u8]) -> Vec<u8> {
+        use std::io::Write;
+        let mut e = flate2::write::GzEncoder::new(Vec::new(), flate2::Compression::default());
+        e.write_all(text).unwrap();
+        e.finish().unwrap()
+    }
+
+    #[test]
+    fn snapshots_are_checked_before_a_restore() {
+        let pg = b"--\n-- PostgreSQL database dump\n--\nCREATE TABLE t (id int);\n--\n-- PostgreSQL database dump complete\n--\n\n";
+        let my = b"CREATE TABLE t (id int);\n-- Dump completed on 2026-12-10 10:00:00\n";
+        assert!(check_snapshot(&gz(pg), Engine::Postgres).is_ok());
+        assert!(check_snapshot(&gz(my), Engine::Mysql).is_ok());
+        assert!(check_snapshot(&gz(my), Engine::Mariadb).is_ok());
+        // The other engine's dump, an empty file, an empty dump.
+        assert!(check_snapshot(&gz(my), Engine::Postgres).is_err());
+        assert!(check_snapshot(&[], Engine::Postgres).is_err());
+        assert!(check_snapshot(&gz(b""), Engine::Postgres).is_err());
+        // A dump that stopped part way.
+        assert!(check_snapshot(&gz(&pg[..40]), Engine::Postgres).is_err());
+        // A file cut short, and one with a damaged byte.
+        let whole = gz(pg);
+        let err = check_snapshot(&whole[..whole.len() - 10], Engine::Postgres).unwrap_err();
+        assert!(err.to_string().contains("damaged or cut short"), "{err}");
+        let mut bad = whole.clone();
+        let mid = bad.len() / 2;
+        bad[mid] ^= 0xff;
+        assert!(check_snapshot(&bad, Engine::Postgres).is_err());
+        // Not gzip at all.
+        assert!(check_snapshot(pg, Engine::Postgres).is_err());
     }
 
     #[test]

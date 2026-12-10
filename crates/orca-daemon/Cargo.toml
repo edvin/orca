@@ -46,6 +46,7 @@ sha2 = "0.10"
 time = "0.3"
 serde_yaml = "0.9"
 tar = "0.4"
+flate2 = "1"
 tempfile = "3"
 rand = { workspace = true }
 # Direct dep so we can install a process-wide CryptoProvider at startup.

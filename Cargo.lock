@@ -3511,6 +3511,7 @@ dependencies = [
  "clap",
  "cron",
  "dirs",
+ "flate2",
  "futures",
  "hyper-util",
  "mimalloc",
