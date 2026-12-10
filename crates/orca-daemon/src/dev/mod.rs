@@ -60,6 +60,7 @@ pub fn routes() -> Router<Arc<AppState>> {
         )
         .route("/dev/jobs", get(list_jobs))
         .route("/dev/jobs/{id}", get(get_job))
+        .route("/dev/jobs/{id}/cancel", post(cancel_job))
         .route("/dev/resolve", post(resolve))
         .route("/dev/candidates", get(candidates))
 }
@@ -336,6 +337,15 @@ async fn list_jobs(Query(q): Query<JobsQuery>) -> impl IntoResponse {
 
 async fn get_job(Path(id): Path<String>) -> R<impl IntoResponse> {
     jobs::get(&id)
+        .await
+        .map(Json)
+        .ok_or_else(|| DevError(StatusCode::NOT_FOUND, format!("job '{id}' not found")))
+}
+
+/// Stop a running job: the command it runs is killed (with what it
+/// started) and the job is marked cancelled.
+async fn cancel_job(Path(id): Path<String>) -> R<impl IntoResponse> {
+    jobs::cancel(&id)
         .await
         .map(Json)
         .ok_or_else(|| DevError(StatusCode::NOT_FOUND, format!("job '{id}' not found")))

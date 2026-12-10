@@ -13,7 +13,7 @@ import AppIcon from "../components/AppIcon";
 import { iconSrc } from "../lib/icons";
 import SecretsDialog from "../components/SecretsDialog";
 import WorkspaceUpdateDialog from "../components/WorkspaceUpdateDialog";
-import { JobProgress, JobSteps } from "../components/dev/DevBits";
+import { JobCancel, JobProgress, JobSteps } from "../components/dev/DevBits";
 import { ago, followJob, tildify, type DevJob } from "../lib/dev";
 import { certExpiry } from "../lib/format";
 import { databasesApi, ENGINE_NAME, shortFrom, type ProjectNeeds } from "../lib/databases";
@@ -302,7 +302,7 @@ export default function WorkspacePage(props: { onNavigate?: (target: string) => 
                 </div>
               </div>
 
-              <Show when={jobs()[""]}>{(j) => <div class="ws-job"><JobSteps steps={j().steps} /></div>}</Show>
+              <Show when={jobs()[""]}>{(j) => <div class="ws-job"><JobSteps steps={j().steps} /><JobCancel job={j()} /></div>}</Show>
 
               <Show when={checking()}>
                 <div class="ws-check">
@@ -510,6 +510,7 @@ function ProjectCard(props: {
         {(j) => (
           <div class="ws-card-job">
             <Show when={busy()} fallback={<JobSteps steps={j().steps} />}><JobProgress steps={j().steps} /></Show>
+            <JobCancel job={j()} />
             <Show when={j().status === "failed" && j().error}>
               <div class="ws-card-error">{j().error}</div>
             </Show>
@@ -649,6 +650,7 @@ function JoinPanel(props: { onJoined: () => void }) {
         {(j) => (
           <div class="ws-job">
             <JobSteps steps={j().steps} />
+            <JobCancel job={j()} />
             <Show when={j().status === "failed" && j().error}><div class="ws-card-error">{j().error}</div></Show>
           </div>
         )}

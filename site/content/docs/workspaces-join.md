@@ -144,7 +144,7 @@ A project that isn't set up yet also shows on the gateway's [landing page](/docs
 
 When a cloned project's `.env` lacks secrets, the card shows **N secrets to fill in**. Click it to open the [secrets dialog](/docs/workspaces-secrets/#fill-in-secrets-by-hand).
 
-While a project is being set up, the card shows a progress bar with the current step. When setup fails, the card lists every step with the one that failed, and the error under it.
+While a project is being set up, the card shows a progress bar with the current step. **Cancel** under it stops the command running now (a clone, the setup command, a build) and the steps after it. When setup fails, the card lists every step with the one that failed, and the error under it.
 
 The page refreshes itself every few seconds, so a project you start or stop elsewhere updates on its own.
 

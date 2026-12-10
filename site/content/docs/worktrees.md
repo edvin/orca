@@ -207,7 +207,7 @@ On an instance card, **Start** opens the Start dialog the first time:
 
 Orca remembers these choices for the worktree, so the next start of a stopped instance runs right away with the same setup.
 
-A start runs these steps: read the compose files and `orca.yaml`, start the shared services, prepare data, write the override and env file, build images and create containers, connect the shared services, start the containers, register gateway routes, and run the `after_up` hooks. Hooks for services that aren't running are skipped.
+A start runs these steps: read the compose files and `orca.yaml`, start the shared services, prepare data, write the override and env file, build images and create containers, connect the shared services, start the containers, register gateway routes, and run the `after_up` hooks. Hooks for services that aren't running are skipped. While it runs, **Cancel** on the instance stops the command running now (a build, `docker compose up`, a hook) and skips the remaining steps; what already ran stays as it is.
 
 **Stop** removes the instance's containers and gateway routes. Its settings, host ports and data are kept. **Stop all** stops every running instance of the project; shared services keep running.
 

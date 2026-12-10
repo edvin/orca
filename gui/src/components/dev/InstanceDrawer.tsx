@@ -8,7 +8,7 @@ import { showToast } from "../Toast";
 import { DATA_MODE_LABEL, STATUS_META, ago, bytes, devApi, followJob, instanceUrls, tildify } from "../../lib/dev";
 import type { DataInfo, DataMode, DevInstance, DevJob, DevProject, PlanView } from "../../lib/dev";
 import { confirm, confirmDanger } from "../ConfirmDialog";
-import { DataModePicker, JobSteps, StatusDot, YamlView } from "./DevBits";
+import { DataModePicker, JobCancel, JobSteps, StatusDot, YamlView } from "./DevBits";
 import { usePoller } from "../../lib/poller";
 import HelpLink from "../HelpLink";
 import T from "../T";
@@ -167,6 +167,7 @@ function Overview(props: Props) {
             </div>
           </Show>
           <JobSteps steps={lastJob()!.steps} />
+          <JobCancel job={lastJob()!} />
           <Show when={lastJob()!.error}>
             <div class="dev-error" style={{ "margin-top": "8px" }}>{lastJob()!.error}</div>
           </Show>

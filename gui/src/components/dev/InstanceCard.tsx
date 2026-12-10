@@ -4,7 +4,7 @@ import { For, Show } from "solid-js";
 import { open as shellOpen } from "@tauri-apps/plugin-shell";
 import { DATA_MODE_LABEL, STATUS_META, ago, instanceUrls, tildify } from "../../lib/dev";
 import type { DevInstance, DevJob } from "../../lib/dev";
-import { JobProgress, StatusDot } from "./DevBits";
+import { JobCancel, JobProgress, StatusDot } from "./DevBits";
 import { copyToClipboard } from "../../lib/clipboard";
 import { t, tn } from "../../lib/i18n";
 
@@ -114,6 +114,7 @@ export default function InstanceCard(props: Props) {
 
       <Show when={busy() && props.job}>
         <JobProgress steps={props.job!.steps} />
+        <JobCancel job={props.job!} />
       </Show>
 
       <Show when={!busy() && errorText()}>

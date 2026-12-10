@@ -3514,6 +3514,7 @@ dependencies = [
  "flate2",
  "futures",
  "hyper-util",
+ "libc",
  "mimalloc",
  "openssl",
  "orca-backend-common",

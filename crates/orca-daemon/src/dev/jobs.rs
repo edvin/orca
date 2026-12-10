@@ -37,6 +37,8 @@ pub enum JobStatus {
     Running,
     Succeeded,
     Failed,
+    /// Stopped by `POST /dev/jobs/{id}/cancel`.
+    Cancelled,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -53,6 +55,31 @@ pub struct Job {
     pub finished_at: Option<String>,
     /// Arbitrary result for the caller (URLs, env path …).
     pub result: Option<serde_json::Value>,
+    #[serde(skip)]
+    control: Arc<Control>,
+}
+
+/// What a cancel needs: the flag the job's commands check, and the
+/// processes it runs now.
+#[derive(Debug, Default)]
+struct Control {
+    cancelled: std::sync::atomic::AtomicBool,
+    pids: std::sync::Mutex<Vec<u32>>,
+}
+
+/// A process a job runs, killed (with its process group on Unix) when the
+/// job is cancelled; forgotten when this is dropped.
+pub struct Running {
+    control: Arc<Control>,
+    pid: u32,
+}
+
+impl Drop for Running {
+    fn drop(&mut self) {
+        if let Ok(mut pids) = self.control.pids.lock() {
+            pids.retain(|p| *p != self.pid);
+        }
+    }
 }
 
 type Registry = Mutex<Vec<Arc<Mutex<Job>>>>;
@@ -94,6 +121,7 @@ impl JobHandle {
             started_at: chrono::Utc::now().to_rfc3339(),
             finished_at: None,
             result: None,
+            control: Arc::default(),
         };
         let handle = Arc::new(Mutex::new(job));
         let mut reg = registry().lock().await;
@@ -147,10 +175,47 @@ impl JobHandle {
         }
     }
 
+    /// Whether the job was cancelled: its commands stop, and nothing new starts.
+    pub async fn is_cancelled(&self) -> bool {
+        self.0
+            .lock()
+            .await
+            .control
+            .cancelled
+            .load(std::sync::atomic::Ordering::SeqCst)
+    }
+
+    /// Prepare a command the job runs so a cancel can stop it and what it
+    /// starts: its own process group on Unix.
+    pub fn prepare(cmd: &mut tokio::process::Command) {
+        #[cfg(unix)]
+        cmd.process_group(0);
+        #[cfg(not(unix))]
+        let _ = cmd;
+    }
+
+    /// Note a process the job started (made with [`JobHandle::prepare`]),
+    /// for a cancel to kill. Fails when the job was cancelled already; the
+    /// process is killed then.
+    pub async fn track(&self, pid: Option<u32>) -> anyhow::Result<Option<Running>> {
+        let control = self.0.lock().await.control.clone();
+        let Some(pid) = pid else { return Ok(None) };
+        if control.cancelled.load(std::sync::atomic::Ordering::SeqCst) {
+            kill_tree(pid);
+            anyhow::bail!("cancelled");
+        }
+        control.pids.lock().unwrap_or_else(|e| e.into_inner()).push(pid);
+        Ok(Some(Running { control, pid }))
+    }
+
     /// Mark the running step failed and the job finished with an error.
+    /// A cancelled job stays cancelled.
     pub async fn fail(&self, err: &anyhow::Error) {
         let msg = format!("{err:#}");
         let mut job = self.0.lock().await;
+        if job.status == JobStatus::Cancelled {
+            return;
+        }
         if let Some(step) = job.steps.iter_mut().find(|s| s.status == StepStatus::Running) {
             step.status = StepStatus::Failed;
             step.detail = Some(msg.clone());
@@ -165,6 +230,9 @@ impl JobHandle {
 
     pub async fn succeed(&self, result: Option<serde_json::Value>) {
         let mut job = self.0.lock().await;
+        if job.status == JobStatus::Cancelled {
+            return;
+        }
         job.status = JobStatus::Succeeded;
         job.result = result;
         job.finished_at = Some(chrono::Utc::now().to_rfc3339());
@@ -180,6 +248,77 @@ pub async fn get(id: &str) -> Option<Job> {
         }
     }
     None
+}
+
+/// Cancel a running job: kill the processes it runs, and mark it and its
+/// running step cancelled. `None`: no such job. A finished job is returned
+/// as it is.
+pub async fn cancel(id: &str) -> Option<Job> {
+    let handle = {
+        let reg = registry().lock().await;
+        let mut found = None;
+        for j in reg.iter() {
+            if j.lock().await.id == id {
+                found = Some(j.clone());
+                break;
+            }
+        }
+        found?
+    };
+    let pids = {
+        let mut job = handle.lock().await;
+        if job.status != JobStatus::Running {
+            return Some(job.clone());
+        }
+        job.control.cancelled.store(true, std::sync::atomic::Ordering::SeqCst);
+        job.status = JobStatus::Cancelled;
+        job.error = Some("Cancelled".into());
+        job.finished_at = Some(chrono::Utc::now().to_rfc3339());
+        for step in job.steps.iter_mut() {
+            match step.status {
+                StepStatus::Running => {
+                    step.status = StepStatus::Failed;
+                    step.detail = Some("Cancelled".into());
+                }
+                StepStatus::Pending => step.status = StepStatus::Skipped,
+                _ => {}
+            }
+        }
+        job.log.push("Cancelled".into());
+        job.control.pids.lock().unwrap_or_else(|e| e.into_inner()).clone()
+    };
+    for pid in pids {
+        kill_tree(pid);
+    }
+    Some(handle.lock().await.clone())
+}
+
+/// Kill a process and what it started: its process group on Unix (the job's
+/// commands lead their own), its process tree on Windows.
+fn kill_tree(pid: u32) {
+    #[cfg(unix)]
+    {
+        // SAFETY: plain signal sends; a negative pid names the process group.
+        unsafe {
+            libc::kill(-(pid as i32), libc::SIGTERM);
+            libc::kill(pid as i32, libc::SIGTERM);
+        }
+        std::thread::spawn(move || {
+            std::thread::sleep(std::time::Duration::from_secs(3));
+            // SAFETY: as above.
+            unsafe {
+                libc::kill(-(pid as i32), libc::SIGKILL);
+            }
+        });
+    }
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        let _ = std::process::Command::new("taskkill")
+            .args(["/T", "/F", "/PID", &pid.to_string()])
+            .creation_flags(0x08000000) // CREATE_NO_WINDOW
+            .output();
+    }
 }
 
 /// Jobs for a project, newest first, without their logs.
@@ -224,5 +363,49 @@ impl Locks {
             map.entry(key.to_string()).or_default().clone()
         };
         m.lock_owned().await
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[tokio::test]
+    async fn a_cancel_kills_the_running_command_and_marks_the_job() {
+        let job = JobHandle::create("p", Some("i"), "up", &[("a", "First"), ("b", "Second")]).await;
+        job.start("a").await;
+        let mut cmd = tokio::process::Command::new("sh");
+        // A child of the shell too: the whole group goes.
+        cmd.args(["-c", "sleep 30 & sleep 30; wait"]);
+        JobHandle::prepare(&mut cmd);
+        let mut child = cmd.spawn().unwrap();
+        let running = job.track(child.id()).await.unwrap();
+        let id = job.snapshot().await.id;
+
+        let after = cancel(&id).await.unwrap();
+        assert_eq!(after.status, JobStatus::Cancelled);
+        assert_eq!(after.steps[0].status, StepStatus::Failed);
+        assert_eq!(after.steps[1].status, StepStatus::Skipped);
+        let status = tokio::time::timeout(std::time::Duration::from_secs(5), child.wait())
+            .await
+            .expect("the command was killed")
+            .unwrap();
+        assert!(!status.success());
+        drop(running);
+
+        // What the job does next doesn't undo the cancel, and starts nothing.
+        job.fail(&anyhow::anyhow!("compose failed")).await;
+        assert_eq!(job.snapshot().await.status, JobStatus::Cancelled);
+        assert!(job.is_cancelled().await);
+        let mut cmd = tokio::process::Command::new("sleep");
+        cmd.arg("30");
+        JobHandle::prepare(&mut cmd);
+        let mut late = cmd.spawn().unwrap();
+        assert!(job.track(late.id()).await.is_err());
+        let _ = tokio::time::timeout(std::time::Duration::from_secs(5), late.wait()).await.unwrap();
+
+        // A finished job is left as it is.
+        assert_eq!(cancel(&id).await.unwrap().status, JobStatus::Cancelled);
+        assert!(cancel("nope").await.is_none());
     }
 }

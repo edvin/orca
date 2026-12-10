@@ -60,6 +60,9 @@ rustls-pemfile = "2"
 
 # Vendored so cross builds (aarch64 Linux) need no system OpenSSL for
 # native-tls. Windows uses schannel, so it needs neither OpenSSL nor Perl.
+[target.'cfg(unix)'.dependencies]
+libc = "0.2"
+
 [target.'cfg(not(windows))'.dependencies]
 openssl = { version = "0.10", features = ["vendored"] }
 

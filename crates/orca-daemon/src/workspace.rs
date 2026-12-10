@@ -122,11 +122,21 @@ async fn run_command(job: Option<&JobHandle>, mut cmd: Command, shown: &str) -> 
         Some(job) => job.log(format!("$ {shown}")).await,
         None => tracing::info!("$ {shown}"),
     }
+    if let Some(job) = job {
+        if job.is_cancelled().await {
+            anyhow::bail!("cancelled");
+        }
+        JobHandle::prepare(&mut cmd);
+    }
     let mut child = cmd
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
         .spawn()
         .with_context(|| format!("could not run `{shown}`"))?;
+    let _running = match job {
+        Some(job) => job.track(child.id()).await?,
+        None => None,
+    };
     let (out, err) = (child.stdout.take().expect("piped"), child.stderr.take().expect("piped"));
     // The last lines of both streams: tools such as yarn print their errors
     // to stdout.

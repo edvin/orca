@@ -247,6 +247,7 @@ Paths are relative to `/api/v1`. `{id}` accepts a container or image ID or name.
 | POST, DELETE | `/dev/projects/{id}/instances/{name}/host-routes/{service}` | Route a service to a dev server on the host, or remove that route. |
 | GET | `/dev/jobs` | List jobs. |
 | GET | `/dev/jobs/{id}` | Job status and steps. |
+| POST | `/dev/jobs/{id}/cancel` | Cancel a running job: the command it runs is stopped with what it started, and the job is marked `cancelled`. |
 | POST | `/dev/resolve` | Find the project and instance for a path. |
 | GET | `/dev/candidates` | Git repos with running Compose stacks that aren't registered yet. |
 

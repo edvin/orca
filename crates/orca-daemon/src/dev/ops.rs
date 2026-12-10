@@ -359,19 +359,30 @@ pub struct ComposeRun {
 pub async fn compose(state: &AppState, dir: &Path, args: &[String], job: Option<&JobHandle>) -> Result<ComposeRun> {
     let (program, sub) = compose_program(state).await;
     if let Some(j) = job {
+        if j.is_cancelled().await {
+            anyhow::bail!("cancelled");
+        }
         j.log(format!("$ {program} {sub} {}", args.join(" "))).await;
     }
-    let mut child = runtime_cli(state, program)
+    let mut cmd = runtime_cli(state, program)
         .await
         .arg(sub)
         .args(args)
         .current_dir(dir)
-        .on_engine()
+        .on_engine();
+    if job.is_some() {
+        JobHandle::prepare(&mut cmd);
+    }
+    let mut child = cmd
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
         .spawn()
         .with_context(|| format!("could not run `{program} {sub}`"))?;
+    let _running = match job {
+        Some(j) => j.track(child.id()).await?,
+        None => None,
+    };
 
     let stdout = child.stdout.take().expect("piped stdout");
     let stderr = child.stderr.take().expect("piped stderr");

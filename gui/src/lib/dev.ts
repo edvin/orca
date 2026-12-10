@@ -108,7 +108,7 @@ export interface DevJob {
   project: string;
   instance: string | null;
   action: string;
-  status: "running" | "succeeded" | "failed";
+  status: "running" | "succeeded" | "failed" | "cancelled";
   steps: JobStep[];
   log: string[];
   error: string | null;
@@ -313,6 +313,8 @@ export const devApi = {
     return call<{ logs: string }>("GET", `${inst(p, i)}/logs?${q}`);
   },
   job: (id: string) => call<DevJob>("GET", `/dev/jobs/${enc(id)}`),
+  /** Stop a running job: its command is killed and the job marked cancelled. */
+  cancelJob: (id: string) => call<DevJob>("POST", `/dev/jobs/${enc(id)}/cancel`),
   setup: (id: string) => call<SetupAnalysis>("GET", `/dev/projects/${enc(id)}/setup`),
   writeYaml: (
     id: string,
