@@ -10,7 +10,8 @@ import { t } from "../lib/i18n";
  *   goes back where it was on close.
  * - Escape closes it, and so does a click on the overlay (pressed and
  *   released there, so a text selection dragged out of a field doesn't).
- *   Neither while `busy`; the close button is disabled then too.
+ *   Neither while `busy`; the close button is disabled then too. Escape
+ *   and Tab that a code editor or terminal inside used are left to it.
  *
  * Render it inside <Show> to open and close it. The children go in a
  * .modal-body, with `footer` in a .modal-footer; with `raw`, the children go
@@ -94,11 +95,14 @@ export default function Modal(props: ModalProps) {
     if (e.key === "Escape") {
       // Something closer to the key (a menu, the confirm dialog) took it.
       if (e.defaultPrevented) return;
-      // In a code editor Escape dismisses autocomplete and the like.
-      if ((e.target as HTMLElement | null)?.closest?.(".monaco-editor, .cm-editor")) return;
+      // In a code editor Escape dismisses autocomplete and the like; in a
+      // terminal it belongs to the program running there (vi, less…).
+      if ((e.target as HTMLElement | null)?.closest?.(".monaco-editor, .cm-editor, .xterm")) return;
       e.preventDefault();
       if (props.closeOnEscape !== false) close();
     } else if (e.key === "Tab" && dialogRef) {
+      // A field used the key itself (a code editor indenting, an autocomplete).
+      if (e.defaultPrevented) return;
       const list = focusables();
       if (list.length === 0) {
         e.preventDefault();

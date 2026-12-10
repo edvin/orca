@@ -160,19 +160,8 @@ export default function App() {
   };
 
   const handleGlobalKeyDown = (e: KeyboardEvent) => {
-    // Escape closes the topmost dialog only. Skipped when something already
-    // handled it (the confirm dialog answers it and is gone by now, so the
-    // overlay found below would be the dialog behind it), and for layers that
-    // handle Escape themselves.
-    if (e.key === "Escape" && !e.defaultPrevented) {
-      const layers = [...document.querySelectorAll<HTMLElement>(".modal-overlay, [data-own-escape]")]
-        .filter((el) => el.getClientRects().length > 0);
-      const overlay = layers[layers.length - 1];
-      if (overlay && !overlay.hasAttribute("data-own-escape")) {
-        const closeBtn = overlay.querySelector(".modal-close") as HTMLElement | null;
-        if (closeBtn) closeBtn.click();
-      }
-    }
+    // Escape is the dialogs' own (Modal) or closeOnEscape's (menus, and any
+    // overlay that isn't a Modal).
     if ((e.ctrlKey || e.metaKey) && e.key === "k") {
       e.preventDefault();
       setShowCommandPalette((v) => !v);
