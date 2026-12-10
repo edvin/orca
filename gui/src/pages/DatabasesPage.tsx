@@ -30,6 +30,7 @@ import {
   type Snapshot,
   serverPhrase,
 } from "../lib/databases";
+import Modal from "../components/Modal";
 
 /** An orca.yaml key, shown as written. */
 const REPLACES_KEY = "replaces";
@@ -389,29 +390,21 @@ function Field(props: { label: string; value: string; secret?: boolean }) {
 function ConnectionDialog(props: { server: DatabaseServer; db: DatabaseInfo; info: ConnectionInfo; onClose: () => void }) {
   const i = () => props.info;
   return (
-    <div class="modal-overlay" onMouseDown={(e) => { if (e.target === e.currentTarget) props.onClose(); }}>
-      <div class="modal-dialog db-dialog">
-        <div class="modal-header">
-          <h2 class="modal-title">{t("Connect to {name}", { name: props.db.name })}</h2>
-          <button class="modal-close" onClick={props.onClose}>×</button>
-        </div>
-        <div class="modal-body">
-          <div class="db-fields">
-            <Show when={i().host_port}>{(p) => <Field label={t("From this computer")} value={`127.0.0.1:${p()}`} />}</Show>
-            <Show when={props.server.container}>{(c) => <Field label={t("From containers")} value={`${c()}:${props.server.engine === "postgres" ? 5432 : 3306}`} />}</Show>
-            <Field label={t("Database")} value={i().database} />
-            <Show when={i().user}>{(u) => <Field label={t("User")} value={u()} />}</Show>
-            <Show when={i().password}>{(p) => <Field label={t("Password")} value={p()} secret />}</Show>
-          </div>
-          <Show when={i().outside}>
-            {(u) => <div class="db-url"><span class="db-muted">{t("For database tools (TablePlus, DBeaver, DataGrip):")}</span><Field label={t("URL")} value={u()} secret /></div>}
-          </Show>
-          <Show when={i().inside}>
-            {(u) => <div class="db-url"><span class="db-muted"><T text="For the project's containers (already in its {file}):" file={<span class="mono">.env</span>} /></span><Field label={t("URL")} value={u()} secret /></div>}
-          </Show>
-        </div>
+    <Modal class="db-dialog" onClose={() => props.onClose()} title={t("Connect to {name}", { name: props.db.name })}>
+      <div class="db-fields">
+        <Show when={i().host_port}>{(p) => <Field label={t("From this computer")} value={`127.0.0.1:${p()}`} />}</Show>
+        <Show when={props.server.container}>{(c) => <Field label={t("From containers")} value={`${c()}:${props.server.engine === "postgres" ? 5432 : 3306}`} />}</Show>
+        <Field label={t("Database")} value={i().database} />
+        <Show when={i().user}>{(u) => <Field label={t("User")} value={u()} />}</Show>
+        <Show when={i().password}>{(p) => <Field label={t("Password")} value={p()} secret />}</Show>
       </div>
-    </div>
+      <Show when={i().outside}>
+        {(u) => <div class="db-url"><span class="db-muted">{t("For database tools (TablePlus, DBeaver, DataGrip):")}</span><Field label={t("URL")} value={u()} secret /></div>}
+      </Show>
+      <Show when={i().inside}>
+        {(u) => <div class="db-url"><span class="db-muted"><T text="For the project's containers (already in its {file}):" file={<span class="mono">.env</span>} /></span><Field label={t("URL")} value={u()} secret /></div>}
+      </Show>
+    </Modal>
   );
 }
 
@@ -440,35 +433,27 @@ function SnapshotsDialog(props: { server: DatabaseServer; db: DatabaseInfo; onCl
     if (ok) await act(() => databasesApi.deleteSnapshot(props.server.id, props.db.name, s.name), t("Snapshot deleted"));
   };
   return (
-    <div class="modal-overlay" onMouseDown={(e) => { if (e.target === e.currentTarget && !busy()) props.onClose(); }}>
-      <div class="modal-dialog db-dialog">
-        <div class="modal-header">
-          <h2 class="modal-title">{t("Snapshots of {name}", { name: props.db.name })}</h2>
-          <button class="modal-close" disabled={busy()} onClick={() => { if (!busy()) props.onClose(); }}>×</button>
+    <Modal class="db-dialog" busy={busy()} onClose={() => props.onClose()} title={t("Snapshots of {name}", { name: props.db.name })}>
+      <form class="db-snap-new" onSubmit={(e) => { e.preventDefault(); void act(() => databasesApi.snapshot(props.server.id, props.db.name, label()), t("Snapshot saved")).then(() => setLabel("")); }}>
+        <input class="form-input" placeholder={t("Label, such as before-migration (optional)")} value={label()} onInput={(e) => setLabel(e.currentTarget.value)} />
+        <button class="btn btn-primary" type="submit" disabled={busy() || !props.server.running}>{t("Take snapshot")}</button>
+      </form>
+      <Show when={(list() ?? []).length > 0} fallback={<div class="db-muted db-pad">{t("No snapshots yet. They're compressed SQL dumps kept on this computer.")}</div>}>
+        <div class="db-snaps">
+          <For each={list()}>
+            {(s) => (
+              <div class="db-snap">
+                <div>
+                  <div>{new Date(s.at * 1000).toLocaleString(intlLocale())}</div>
+                  <div class="db-muted mono">{s.name} · {bytes(s.bytes)}</div>
+                </div>
+                <button class="btn btn-sm btn-primary" disabled={busy() || !props.server.running} onClick={() => void restore(s)}>{t("Restore")}</button>
+                <button class="btn btn-sm" disabled={busy()} onClick={() => void remove(s)}>{t("Delete")}</button>
+              </div>
+            )}
+          </For>
         </div>
-        <div class="modal-body">
-          <form class="db-snap-new" onSubmit={(e) => { e.preventDefault(); void act(() => databasesApi.snapshot(props.server.id, props.db.name, label()), t("Snapshot saved")).then(() => setLabel("")); }}>
-            <input class="form-input" placeholder={t("Label, such as before-migration (optional)")} value={label()} onInput={(e) => setLabel(e.currentTarget.value)} />
-            <button class="btn btn-primary" type="submit" disabled={busy() || !props.server.running}>{t("Take snapshot")}</button>
-          </form>
-          <Show when={(list() ?? []).length > 0} fallback={<div class="db-muted db-pad">{t("No snapshots yet. They're compressed SQL dumps kept on this computer.")}</div>}>
-            <div class="db-snaps">
-              <For each={list()}>
-                {(s) => (
-                  <div class="db-snap">
-                    <div>
-                      <div>{new Date(s.at * 1000).toLocaleString(intlLocale())}</div>
-                      <div class="db-muted mono">{s.name} · {bytes(s.bytes)}</div>
-                    </div>
-                    <button class="btn btn-sm btn-primary" disabled={busy() || !props.server.running} onClick={() => void restore(s)}>{t("Restore")}</button>
-                    <button class="btn btn-sm" disabled={busy()} onClick={() => void remove(s)}>{t("Delete")}</button>
-                  </div>
-                )}
-              </For>
-            </div>
-          </Show>
-        </div>
-      </div>
-    </div>
+      </Show>
+    </Modal>
   );
 }

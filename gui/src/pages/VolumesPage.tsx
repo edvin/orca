@@ -10,6 +10,7 @@ import { isAnonymous, shortContainer, volumeStack, volumeTitle, volumeUsers } fr
 import { logError } from "../lib/activityStore";
 import Spinner from "../components/Spinner";
 import HelpLink from "../components/HelpLink";
+import Modal from "../components/Modal";
 import T from "../components/T";
 import { t, tn } from "../lib/i18n";
 
@@ -245,45 +246,40 @@ export default function VolumesPage(props: VolumesPageProps) {
       </Show>
 
       <Show when={showCreate()}>
-        <div class="modal-overlay" onMouseDown={(e) => { (e.currentTarget as any).__mdOverlay = (e.target as HTMLElement).classList.contains("modal-overlay"); }} onClick={(e) => { if ((e.currentTarget as any).__mdOverlay && (e.target as HTMLElement).classList.contains("modal-overlay")) setShowCreate(false); (e.currentTarget as any).__mdOverlay = false; }}>
-          <div class="modal-dialog" style={{ width: "600px", "max-width": "92vw" }}>
-            <div class="modal-header">
-              <div class="modal-head-main">
-                <span class="modal-icon"><svg viewBox="0 0 24 24"><ellipse cx="12" cy="6" rx="8" ry="3"/><path d="M4 6v12c0 1.7 3.6 3 8 3s8-1.3 8-3V6M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/></svg></span>
-                <div>
-                  <h2 class="modal-title">{t("Create volume")}</h2>
-                  <div class="modal-subtitle">{t("Mount it in a container to keep that container's data.")}</div>
+        <Modal
+          onClose={() => setShowCreate(false)}
+          style={{ width: "600px", "max-width": "92vw" }}
+          icon={<svg viewBox="0 0 24 24"><ellipse cx="12" cy="6" rx="8" ry="3"/><path d="M4 6v12c0 1.7 3.6 3 8 3s8-1.3 8-3V6M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/></svg>}
+          title={t("Create volume")}
+          subtitle={t("Mount it in a container to keep that container's data.")}
+          raw
+        >
+          <form onSubmit={handleCreate}>
+            <div class="modal-body">
+              <div class="form-row">
+                <div class="form-group" style={{ flex: 2 }}>
+                  <label class="form-label">{t("Name")}</label>
+                  <input class="form-input mono" type="text" placeholder="my-volume" value={createName()} onInput={(e) => setCreateName(e.currentTarget.value)} autofocus />
+                </div>
+                <div class="form-group" style={{ flex: 1 }}>
+                  <label class="form-label">{t("Driver")} <span class="form-label-note">{t("usually local")}</span></label>
+                  <input class="form-input mono" type="text" placeholder={LOCAL_DRIVER} value={createDriver()} onInput={(e) => setCreateDriver(e.currentTarget.value)} />
                 </div>
               </div>
-              <button class="modal-close" onClick={() => setShowCreate(false)}>{"\u00d7"}</button>
+              <div class="form-group">
+                <label class="form-label">{t("Labels")} <span class="form-label-note">{t("optional")}</span></label>
+                <textarea class="form-textarea mono" placeholder={LABELS_EXAMPLE} value={createLabels()} onInput={(e) => setCreateLabels(e.currentTarget.value)} rows={2} />
+                <span class="form-hint">{t("key=value, one per line")}</span>
+              </div>
             </div>
-            <form onSubmit={handleCreate}>
-              <div class="modal-body">
-                <div class="form-row">
-                  <div class="form-group" style={{ flex: 2 }}>
-                    <label class="form-label">{t("Name")}</label>
-                    <input class="form-input mono" type="text" placeholder="my-volume" value={createName()} onInput={(e) => setCreateName(e.currentTarget.value)} autofocus />
-                  </div>
-                  <div class="form-group" style={{ flex: 1 }}>
-                    <label class="form-label">{t("Driver")} <span class="form-label-note">{t("usually local")}</span></label>
-                    <input class="form-input mono" type="text" placeholder={LOCAL_DRIVER} value={createDriver()} onInput={(e) => setCreateDriver(e.currentTarget.value)} />
-                  </div>
-                </div>
-                <div class="form-group">
-                  <label class="form-label">{t("Labels")} <span class="form-label-note">{t("optional")}</span></label>
-                  <textarea class="form-textarea mono" placeholder={LABELS_EXAMPLE} value={createLabels()} onInput={(e) => setCreateLabels(e.currentTarget.value)} rows={2} />
-                  <span class="form-hint">{t("key=value, one per line")}</span>
-                </div>
-              </div>
-              <div class="modal-footer">
-                <button type="button" class="btn" onClick={() => setShowCreate(false)} disabled={creating()}>{t("Cancel")}</button>
-                <button type="submit" class="btn btn-primary" disabled={creating() || !createName().trim()}>
-                  {creating() ? t("Creating...") : t("Create")}
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
+            <div class="modal-footer">
+              <button type="button" class="btn" onClick={() => setShowCreate(false)} disabled={creating()}>{t("Cancel")}</button>
+              <button type="submit" class="btn btn-primary" disabled={creating() || !createName().trim()}>
+                {creating() ? t("Creating...") : t("Create")}
+              </button>
+            </div>
+          </form>
+        </Modal>
       </Show>
     </div>
   );

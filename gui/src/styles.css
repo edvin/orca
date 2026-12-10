@@ -1589,6 +1589,11 @@ input[type="checkbox"]:checked::after {
   color: #f0f6fc;
 }
 
+/* The dialog takes focus when it has no field to focus; no ring for that. */
+.modal-dialog:focus {
+  outline: none;
+}
+
 .modal-dialog form {
   display: flex;
   flex-direction: column;

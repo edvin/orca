@@ -2,6 +2,7 @@ import { createSignal, Show, onCleanup, onMount } from "solid-js";
 import { open as shellOpen } from "@tauri-apps/plugin-shell";
 import { renderMarkdown } from "../lib/markdown";
 import { t } from "../lib/i18n";
+import Modal from "./Modal";
 
 interface ConfirmOptions {
   title: string;
@@ -79,7 +80,6 @@ function handleResult(result: boolean) {
 
 /** Render this component once at the app root */
 export default function ConfirmDialog() {
-  let mouseDownOnOverlay = false;
   let confirmBtnRef: HTMLButtonElement | undefined;
 
   const onKey = (e: KeyboardEvent) => {
@@ -121,61 +121,49 @@ export default function ConfirmDialog() {
         queueMicrotask(() => confirmBtnRef?.focus());
         const opts = () => head().opts;
         return (
-          <div
-            class="modal-overlay"
-            data-own-escape
-            onMouseDown={(e) => {
-              mouseDownOnOverlay = (e.target as HTMLElement).classList.contains("modal-overlay");
-            }}
-            onClick={(e) => {
-              if (mouseDownOnOverlay && (e.target as HTMLElement).classList.contains("modal-overlay")) {
-                handleResult(false);
-              }
-              mouseDownOnOverlay = false;
-            }}
+          <Modal
+            role="alertdialog"
+            title={opts().title}
+            onClose={() => handleResult(false)}
+            // Escape (and Enter) are answered by the listener above, with its key guard.
+            closeOnEscape={false}
+            style={{ "max-width": opts().width ?? "440px", width: opts().width }}
+            raw
           >
-            <div class="modal-dialog" style={{ "max-width": opts().width ?? "440px", width: opts().width }} role="dialog" aria-modal="true">
-              <div class="modal-header">
-                <span class="modal-title">{opts().title}</span>
-                <button class="modal-close" onClick={() => handleResult(false)} aria-label={t("Close")}>
-                  {"\u00d7"}
-                </button>
-              </div>
-              <div class="modal-body">
-                <p class="selectable" style={{ "line-height": "1.5", "white-space": "pre-wrap" }}>
-                  {opts().message}
-                </p>
-                <Show when={opts().details}>
-                  {(md) => (
-                    <div
-                      class="markdown selectable"
-                      // eslint-disable-next-line solid/no-innerhtml -- sanitized by renderMarkdown (DOMPurify)
-                      innerHTML={renderMarkdown(md())}
-                      onClick={(e) => {
-                        const a = (e.target as HTMLElement).closest("a");
-                        if (!a) return;
-                        e.preventDefault();
-                        shellOpen(a.href).catch(() => window.open(a.href, "_blank", "noopener,noreferrer"));
-                      }}
-                    />
-                  )}
-                </Show>
-              </div>
-              <div class="modal-footer">
-                <button class="btn" onClick={() => handleResult(false)}>
-                  {opts().cancelLabel || t("Cancel")}
-                </button>
-                <button
-                  ref={(el) => (confirmBtnRef = el)}
-                  class={opts().danger ? "btn" : "btn btn-primary"}
-                  style={opts().danger ? { background: "#da3633", color: "#fff", border: "1px solid #da3633" } : {}}
-                  onClick={() => handleResult(true)}
-                >
-                  {opts().confirmLabel || t("Confirm")}
-                </button>
-              </div>
+            <div class="modal-body">
+              <p class="selectable" style={{ "line-height": "1.5", "white-space": "pre-wrap" }}>
+                {opts().message}
+              </p>
+              <Show when={opts().details}>
+                {(md) => (
+                  <div
+                    class="markdown selectable"
+                    // eslint-disable-next-line solid/no-innerhtml -- sanitized by renderMarkdown (DOMPurify)
+                    innerHTML={renderMarkdown(md())}
+                    onClick={(e) => {
+                      const a = (e.target as HTMLElement).closest("a");
+                      if (!a) return;
+                      e.preventDefault();
+                      shellOpen(a.href).catch(() => window.open(a.href, "_blank", "noopener,noreferrer"));
+                    }}
+                  />
+                )}
+              </Show>
             </div>
-          </div>
+            <div class="modal-footer">
+              <button class="btn" onClick={() => handleResult(false)}>
+                {opts().cancelLabel || t("Cancel")}
+              </button>
+              <button
+                ref={(el) => (confirmBtnRef = el)}
+                class={opts().danger ? "btn" : "btn btn-primary"}
+                style={opts().danger ? { background: "#da3633", color: "#fff", border: "1px solid #da3633" } : {}}
+                onClick={() => handleResult(true)}
+              >
+                {opts().confirmLabel || t("Confirm")}
+              </button>
+            </div>
+          </Modal>
         );
       }}
     </Show>

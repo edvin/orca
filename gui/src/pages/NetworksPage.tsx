@@ -8,6 +8,7 @@ import { logError } from "../lib/activityStore";
 import CopyButton from "../components/CopyButton";
 import { msg, t, tn } from "../lib/i18n";
 import NetworkMap, { chipLabel, networkColors, tag, type TopologyNetwork } from "../components/NetworkMap";
+import Modal from "../components/Modal";
 
 const DEFAULT_NETWORKS = ["bridge", "host", "none"];
 // Docker has exactly one host and one none network, so those can't be created.
@@ -102,17 +103,6 @@ export default function NetworksPage(props: { onNavigate?: (page: string) => voi
       showToast(t("Failed to create network: {error}", { error: String(err) }), "error");
     }
     setCreating(false);
-  };
-
-  let mouseDownOnOverlay = false;
-  const handleOverlayMouseDown = (e: MouseEvent) => {
-    mouseDownOnOverlay = (e.target as HTMLElement).classList.contains("modal-overlay");
-  };
-  const handleOverlayClick = (e: MouseEvent) => {
-    if (mouseDownOnOverlay && (e.target as HTMLElement).classList.contains("modal-overlay")) {
-      setShowCreate(false);
-    }
-    mouseDownOnOverlay = false;
   };
 
   const isDefaultNetwork = (name: string) => DEFAULT_NETWORKS.includes(name);
@@ -279,69 +269,62 @@ export default function NetworksPage(props: { onNavigate?: (page: string) => voi
 
       {/* Create Network Dialog */}
       <Show when={showCreate()}>
-        <div class="modal-overlay" onMouseDown={handleOverlayMouseDown} onClick={handleOverlayClick}>
-          <div class="modal-dialog" style={{ width: "640px", "max-width": "92vw" }}>
-            <div class="modal-header">
-              <div class="modal-head-main">
-                <span class="modal-icon"><svg viewBox="0 0 24 24"><circle cx="12" cy="5" r="2"/><circle cx="5" cy="19" r="2"/><circle cx="19" cy="19" r="2"/><path d="M12 7v5M12 12l-7 5M12 12l7 5"/></svg></span>
-                <div>
-                  <h2 class="modal-title">{t("Create network")}</h2>
-                  <div class="modal-subtitle">{t("Containers you connect to it find each other by name.")}</div>
+        <Modal
+          onClose={() => setShowCreate(false)}
+          style={{ width: "640px", "max-width": "92vw" }}
+          icon={<svg viewBox="0 0 24 24"><circle cx="12" cy="5" r="2"/><circle cx="5" cy="19" r="2"/><circle cx="19" cy="19" r="2"/><path d="M12 7v5M12 12l-7 5M12 12l7 5"/></svg>}
+          title={t("Create network")}
+          subtitle={t("Containers you connect to it find each other by name.")}
+          raw
+        >
+          <form onSubmit={handleCreate}>
+            <div class="modal-body">
+              <div class="form-group">
+                <label class="form-label">{t("Name")}</label>
+                <input
+                  class="form-input mono"
+                  type="text"
+                  placeholder="my-network"
+                  value={createName()}
+                  onInput={(e) => setCreateName(e.currentTarget.value)}
+                  autofocus
+                />
+              </div>
+
+              <div class="form-group">
+                <label class="form-label">{t("Driver")}</label>
+                <div class="choice-cards choice-cards-3" role="radiogroup">
+                  <For each={DRIVERS}>
+                    {(d) => (
+                      <button type="button" role="radio" aria-checked={createDriver() === d.value}
+                        class="choice-card" classList={{ on: createDriver() === d.value }}
+                        onClick={() => setCreateDriver(d.value)}>
+                        <span class="choice-dot" />
+                        <span>
+                          <span class="choice-title">{d.value}<Show when={d.recommended}><small>{t("Usual")}</small></Show></span>
+                          <span class="choice-desc" style={{ display: "block" }}>{t(d.description)}</span>
+                        </span>
+                      </button>
+                    )}
+                  </For>
                 </div>
               </div>
-              <button class="modal-close" onClick={() => setShowCreate(false)}>
-                {"\u00d7"}
+            </div>
+
+            <div class="modal-footer">
+              <button type="button" class="btn" onClick={() => setShowCreate(false)} disabled={creating()}>
+                {t("Cancel")}
+              </button>
+              <button
+                type="submit"
+                class="btn btn-primary"
+                disabled={creating() || !createName().trim()}
+              >
+                {creating() ? t("Creating...") : t("Create")}
               </button>
             </div>
-            <form onSubmit={handleCreate}>
-              <div class="modal-body">
-                <div class="form-group">
-                  <label class="form-label">{t("Name")}</label>
-                  <input
-                    class="form-input mono"
-                    type="text"
-                    placeholder="my-network"
-                    value={createName()}
-                    onInput={(e) => setCreateName(e.currentTarget.value)}
-                    autofocus
-                  />
-                </div>
-
-                <div class="form-group">
-                  <label class="form-label">{t("Driver")}</label>
-                  <div class="choice-cards choice-cards-3" role="radiogroup">
-                    <For each={DRIVERS}>
-                      {(d) => (
-                        <button type="button" role="radio" aria-checked={createDriver() === d.value}
-                          class="choice-card" classList={{ on: createDriver() === d.value }}
-                          onClick={() => setCreateDriver(d.value)}>
-                          <span class="choice-dot" />
-                          <span>
-                            <span class="choice-title">{d.value}<Show when={d.recommended}><small>{t("Usual")}</small></Show></span>
-                            <span class="choice-desc" style={{ display: "block" }}>{t(d.description)}</span>
-                          </span>
-                        </button>
-                      )}
-                    </For>
-                  </div>
-                </div>
-              </div>
-
-              <div class="modal-footer">
-                <button type="button" class="btn" onClick={() => setShowCreate(false)} disabled={creating()}>
-                  {t("Cancel")}
-                </button>
-                <button
-                  type="submit"
-                  class="btn btn-primary"
-                  disabled={creating() || !createName().trim()}
-                >
-                  {creating() ? t("Creating...") : t("Create")}
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
+          </form>
+        </Modal>
       </Show>
     </div>
   );

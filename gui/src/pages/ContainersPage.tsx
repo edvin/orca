@@ -28,6 +28,7 @@ import MultiLogViewer from "../components/MultiLogViewer";
 import { closeOnEscape } from "../lib/closeOnEscape";
 import { t, tn } from "../lib/i18n";
 import T from "../components/T";
+import Modal from "../components/Modal";
 
 interface ContainersPageProps {
   onNavigate?: (page: string) => void;
@@ -1257,113 +1258,105 @@ export default function ContainersPage(props: ContainersPageProps) {
 
       {/* Expose via gateway Dialog */}
       <Show when={exposeContainer()}>
-        <div class="modal-overlay"
-          onMouseDown={(e) => { (e.currentTarget as any).__mdTarget = e.target; }}
-          onClick={(e) => { if ((e.currentTarget as any).__mdTarget === e.target && (e.target as HTMLElement).classList.contains("modal-overlay")) setExposeContainer(null); }}>
-          <div class="modal-dialog">
-            <div class="modal-header">
-              <h2 class="modal-title">{t("Expose via gateway")}</h2>
-              <button class="modal-close" onClick={() => setExposeContainer(null)}>{"\u00d7"}</button>
-            </div>
-            <form onSubmit={handleExpose}>
-              <div class="modal-body">
-                {/* Existing routes for this container */}
-                <Show when={exposeExistingRoutes().length > 0}>
-                  <div style={{ "margin-bottom": "16px" }}>
-                    <label class="form-label">{t("Active routes")}</label>
-                    <div style={{ display: "flex", "flex-direction": "column", gap: "6px" }}>
-                      <For each={exposeExistingRoutes()}>
-                        {(route) => (
-                          <div style={{ display: "flex", "align-items": "center", gap: "8px", padding: "8px 12px", background: "rgba(63,185,80,0.06)", border: "1px solid rgba(63,185,80,0.15)", "border-radius": "8px" }}>
-                            <span style={{ color: "#3fb950", "font-size": "8px" }}>{"\u25CF"}</span>
-                            <a href={route.url} class="mono" style={{ flex: "1", "font-size": "13px", color: "#58a6ff", "text-decoration": "none" }} title={t("Open {url}", { url: route.url })}
-                              onClick={(e) => { e.preventDefault(); void shellOpen(route.url); }}>{route.hostname}</a>
-                            <span style={{ color: "#6e7681", "font-size": "11px" }}>:{route.port}</span>
-                            <button type="button" class="btn btn-sm" onClick={() => void shellOpen(route.url)}>{t("Open")}</button>
-                            <button type="button" class="action-icon" style={{ color: "#f85149", "flex-shrink": "0" }} onClick={() => handleUnexpose(route.hostname)} title={t("Remove route")}>
-                              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
-                            </button>
-                          </div>
-                        )}
-                      </For>
-                    </div>
-                  </div>
-                </Show>
-
-                {/* Add new route form */}
-                <Show when={exposeExistingRoutes().length > 0}>
-                  <div style={{ "border-top": "1px solid #21262d", "padding-top": "16px", "margin-bottom": "8px" }}>
-                    <label class="form-label" style={{ "font-size": "13px", "font-weight": "600" }}>{t("Add another route")}</label>
-                  </div>
-                </Show>
-                <div class="form-group">
-                  <label class="form-label">{t("Hostname")} <span style={{ color: "#f85149" }}>*</span></label>
-                  <div style={{ display: "flex", "align-items": "center", gap: "4px" }}>
-                    <input
-                      class="form-input"
-                      type="text"
-                      placeholder={EXAMPLE_NAME}
-                      value={exposeHostname()}
-                      onInput={(e) => setExposeHostname(e.currentTarget.value)}
-                      autofocus
-                      style={{ flex: "1" }}
-                    />
-                    <span style={{ color: "#8b949e", "font-size": "13px" }}>.{exposeDomain()}</span>
+        <Modal onClose={() => setExposeContainer(null)} title={t("Expose via gateway")} raw>
+          <form onSubmit={handleExpose}>
+            <div class="modal-body">
+              {/* Existing routes for this container */}
+              <Show when={exposeExistingRoutes().length > 0}>
+                <div style={{ "margin-bottom": "16px" }}>
+                  <label class="form-label">{t("Active routes")}</label>
+                  <div style={{ display: "flex", "flex-direction": "column", gap: "6px" }}>
+                    <For each={exposeExistingRoutes()}>
+                      {(route) => (
+                        <div style={{ display: "flex", "align-items": "center", gap: "8px", padding: "8px 12px", background: "rgba(63,185,80,0.06)", border: "1px solid rgba(63,185,80,0.15)", "border-radius": "8px" }}>
+                          <span style={{ color: "#3fb950", "font-size": "8px" }}>{"\u25CF"}</span>
+                          <a href={route.url} class="mono" style={{ flex: "1", "font-size": "13px", color: "#58a6ff", "text-decoration": "none" }} title={t("Open {url}", { url: route.url })}
+                            onClick={(e) => { e.preventDefault(); void shellOpen(route.url); }}>{route.hostname}</a>
+                          <span style={{ color: "#6e7681", "font-size": "11px" }}>:{route.port}</span>
+                          <button type="button" class="btn btn-sm" onClick={() => void shellOpen(route.url)}>{t("Open")}</button>
+                          <button type="button" class="action-icon" style={{ color: "#f85149", "flex-shrink": "0" }} onClick={() => handleUnexpose(route.hostname)} title={t("Remove route")}>
+                            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
+                          </button>
+                        </div>
+                      )}
+                    </For>
                   </div>
                 </div>
-                <div class="form-group">
-                  <label class="form-label">{t("Container port")} <span style={{ color: "#f85149" }}>*</span></label>
-                  <Show when={exposeContainer()!.ports.length > 0}>
-                    <div style={{ display: "flex", gap: "6px", "flex-wrap": "wrap", "margin-bottom": "8px" }}>
-                      <For each={[...new Set(exposeContainer()!.ports.map((p) => p.container_port))]}>
-                        {(port) => (
-                          <button
-                            type="button"
-                            onClick={() => setExposePort(String(port))}
-                            style={{
-                              padding: "4px 12px",
-                              "border-radius": "12px",
-                              border: `1px solid ${exposePort() === String(port) ? "#58a6ff" : "rgba(255,255,255,0.1)"}`,
-                              background: exposePort() === String(port) ? "rgba(88,166,255,0.15)" : "rgba(255,255,255,0.04)",
-                              color: exposePort() === String(port) ? "#58a6ff" : "#8b949e",
-                              "font-size": "12px",
-                              "font-family": "monospace",
-                              cursor: "pointer",
-                              transition: "all 0.15s",
-                            }}
-                          >
-                            :{port}
-                          </button>
-                        )}
-                      </For>
-                    </div>
-                  </Show>
+              </Show>
+
+              {/* Add new route form */}
+              <Show when={exposeExistingRoutes().length > 0}>
+                <div style={{ "border-top": "1px solid #21262d", "padding-top": "16px", "margin-bottom": "8px" }}>
+                  <label class="form-label" style={{ "font-size": "13px", "font-weight": "600" }}>{t("Add another route")}</label>
+                </div>
+              </Show>
+              <div class="form-group">
+                <label class="form-label">{t("Hostname")} <span style={{ color: "#f85149" }}>*</span></label>
+                <div style={{ display: "flex", "align-items": "center", gap: "4px" }}>
                   <input
                     class="form-input"
-                    type="number"
-                    value={exposePort()}
-                    onInput={(e) => setExposePort(e.currentTarget.value)}
-                    min="1"
-                    max="65535"
-                    placeholder="8080"
+                    type="text"
+                    placeholder={EXAMPLE_NAME}
+                    value={exposeHostname()}
+                    onInput={(e) => setExposeHostname(e.currentTarget.value)}
+                    autofocus
+                    style={{ flex: "1" }}
                   />
-                  <p style={{ "font-size": "11px", color: "#6e7681", "margin-top": "4px" }}>{t("The port your app listens on inside the container")}</p>
+                  <span style={{ color: "#8b949e", "font-size": "13px" }}>.{exposeDomain()}</span>
                 </div>
-                <Show when={exposeHostname().trim()}>
-                  <div style={{ "font-size": "12px", color: "#8b949e", "margin-top": "8px" }}>
-                    <T text="URL: {url}" url={<span class="mono" style={{ color: "#58a6ff" }}>https://{exposeHostname().includes(".") ? exposeHostname() : `${exposeHostname()}.${exposeDomain()}`}</span>} />
+              </div>
+              <div class="form-group">
+                <label class="form-label">{t("Container port")} <span style={{ color: "#f85149" }}>*</span></label>
+                <Show when={exposeContainer()!.ports.length > 0}>
+                  <div style={{ display: "flex", gap: "6px", "flex-wrap": "wrap", "margin-bottom": "8px" }}>
+                    <For each={[...new Set(exposeContainer()!.ports.map((p) => p.container_port))]}>
+                      {(port) => (
+                        <button
+                          type="button"
+                          onClick={() => setExposePort(String(port))}
+                          style={{
+                            padding: "4px 12px",
+                            "border-radius": "12px",
+                            border: `1px solid ${exposePort() === String(port) ? "#58a6ff" : "rgba(255,255,255,0.1)"}`,
+                            background: exposePort() === String(port) ? "rgba(88,166,255,0.15)" : "rgba(255,255,255,0.04)",
+                            color: exposePort() === String(port) ? "#58a6ff" : "#8b949e",
+                            "font-size": "12px",
+                            "font-family": "monospace",
+                            cursor: "pointer",
+                            transition: "all 0.15s",
+                          }}
+                        >
+                          :{port}
+                        </button>
+                      )}
+                    </For>
                   </div>
                 </Show>
+                <input
+                  class="form-input"
+                  type="number"
+                  value={exposePort()}
+                  onInput={(e) => setExposePort(e.currentTarget.value)}
+                  min="1"
+                  max="65535"
+                  placeholder="8080"
+                />
+                <p style={{ "font-size": "11px", color: "#6e7681", "margin-top": "4px" }}>{t("The port your app listens on inside the container")}</p>
               </div>
-              <div class="modal-footer">
-                <button type="button" class="btn" onClick={() => setExposeContainer(null)} disabled={exposing()}>{t("Close")}</button>
-                <button type="submit" class="btn btn-primary" disabled={exposing() || !exposeHostname().trim()}>
-                  {exposing() ? t("Exposing...") : t("Add route")}
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
+              <Show when={exposeHostname().trim()}>
+                <div style={{ "font-size": "12px", color: "#8b949e", "margin-top": "8px" }}>
+                  <T text="URL: {url}" url={<span class="mono" style={{ color: "#58a6ff" }}>https://{exposeHostname().includes(".") ? exposeHostname() : `${exposeHostname()}.${exposeDomain()}`}</span>} />
+                </div>
+              </Show>
+            </div>
+            <div class="modal-footer">
+              <button type="button" class="btn" onClick={() => setExposeContainer(null)} disabled={exposing()}>{t("Close")}</button>
+              <button type="submit" class="btn btn-primary" disabled={exposing() || !exposeHostname().trim()}>
+                {exposing() ? t("Exposing...") : t("Add route")}
+              </button>
+            </div>
+          </form>
+        </Modal>
       </Show>
     </div>
   );
