@@ -3,6 +3,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import type { EnvironmentStatus, HealthCheck, MachineInfo, SystemHealth } from "../lib/types";
 import { useRefresh } from "../lib/useRefresh";
+import { useHealth } from "../lib/healthStore";
 import { formatBytes } from "../lib/format";
 import { showToast } from "../components/Toast";
 import { confirm, confirmDanger } from "../components/ConfirmDialog";
@@ -52,8 +53,10 @@ export default function EnvironmentPage() {
     if (logRef) logRef.scrollTop = logRef.scrollHeight;
   });
 
-  const refresh = async () => {
-    setLoading(true);
+  // `quiet`: refresh what's shown without the loading state, for the
+  // updates below.
+  const refresh = async (quiet = false) => {
+    if (!quiet) setLoading(true);
     try {
       const [envRes, machineRes, healthRes, ddRes] = await Promise.allSettled([
         invoke("env_status"),
@@ -81,7 +84,37 @@ export default function EnvironmentPage() {
     }
   };
 
-  useRefresh(refresh);
+  useRefresh(() => void refresh());
+
+  // The title bar and status bar read the app's shared health poll. This
+  // page's checks were read once, so after a restart the header could say
+  // Running while the page still showed the engine starting and the VM
+  // "Broken". Follow the shared poll: when it sees the engine come up or go
+  // away, read the checks again; and while the engine isn't connected,
+  // read them every few seconds.
+  const { health: sharedHealth } = useHealth();
+  const startingIn = (h: SystemHealth | null | undefined) =>
+    !!h?.warnings?.some((w) => w.startsWith("Orca's engine is starting"));
+  let quietRefreshing = false;
+  const quietRefresh = async () => {
+    if (quietRefreshing || loading() || actionRunning()) return;
+    quietRefreshing = true;
+    try { await refresh(true); } finally { quietRefreshing = false; }
+  };
+  createEffect(() => {
+    const shared = sharedHealth();
+    const mine = health();
+    if (!shared || !mine) return;
+    if (shared.docker_connected !== mine.docker_connected || startingIn(shared) !== startingIn(mine)) {
+      void quietRefresh();
+    }
+  });
+  onMount(() => {
+    const timer = setInterval(() => {
+      if (health() && health()!.docker_connected !== true) void quietRefresh();
+    }, 5000);
+    onCleanup(() => clearInterval(timer));
+  });
 
   const runFix = async (action: string, checkName: string) => {
     // Destructive actions are confirmed here (not at each call site) so every
@@ -212,7 +245,7 @@ export default function EnvironmentPage() {
     mouseDownOnOverlay = false;
   };
 
-  onMount(refresh);
+  onMount(() => void refresh());
 
   const statusColor = (check: HealthCheck) => {
     switch (check.status) {
@@ -367,7 +400,7 @@ export default function EnvironmentPage() {
           <button class="btn" onClick={runDiagnose}>
             {t("Diagnose")}
           </button>
-          <button class="btn" onClick={refresh} disabled={loading()}>
+          <button class="btn" onClick={() => void refresh()} disabled={loading()}>
             {loading() ? t("Checking...") : t("Re-check")}
           </button>
         </div>
@@ -395,9 +428,9 @@ export default function EnvironmentPage() {
         {(s) => (
           <div>
             {/* Docker Desktop's things (and on Windows an earlier Orca's Docker), until brought over or left */}
-            <DockerDesktopMove onSetup={() => runFix(setupAction(), msg("Docker Setup"))} onMoved={refresh} />
+            <DockerDesktopMove onSetup={() => runFix(setupAction(), msg("Docker Setup"))} onMoved={() => void refresh()} />
             <Show when={isWindows()}>
-              <DockerDesktopMove from="earlier" onSetup={() => runFix(setupAction(), msg("Docker Setup"))} onMoved={refresh} />
+              <DockerDesktopMove from="earlier" onSetup={() => runFix(setupAction(), msg("Docker Setup"))} onMoved={() => void refresh()} />
             </Show>
 
             {/* === READY STATE — only show when daemon can actually reach Docker === */}

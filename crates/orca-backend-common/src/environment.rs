@@ -2406,7 +2406,59 @@ async fn check_nvidia_gpu() -> HealthCheck {
 /// Run all environment checks for the current platform. On macOS
 /// `other_engine` is the socket of an engine picked instead of Orca's VM;
 /// either way Docker Desktop's engine doesn't count, as Orca never uses it.
-pub async fn check_environment(other_engine: Option<&str>) -> EnvironmentStatus {
+/// What the Docker Runtime check says about Orca's Lima VM when its Docker
+/// doesn't answer.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum LimaDown {
+    /// Orca is starting the VM, or a boot is underway: wait, nothing to fix.
+    Starting,
+    /// An old base that's unreachable: Repair restarts the same base.
+    Recreate,
+    /// Running, but Linux in it stopped at a boot prompt.
+    Rescue,
+    Repair,
+}
+
+/// Classify a Lima VM whose Docker doesn't answer. `status` is what
+/// `limactl list` says; Lima reports "Broken" for a VM whose host agent it
+/// can't reach yet, which is also how a VM looks while it boots after a Mac
+/// restart. So while the daemon is still starting the engine
+/// (`engine_starting`), or a host agent runs for a VM that isn't Running
+/// yet (`host_agent`), the VM is starting, not broken: a boot stuck at a
+/// prompt is the one exception.
+pub fn classify_lima_down(status: &str, engine_starting: bool, host_agent: bool, stale_base: bool, boot_stuck: bool) -> LimaDown {
+    let stuck = status == "Running" && boot_stuck;
+    if engine_starting && !stuck {
+        return LimaDown::Starting;
+    }
+    if stale_base {
+        return LimaDown::Recreate;
+    }
+    if stuck {
+        return LimaDown::Rescue;
+    }
+    if host_agent && status != "Running" {
+        return LimaDown::Starting;
+    }
+    LimaDown::Repair
+}
+
+/// A boot that began in the last five minutes and whose host agent still
+/// runs. Older than that, a host agent with no running VM is stuck, and
+/// Repair is the answer.
+fn boot_underway(vm: &str) -> bool {
+    let recent = std::fs::metadata(orca_core::vm_boot::vm_dir(vm).join("ha.pid"))
+        .and_then(|m| m.modified())
+        .ok()
+        .and_then(|t| t.elapsed().ok())
+        .is_some_and(|age| age < std::time::Duration::from_secs(300));
+    recent && orca_core::vm_boot::host_agent_running(vm)
+}
+
+/// The environment checks. `engine_starting`: the daemon is still bringing
+/// its engine up (after a restart, its VM can take minutes), so a VM that
+/// doesn't answer yet is starting rather than broken.
+pub async fn check_environment(other_engine: Option<&str>, engine_starting: bool) -> EnvironmentStatus {
     let platform = detect_platform();
     let mut checks = Vec::new();
 
@@ -2561,10 +2613,30 @@ pub async fn check_environment(other_engine: Option<&str>) -> EnvironmentStatus 
                     });
 
                 if let Some((vm, status)) = lima_vm_status {
+                    let boot_stuck =
+                        status == "Running" && stale_base_vm.is_none() && lima_boot_stuck(&vm).await;
+                    let kind = classify_lima_down(
+                        &status,
+                        engine_starting,
+                        boot_underway(&vm),
+                        stale_base_vm.is_some(),
+                        boot_stuck,
+                    );
+                    if kind == LimaDown::Starting {
+                        checks.push(HealthCheck {
+                            name: "Docker Runtime".to_string(),
+                            description: format!(
+                                "Orca's VM '{vm}' is starting. After a restart it can take a few \
+                                 minutes; Orca connects by itself when Docker answers."
+                            ),
+                            status: CheckStatus::Warning,
+                            fix_action: None,
+                            details: Some(format!("Lima reports the VM as {status} while it boots.")),
+                        });
+                    } else if kind == LimaDown::Recreate {
                     // An old-base VM that's unreachable is the NetBird case:
                     // Repair just restarts the same broken base and won't help.
                     // Steer straight to Recreate (which rebuilds on 26.04+vsock).
-                    if stale_base_vm.is_some() {
                         checks.push(HealthCheck {
                             name: "Docker Runtime".to_string(),
                             description: format!(
@@ -2581,7 +2653,7 @@ pub async fn check_environment(other_engine: Option<&str>) -> EnvironmentStatus 
                                     .to_string(),
                             ),
                         });
-                    } else if status == "Running" && lima_boot_stuck(&vm).await {
+                    } else if kind == LimaDown::Rescue {
                         // Restarting won't help a VM that stops at the same
                         // prompt on every boot: Rescue checks its disk.
                         let console = orca_core::vm_boot::console_tail(&vm, 12).unwrap_or_default();
@@ -3436,6 +3508,23 @@ async fn get_gpu_info() -> Option<GpuInfo> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_vm_that_is_booting_is_starting_not_broken() {
+        use LimaDown::*;
+        // After a Mac restart: Lima says Broken while the daemon brings it up.
+        assert_eq!(classify_lima_down("Broken", true, false, false, false), Starting);
+        assert_eq!(classify_lima_down("Stopped", true, false, true, false), Starting);
+        // A boot underway (its host agent runs) that the daemon didn't start.
+        assert_eq!(classify_lima_down("Broken", false, true, false, false), Starting);
+        // A boot stuck at a prompt needs Rescue, even while starting.
+        assert_eq!(classify_lima_down("Running", true, true, false, true), Rescue);
+        assert_eq!(classify_lima_down("Running", false, true, false, true), Rescue);
+        // Once the daemon gave up: what it was before.
+        assert_eq!(classify_lima_down("Broken", false, false, false, false), Repair);
+        assert_eq!(classify_lima_down("Running", false, true, false, false), Repair);
+        assert_eq!(classify_lima_down("Broken", false, false, true, false), Recreate);
+    }
 
     #[cfg(unix)]
     #[test]

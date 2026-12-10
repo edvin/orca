@@ -4482,7 +4482,9 @@ async fn handle_k8s_pod_terminal(socket: WebSocket, namespace: String, name: Str
 // --- Environment ---
 
 async fn env_status(State(state): State<Arc<AppState>>) -> Result<impl IntoResponse, ApiError> {
-    let status = orca_backend_common::environment::check_environment(other_engine(&state).await.as_deref()).await;
+    let starting = state.engine_starting.load(std::sync::atomic::Ordering::Relaxed);
+    let status =
+        orca_backend_common::environment::check_environment(other_engine(&state).await.as_deref(), starting).await;
     Ok(Json(status))
 }
 
