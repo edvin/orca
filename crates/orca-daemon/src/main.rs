@@ -10,6 +10,7 @@ use tracing_subscriber::EnvFilter;
 mod agent;
 mod api;
 mod build_manager;
+mod config_api;
 mod cron_expr;
 mod databases;
 mod desktop;

@@ -26,6 +26,7 @@
 // enumerated set above.
 
 mod commands;
+mod config_write;
 mod daemon;
 mod tray;
 

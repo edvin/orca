@@ -249,6 +249,7 @@ pub fn routes() -> Router<Arc<AppState>> {
         .merge(crate::dev::routes())
         .merge(crate::workspace::routes())
         .merge(crate::databases::routes())
+        .merge(crate::config_api::routes())
         .merge(crate::update::routes())
         .merge(engine_routes())
         .route("/health", get(health))

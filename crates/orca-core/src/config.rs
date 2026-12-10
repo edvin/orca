@@ -7,6 +7,12 @@ use serde::{Deserialize, Serialize};
 
 use crate::machine::MachineConfig;
 
+mod patch;
+mod sync;
+
+pub use patch::{ConfigPatch, RemoteHostChange, SETTABLE_KEYS};
+pub use sync::{CURRENT_SCHEMA_VERSION, ConfigLock};
+
 /// A remote orca-daemon host.
 /// The token is stored as is in the config file, which only its owner can
 /// read (mode 0600), like the daemon's own API token.
@@ -116,6 +122,15 @@ impl KubernetesRuntime {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(default)]
 pub struct OrcaConfig {
+    /// The file's format version. Older files (no field: 0) are migrated
+    /// when loaded, and copied to `config.json.bak-<version>` before the
+    /// first write that replaces them.
+    #[serde(default = "sync::legacy_schema_version")]
+    pub schema_version: u32,
+    /// What this copy was loaded as, to merge with changes other processes
+    /// made to the file since (see `sync`). Not part of the file.
+    #[serde(skip)]
+    disk: sync::DiskState,
     /// Where Orca stores its data (VMs, caches, etc).
     pub data_dir: PathBuf,
     /// Default machine configuration for new machines.
@@ -931,6 +946,8 @@ impl Default for OrcaConfig {
             .join("orca");
 
         Self {
+            schema_version: CURRENT_SCHEMA_VERSION,
+            disk: sync::DiskState::default(),
             data_dir,
             default_machine: MachineConfig::default(),
             start_on_login: true,
@@ -982,32 +999,20 @@ impl OrcaConfig {
             .join("config.json")
     }
 
-    /// Maximum permitted config file size. A hostile or corrupted config
-    /// several gigabytes in size would otherwise OOM the daemon on startup.
-    /// Real configs are a few KB.
-    const MAX_CONFIG_BYTES: u64 = 8 * 1024 * 1024;
-
     /// Load config from disk. Returns an error on parse failure so callers
     /// cannot accidentally overwrite a corrupt-but-recoverable file with
     /// defaults. Use [`load_or_default`] for callers that explicitly want
     /// defaults on missing-or-broken.
     pub fn load() -> anyhow::Result<Self> {
-        let path = Self::config_path();
-        if !path.exists() {
-            return Ok(Self::default());
+        Self::load_from(&Self::config_path())
+    }
+
+    /// [`load`] from a given file.
+    pub fn load_from(path: &std::path::Path) -> anyhow::Result<Self> {
+        let cfg = sync::load(path)?;
+        if path.exists() {
+            Self::warn_insecure_perms(path);
         }
-        let md = std::fs::metadata(&path)?;
-        if md.len() > Self::MAX_CONFIG_BYTES {
-            anyhow::bail!(
-                "config file {} is suspiciously large ({} bytes); refusing to load",
-                path.display(),
-                md.len()
-            );
-        }
-        let contents = std::fs::read_to_string(&path)?;
-        let cfg: Self = serde_json::from_str(&contents)
-            .map_err(|e| anyhow::anyhow!("config at {} is not valid JSON: {e}", path.display()))?;
-        Self::warn_insecure_perms(&path);
         Ok(cfg)
     }
 
@@ -1050,20 +1055,17 @@ impl OrcaConfig {
     /// a reference to the token.
     ///
     /// Treats `Some("")` as missing so a disk-side empty string cannot slip
-    /// past this guard. Takes an advisory file lock on the config dir for
-    /// the duration of the check to serialize cross-process first-boot
-    /// token-generation races.
+    /// past this guard. Holds the config lock for the duration of the check
+    /// to serialize cross-process first-boot token-generation races.
     pub fn ensure_token(&mut self) -> anyhow::Result<&str> {
-        // Serialize concurrent ensure_token() callers (e.g. simultaneous
-        // daemon and CLI first-boot) so only one generates a token.
-        let lock = Self::acquire_save_lock()?;
+        let path = Self::config_path();
+        let lock = ConfigLock::acquire(&path)?;
         if self.api_token.as_deref().is_none_or(str::is_empty) {
             let token = generate_random_token()?;
             self.api_token = Some(token);
-            // Must use the locked variant — re-acquiring `.config.lock` on a
-            // second FD would deadlock: flock(2) on Linux tracks the open
-            // file description, not the process, so our own held FD blocks us.
-            self.save_with_lock(&lock)?;
+            // The locked variant: taking the lock again on a second FD would
+            // deadlock (flock(2) tracks the open file description).
+            sync::save_locked(self, &path, &lock)?;
         }
         self.api_token
             .as_deref()
@@ -1113,110 +1115,37 @@ impl OrcaConfig {
         })
     }
 
-    /// Acquire an exclusive advisory file lock on a sidecar `.lock` file
-    /// inside the config dir, for the duration of any mutation. The returned
-    /// guard releases the lock on drop.
-    fn acquire_save_lock() -> anyhow::Result<SaveLock> {
-        let path = Self::config_path();
-        let parent = path
-            .parent()
-            .ok_or_else(|| anyhow::anyhow!("invalid config path: no parent"))?;
-        std::fs::create_dir_all(parent)?;
-        let lock_path = parent.join(".config.lock");
-        let file = std::fs::OpenOptions::new()
-            .create(true)
-            .read(true)
-            .write(true)
-            .truncate(false)
-            .open(&lock_path)?;
-        use fs2::FileExt;
-        file.lock_exclusive()
-            .map_err(|e| anyhow::anyhow!("failed to acquire config lock: {e}"))?;
-        Ok(SaveLock { file })
-    }
-
-    /// Persist the config atomically: write to a temp file alongside the target,
-    /// fsync it, set 0600 perms on Unix, then rename over the destination.
-    /// This prevents truncation/corruption if the process is killed mid-write
-    /// and reduces the window for concurrent-writer lost updates.
+    /// Persist the config: under the config lock, re-read the file and
+    /// merge in what other processes changed since this copy was loaded
+    /// (see `sync`), then write atomically (temp file, fsync, rename).
     pub fn save(&self) -> anyhow::Result<()> {
-        // Exclusive advisory lock serializes concurrent writers (including
-        // across processes like daemon + CLI).
-        let lock = Self::acquire_save_lock()?;
-        self.save_with_lock(&lock)
+        self.save_to(&Self::config_path())
     }
 
-    /// Internal save path used when the caller already holds a `SaveLock`.
-    /// Must never call `acquire_save_lock` — re-entering the flock on a new
-    /// FD from the same process would block forever on Linux.
-    fn save_with_lock(&self, _lock: &SaveLock) -> anyhow::Result<()> {
-        let path = Self::config_path();
-        if let Some(parent) = path.parent() {
-            std::fs::create_dir_all(parent)?;
-        }
-        let contents = serde_json::to_string_pretty(self)?;
-
-        // Write to a unique temp file in the same directory so rename is atomic.
-        let parent = path
-            .parent()
-            .ok_or_else(|| anyhow::anyhow!("invalid config path: no parent"))?;
-        let mut rng_bytes = [0u8; 8];
-        getrandom::getrandom(&mut rng_bytes)
-            .map_err(|e| anyhow::anyhow!("failed to read OS RNG for temp suffix: {e}"))?;
-        let suffix: String = rng_bytes.iter().map(|b| format!("{b:02x}")).collect();
-        let tmp_path = parent.join(format!(
-            ".{}.tmp.{}",
-            path.file_name().and_then(|n| n.to_str()).unwrap_or("config.json"),
-            suffix
-        ));
-
-        // Open with create_new (O_EXCL) so we never follow symlinks.
-        let mut opts = std::fs::OpenOptions::new();
-        opts.write(true).create_new(true);
-        #[cfg(unix)]
-        {
-            use std::os::unix::fs::OpenOptionsExt;
-            opts.mode(0o600);
-        }
-        let mut f = opts.open(&tmp_path)?;
-        use std::io::Write;
-        f.write_all(contents.as_bytes())?;
-        f.sync_all()?;
-        drop(f);
-
-        #[cfg(unix)]
-        {
-            use std::os::unix::fs::PermissionsExt;
-            if let Err(e) = std::fs::set_permissions(&tmp_path, std::fs::Permissions::from_mode(0o600)) {
-                tracing::warn!("failed to set 0600 on {}: {}", tmp_path.display(), e);
-            }
-        }
-
-        if let Err(e) = std::fs::rename(&tmp_path, &path) {
-            let _ = std::fs::remove_file(&tmp_path);
-            return Err(e.into());
-        }
-
-        // Fsync the parent directory on Unix so the rename is durable after
-        // a crash. Windows doesn't expose this and doesn't need it.
-        #[cfg(unix)]
-        {
-            if let Some(parent) = path.parent()
-                && let Ok(dir) = std::fs::File::open(parent)
-            {
-                let _ = dir.sync_all();
-            }
-        }
-
-        Ok(())
+    /// [`save`] to a given file.
+    pub fn save_to(&self, path: &std::path::Path) -> anyhow::Result<()> {
+        let lock = ConfigLock::acquire(path)?;
+        sync::save_locked(self, path, &lock)
     }
-}
 
-/// RAII guard for the config save lock. Holds the exclusive file lock for
-/// its lifetime; the lock is released when the inner file handle is dropped.
-struct SaveLock {
-    #[allow(dead_code)]
-    file: std::fs::File,
+    /// Change the config file on disk: under the lock, load it fresh, apply
+    /// `change`, and save. For processes that don't hold the config in
+    /// memory (the CLI, the app) when the daemon isn't there to do it.
+    pub fn update<T>(change: impl FnOnce(&mut Self) -> anyhow::Result<T>) -> anyhow::Result<T> {
+        Self::update_at(&Self::config_path(), change)
+    }
+
+    /// [`update`] for a given file.
+    pub fn update_at<T>(
+        path: &std::path::Path,
+        change: impl FnOnce(&mut Self) -> anyhow::Result<T>,
+    ) -> anyhow::Result<T> {
+        let lock = ConfigLock::acquire(path)?;
+        let mut cfg = Self::load_from(path)?;
+        let out = change(&mut cfg)?;
+        sync::save_locked(&cfg, path, &lock)?;
+        Ok(out)
+    }
 }
 
 #[cfg(test)]

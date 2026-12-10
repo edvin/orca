@@ -2,6 +2,7 @@ use clap::{Args, Parser, Subcommand};
 use serde::Serialize;
 
 mod client;
+mod config_write;
 mod dev;
 mod mcp;
 mod workspace;
@@ -508,7 +509,7 @@ async fn main() -> anyhow::Result<()> {
             Some(McpAction::Status) => mcp::manage("status", None),
         };
     }
-    let client = client::DaemonClient::new(cli.daemon_url.trim_end_matches('/'), cli.token)?;
+    let client = client::DaemonClient::new(cli.daemon_url.trim_end_matches('/'), cli.token.clone())?;
 
     match cli.command {
         Commands::Status { all, json } => {
@@ -593,9 +594,9 @@ async fn main() -> anyhow::Result<()> {
         Commands::Deploy { path, template } => cmd_deploy(&client, path, template).await?,
         Commands::Config { action } => match action {
             ConfigAction::Export { include_secrets } => cmd_config_export(include_secrets)?,
-            ConfigAction::Import { file } => cmd_config_import(&file)?,
+            ConfigAction::Import { file } => cmd_config_import(&cli.daemon_url, cli.token, &file).await?,
             ConfigAction::Get { key } => cmd_config_get(&key)?,
-            ConfigAction::Set { key, value } => cmd_config_set(&key, &value)?,
+            ConfigAction::Set { key, value } => cmd_config_set(&cli.daemon_url, cli.token, &key, &value).await?,
         },
     }
 
@@ -1250,27 +1251,24 @@ fn cmd_config_export(include_secrets: bool) -> anyhow::Result<()> {
     Ok(())
 }
 
-fn cmd_config_import(file: &str) -> anyhow::Result<()> {
+async fn cmd_config_import(daemon_url: &str, token: Option<String>, file: &str) -> anyhow::Result<()> {
     let contents = std::fs::read_to_string(file).map_err(|e| anyhow::anyhow!("failed to read '{}': {}", file, e))?;
     let import: serde_yaml::Value = serde_yaml::from_str(&contents)?;
 
-    let mut config = orca_core::config::OrcaConfig::load()?;
-
+    let mut patch = orca_core::config::ConfigPatch::default();
     if let Some(gw) = import.get("gateway") {
         if let Some(domain) = gw.get("domain").and_then(|v| v.as_str()) {
-            config.gateway.domain = domain.to_string();
+            patch.set.insert("gateway.domain".into(), domain.into());
         }
         if let Some(port) = gw.get("http_port").and_then(|v| v.as_u64()) {
-            config.gateway.http_port = port as u16;
+            patch.set.insert("gateway.http_port".into(), port.into());
         }
         if let Some(port) = gw.get("https_port").and_then(|v| v.as_u64()) {
-            config.gateway.https_port = port as u16;
+            patch.set.insert("gateway.https_port".into(), port.into());
         }
         if let Some(mode) = gw.get("tls_mode").and_then(|v| v.as_str()) {
-            config.gateway.tls_mode = match mode {
-                "custom" => orca_core::config::GatewayTlsMode::Custom,
-                _ => orca_core::config::GatewayTlsMode::OrcaCa,
-            };
+            let mode = if mode == "custom" { "custom" } else { "orca_ca" };
+            patch.set.insert("gateway.tls_mode".into(), mode.into());
         }
         if let Some(routes) = gw.get("routes").and_then(|v| v.as_sequence()) {
             let mut new_routes = Vec::new();
@@ -1298,11 +1296,15 @@ fn cmd_config_import(file: &str) -> anyhow::Result<()> {
                     });
                 }
             }
-            config.gateway.routes = new_routes;
+            patch
+                .set
+                .insert("gateway.routes".into(), serde_json::to_value(new_routes)?);
         }
     }
 
-    config.save()?;
+    if !patch.is_empty() {
+        config_write::apply(daemon_url, token, patch).await?;
+    }
     println!("Configuration imported from '{file}'.");
     Ok(())
 }
@@ -1330,32 +1332,20 @@ fn cmd_config_get(key: &str) -> anyhow::Result<()> {
     Ok(())
 }
 
-fn cmd_config_set(key: &str, value: &str) -> anyhow::Result<()> {
-    let mut config = orca_core::config::OrcaConfig::load()?;
-
-    match key {
-        "gateway.domain" => config.gateway.domain = value.to_string(),
-        "gateway.http_port" => {
-            config.gateway.http_port = value.parse().map_err(|_| anyhow::anyhow!("invalid port: {value}"))?;
-        }
-        "gateway.https_port" => {
-            config.gateway.https_port = value.parse().map_err(|_| anyhow::anyhow!("invalid port: {value}"))?;
-        }
-        "gateway.tls_mode" => {
-            config.gateway.tls_mode = match value {
-                "custom" => orca_core::config::GatewayTlsMode::Custom,
-                "orca_ca" => orca_core::config::GatewayTlsMode::OrcaCa,
-                _ => anyhow::bail!("invalid tls_mode: {value} (expected 'orca_ca' or 'custom')"),
-            };
-        }
-        _ => {
-            eprintln!("Unknown key: {key}");
-            eprintln!("Valid keys: gateway.domain, gateway.http_port, gateway.https_port, gateway.tls_mode");
-            std::process::exit(1);
-        }
+async fn cmd_config_set(daemon_url: &str, token: Option<String>, key: &str, value: &str) -> anyhow::Result<()> {
+    const KEYS: &[&str] = &[
+        "gateway.domain",
+        "gateway.http_port",
+        "gateway.https_port",
+        "gateway.tls_mode",
+    ];
+    if !KEYS.contains(&key) {
+        eprintln!("Unknown key: {key}");
+        eprintln!("Valid keys: {}", KEYS.join(", "));
+        std::process::exit(1);
     }
-
-    config.save()?;
+    let patch = orca_core::config::ConfigPatch::set(key, value);
+    config_write::apply(daemon_url, token, patch).await?;
     println!("{key} = {value}");
     Ok(())
 }

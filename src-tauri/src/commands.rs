@@ -4093,7 +4093,6 @@ pub async fn add_remote_host(
     tls_verify: bool,
     tags: Option<Vec<String>>,
 ) -> Result<serde_json::Value, String> {
-    let mut config = orca_core::config::OrcaConfig::load().map_err(|e| format!("{e}"))?;
     // Generate a unique ID from timestamp + simple hash
     let now = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
@@ -4101,15 +4100,18 @@ pub async fn add_remote_host(
     let id = format!("{:x}{:04x}", now.as_millis(), now.subsec_nanos() & 0xFFFF);
     // Normalize URL: store just scheme://host:port (daemon_url() appends /api/v1)
     let url = normalize_daemon_url(&url);
-    config.remote_hosts.push(orca_core::config::RemoteHost {
-        id: id.clone(),
-        name,
-        url,
-        token,
-        tls_verify,
-        tags: tags.unwrap_or_default(),
-    });
-    config.save().map_err(|e| format!("{e}"))?;
+    crate::config_write::apply(orca_core::config::ConfigPatch {
+        upsert_remote_hosts: vec![orca_core::config::RemoteHostChange {
+            id: id.clone(),
+            name,
+            url,
+            token: Some(token),
+            tls_verify,
+            tags: Some(tags.unwrap_or_default()),
+        }],
+        ..Default::default()
+    })
+    .await?;
     Ok(serde_json::json!({ "id": id }))
 }
 
@@ -4122,36 +4124,31 @@ pub async fn update_remote_host(
     tls_verify: bool,
     tags: Option<Vec<String>>,
 ) -> Result<(), String> {
-    let mut config = orca_core::config::OrcaConfig::load().map_err(|e| format!("{e}"))?;
-    let original_url = {
-        let host = config
-            .remote_hosts
-            .iter()
-            .find(|h| h.id == id)
-            .ok_or("Host not found")?;
-        host.url.clone()
-    };
+    let config = orca_core::config::OrcaConfig::load().map_err(|e| format!("{e}"))?;
     let host = config
         .remote_hosts
-        .iter_mut()
+        .iter()
         .find(|h| h.id == id)
         .ok_or("Host not found")?;
+    let original_url = host.url.clone();
     // Normalize URL: store just scheme://host:port (daemon_url() appends /api/v1)
-    let url = normalize_daemon_url(&url);
-    host.name = name;
-    host.url = url;
+    let new_url = normalize_daemon_url(&url);
     // If token is "__KEEP__", preserve the existing token
-    if token != "__KEEP__" {
-        host.token = token;
-    }
-    host.tls_verify = tls_verify;
-    if let Some(t) = tags {
-        host.tags = t;
-    }
-    let new_url = host.url.clone();
-    let new_token = host.token.clone();
-    let new_tls = host.tls_verify;
-    config.save().map_err(|e| format!("{e}"))?;
+    let keep_token = token == "__KEEP__";
+    let new_token = if keep_token { host.token.clone() } else { token };
+    let new_tls = tls_verify;
+    crate::config_write::apply(orca_core::config::ConfigPatch {
+        upsert_remote_hosts: vec![orca_core::config::RemoteHostChange {
+            id,
+            name,
+            url: new_url.clone(),
+            token: (!keep_token).then(|| new_token.clone()),
+            tls_verify,
+            tags,
+        }],
+        ..Default::default()
+    })
+    .await?;
 
     // Only refresh the active-host override if THIS host is the one currently
     // active — compare by the pre-edit URL so changes to name/tags of an
@@ -4168,11 +4165,14 @@ pub async fn update_remote_host(
 
 #[tauri::command]
 pub async fn remove_remote_host(id: String) -> Result<(), String> {
-    let mut config = orca_core::config::OrcaConfig::load().map_err(|e| format!("{e}"))?;
+    let config = orca_core::config::OrcaConfig::load().map_err(|e| format!("{e}"))?;
     // Find the URL of the host being removed before we drop it
     let removed_url = config.remote_hosts.iter().find(|h| h.id == id).map(|h| h.url.clone());
-    config.remote_hosts.retain(|h| h.id != id);
-    config.save().map_err(|e| format!("{e}"))?;
+    crate::config_write::apply(orca_core::config::ConfigPatch {
+        remove_remote_hosts: vec![id],
+        ..Default::default()
+    })
+    .await?;
     // Only switch back to local if the removed host was the active one
     if let Some(removed_url) = removed_url {
         if let Ok(mut guard) = DAEMON_URL_OVERRIDE.write() {
