@@ -215,7 +215,7 @@ Each browser remembers these choices.
 
 The **⋯** beside a project's name (it shows when you point at the group) opens its details, out of the way until you want them:
 
-- **Start**, **Stop** and **Open in Orca**. These open Orca Desktop, which does the work: the page itself can't start or stop anything, so neither can any other website. Your browser asks once whether the page may open Orca.
+- **Start**, **Stop** and **Open in Orca**. These open Orca Desktop, which does the work: the page itself can't start or stop anything. Since any website could open the same link, Orca asks you before it starts or stops a project. Your browser asks once whether the page may open Orca.
 - The project's **database**, when Orca gives it one (see [Databases](/docs/databases/)), with its port on your computer.
 - Each of its **services**, running or not, with the address other containers reach it at (`shop-redis-1:6379`) and its port on your computer when it publishes one (`127.0.0.1:16379`).
 

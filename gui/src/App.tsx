@@ -310,8 +310,10 @@ export default function App() {
         case "app": {
           // orca://app?url=<address>&do=start|stop|open: the gateway's
           // landing page and its "isn't running" page.
-          // Any website can fire it, so stopping asks first, and a second
-          // start or stop of the same app while one runs is ignored.
+          // Any website can fire it, so starting and stopping ask first
+          // (starting runs the project's containers and its orca.yaml
+          // hooks), and a second start or stop of the same app while one
+          // runs is ignored.
           const target = parsed.searchParams.get("url");
           const action = parsed.searchParams.get("do") || "open";
           if (!target || !["start", "stop", "open"].includes(action)) break;
@@ -329,6 +331,11 @@ export default function App() {
               title: t("Stop {host}'s project?", { host: appHost }),
               message: t("A link asked Orca to stop the project that serves {host}.", { host: appHost }),
               confirmLabel: t("Stop project"),
+            })) break;
+            if (action === "start" && !await confirm({
+              title: t("Start {host}'s project?", { host: appHost }),
+              message: t("A link asked Orca to start the project that serves {host}. Starting it runs its containers and the hooks in its orca.yaml.", { host: appHost }),
+              confirmLabel: t("Start project"),
             })) break;
             if (verb) showToast(action === "start" ? t("Starting {host}…", { host: appHost }) : t("Stopping {host}…", { host: appHost }), "info");
             const res = await invoke("gateway_app_action", { url: target, action }) as { stack: string };
