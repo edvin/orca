@@ -1,0 +1,53 @@
+name: CI passed
+
+# Nothing is released from a commit CI hasn't passed. CI (build.yml) doesn't
+# run on tags, so this looks for its run on the tagged commit, from the push
+# to main or a pull request, and waits while it's still running. Called by
+# the workflows that publish on a tag (release.yml, daemon-package.yml).
+
+on:
+  workflow_call:
+
+permissions:
+  actions: read
+
+jobs:
+  ci-passed:
+    name: CI passed for ${{ github.sha }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - name: Wait for CI
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          # A tag pushed along with its commit can be here before CI's run
+          # is created: give it a few minutes before calling it missing.
+          for i in $(seq 1 110); do
+            runs=$(gh api "repos/$REPO/actions/workflows/build.yml/runs?head_sha=$SHA&per_page=50" --jq '.workflow_runs')
+            total=$(jq 'length' <<<"$runs")
+            passed=$(jq '[.[] | select(.status == "completed" and .conclusion == "success")] | length' <<<"$runs")
+            pending=$(jq '[.[] | select(.status != "completed")] | length' <<<"$runs")
+            if [ "$passed" -gt 0 ]; then
+              echo "CI passed for $SHA"
+              exit 0
+            fi
+            if [ "$pending" -gt 0 ] || { [ "$total" -eq 0 ] && [ "$i" -le 5 ]; }; then
+              echo "Waiting for CI on $SHA (runs: $total, running: $pending)"
+              sleep 60
+              continue
+            fi
+            if [ "$total" -eq 0 ]; then
+              echo "::error::CI has no run for $SHA. Push the commit to main (or a PR) and let CI pass before tagging it."
+            else
+              jq -r '.[] | "\(.html_url): \(.conclusion)"' <<<"$runs"
+              echo "::error::CI didn't pass for $SHA. Fix it, then tag a commit CI passed."
+            fi
+            exit 1
+          done
+          echo "::error::Timed out waiting for CI on $SHA"
+          exit 1

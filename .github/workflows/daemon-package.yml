@@ -10,9 +10,21 @@ on:
 
 permissions:
   contents: write
+  # For ci-passed.yml to read CI's runs.
+  actions: read
 
 jobs:
+  # A tag publishes to apt and the release only from a commit CI passed. A
+  # manual run publishes nothing (see the upload steps), so it doesn't wait.
+  ci-passed:
+    name: CI passed
+    if: startsWith(github.ref, 'refs/tags/')
+    uses: ./.github/workflows/ci-passed.yml
+
   build-deb:
+    needs: ci-passed
+    # Skipped on a manual run, which still builds.
+    if: ${{ !failure() && !cancelled() }}
     strategy:
       fail-fast: false
       matrix:

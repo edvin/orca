@@ -7,14 +7,22 @@ on:
 
 permissions:
   contents: write
+  # For ci-passed.yml to read CI's runs.
+  actions: read
 
 env:
   FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
   GH_TOKEN: ${{ github.token }}
 
 jobs:
+  # Nothing is released from a commit CI hasn't passed.
+  ci-passed:
+    name: CI passed
+    uses: ./.github/workflows/ci-passed.yml
+
   create-release:
     name: Create Release
+    needs: ci-passed
     runs-on: ubuntu-latest
     outputs:
       version: ${{ steps.version.outputs.version }}
