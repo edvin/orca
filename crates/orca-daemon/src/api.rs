@@ -208,6 +208,16 @@ pub async fn auth_middleware(
     Ok(response)
 }
 
+/// The daemon's HTTP service: the API under /api/v1, behind the auth check.
+/// `main` serves this; the tests below send requests to it.
+pub fn app(state: Arc<AppState>) -> Router {
+    Router::new()
+        .nest("/api/v1", routes())
+        .layer(tower_http::trace::TraceLayer::new_for_http())
+        .with_state(state.clone())
+        .layer(axum::middleware::from_fn_with_state(state, auth_middleware))
+}
+
 /// The engine and Docker Desktop routes.
 fn engine_routes() -> Router<Arc<AppState>> {
     crate::engine::routes()
@@ -9354,5 +9364,92 @@ links:
         assert!(groups[0].links[0].urls.contains_key("local"));
         assert!(groups[0].links[0].urls.contains_key("staging"));
         assert!(groups[0].links[0].urls.contains_key("production"));
+    }
+}
+
+/// The HTTP layer as clients see it: `app()` with auth, sent requests
+/// in-process. No Docker: the state's engine client never connects.
+#[cfg(test)]
+mod http_tests {
+    use super::*;
+    use axum::body::Body;
+    use axum::http::{Request, header};
+    use tower::ServiceExt;
+
+    const TOKEN: &str = "test-token-0123456789";
+
+    async fn send(req: Request<Body>) -> (StatusCode, serde_json::Value) {
+        let resp = app(AppState::for_tests(TOKEN)).oneshot(req).await.unwrap();
+        let status = resp.status();
+        let bytes = axum::body::to_bytes(resp.into_body(), 1 << 20).await.unwrap();
+        let body = serde_json::from_slice(&bytes).unwrap_or(serde_json::Value::Null);
+        (status, body)
+    }
+
+    fn get(path: &str, token: Option<&str>) -> Request<Body> {
+        let mut req = Request::get(path);
+        if let Some(t) = token {
+            req = req.header(header::AUTHORIZATION, format!("Bearer {t}"));
+        }
+        req.body(Body::empty()).unwrap()
+    }
+
+    #[tokio::test]
+    async fn health_needs_no_token() {
+        let (status, body) = send(get("/api/v1/health", None)).await;
+        assert_eq!(status, StatusCode::OK);
+        assert_eq!(body["status"], "ok");
+        assert_eq!(body["version"], env!("CARGO_PKG_VERSION"));
+    }
+
+    #[tokio::test]
+    async fn authenticated_routes_refuse_a_missing_or_wrong_token() {
+        for path in ["/api/v1/containers", "/api/v1/stacks", "/api/v1/stacks/web/up"] {
+            let (status, _) = send(get(path, None)).await;
+            assert_eq!(status, StatusCode::UNAUTHORIZED, "{path} without a token");
+        }
+        let (status, _) = send(get("/api/v1/containers", Some("not-the-token-012345"))).await;
+        assert_eq!(status, StatusCode::UNAUTHORIZED);
+        let up = Request::post("/api/v1/stacks/web/up")
+            .header(header::AUTHORIZATION, "Bearer ")
+            .body(Body::empty())
+            .unwrap();
+        assert_eq!(send(up).await.0, StatusCode::UNAUTHORIZED);
+    }
+
+    #[tokio::test]
+    async fn the_right_token_gets_through() {
+        let (status, body) = send(get("/api/v1/health", Some(TOKEN))).await;
+        assert_eq!(status, StatusCode::OK);
+        assert_eq!(body["status"], "ok");
+    }
+
+    fn compose_output(success: bool, stderr: &str) -> orca_core::compose::ComposeOutput {
+        orca_core::compose::ComposeOutput {
+            success,
+            stdout: String::new(),
+            stderr: stderr.to_string(),
+            exit_code: if success { 0 } else { 1 },
+        }
+    }
+
+    #[tokio::test]
+    async fn a_failed_compose_command_is_a_400_with_its_reason() {
+        assert!(compose_ok("Starting web", &compose_output(true, "")).is_ok());
+
+        let stderr: String = (1..=30).map(|i| format!("line {i}\n")).collect();
+        let resp = compose_ok("Starting web", &compose_output(false, &stderr))
+            .unwrap_err()
+            .into_response();
+        assert_eq!(resp.status(), StatusCode::BAD_REQUEST);
+        let bytes = axum::body::to_bytes(resp.into_body(), 1 << 20).await.unwrap();
+        let body: serde_json::Value = serde_json::from_slice(&bytes).unwrap();
+        let error = body["error"].as_str().unwrap();
+        // The last 20 lines, where Compose says why.
+        assert!(error.starts_with("Starting web failed:\nline 11\n"), "{error}");
+        assert!(error.ends_with("line 30"), "{error}");
+
+        let silent = compose_check("Pulling images for web", &compose_output(false, "")).unwrap_err();
+        assert_eq!(silent, "Pulling images for web failed:\nexit code 1");
     }
 }

@@ -3,11 +3,8 @@ use std::net::SocketAddr;
 use std::path::PathBuf;
 use std::sync::Arc;
 
-use axum::Router;
-use axum::middleware;
 use clap::Parser;
 use tokio::sync::broadcast;
-use tower_http::trace::TraceLayer;
 use tracing_subscriber::EnvFilter;
 
 mod agent;
@@ -258,11 +255,7 @@ async fn run() -> anyhow::Result<()> {
         });
     }
 
-    let app = Router::new()
-        .nest("/api/v1", api::routes())
-        .layer(TraceLayer::new_for_http())
-        .with_state(state.clone())
-        .layer(middleware::from_fn_with_state(state, api::auth_middleware));
+    let app = api::app(state);
 
     #[cfg(unix)]
     if let Some(socket_arg) = args.socket {

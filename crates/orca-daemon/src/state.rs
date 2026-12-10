@@ -61,4 +61,20 @@ impl AppState {
         self.swap_notify.notify_waiters();
         tracing::info!("Runtime connection hot-swapped successfully");
     }
+
+    /// State for tests of the HTTP layer: default config (not read from or
+    /// written to disk), an engine client for an address that never answers
+    /// (so nothing reaches a real Docker), and the given API token.
+    #[cfg(test)]
+    pub fn for_tests(api_token: &str) -> Arc<Self> {
+        let docker = bollard::Docker::connect_with_http("http://127.0.0.1:9", 1, bollard::API_DEFAULT_VERSION)
+            .expect("a client for an address that never answers");
+        Arc::new(Self::new(
+            OrcaConfig::default(),
+            Arc::new(BollardRuntime::new(docker)),
+            Arc::new(K3sManager::new()),
+            broadcast::channel(16).0,
+            api_token.to_string(),
+        ))
+    }
 }
