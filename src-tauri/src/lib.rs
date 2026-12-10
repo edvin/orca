@@ -365,14 +365,14 @@ pub fn run() {
             // On macOS, hide the window instead of quitting when closed
             // (the app lives in the menu bar)
             #[cfg(target_os = "macos")]
-            if let tauri::WindowEvent::CloseRequested { api, .. } = _event {
-                if _window.label() == "main" {
-                    use tauri::Emitter;
-                    api.prevent_close();
-                    let _ = _window.hide();
-                    // The GUI pauses its polling while nobody can see it.
-                    let _ = _window.emit("orca-window-visible", false);
-                }
+            if let tauri::WindowEvent::CloseRequested { api, .. } = _event
+                && _window.label() == "main"
+            {
+                use tauri::Emitter;
+                api.prevent_close();
+                let _ = _window.hide();
+                // The GUI pauses its polling while nobody can see it.
+                let _ = _window.emit("orca-window-visible", false);
             }
         })
         .build(tauri::generate_context!())
