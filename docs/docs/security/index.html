@@ -18,9 +18,9 @@
 <link rel="icon" href="/assets/img/favicon.png" type="image/png">
 <link rel="apple-touch-icon" href="/assets/img/logo-tile.png">
 <link rel="preload" href="/assets/fonts/inter-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="/assets/site.css?v=mxekma03">
+<link rel="stylesheet" href="/assets/site.css?v=mxhlg1ry">
 <script>(function(){try{var t=localStorage.getItem("theme");if(!t)t=matchMedia("(prefers-color-scheme: light)").matches?"light":"dark";document.documentElement.dataset.theme=t}catch(e){document.documentElement.dataset.theme="dark"}})()</script>
-<script src="/assets/site.js?v=mxekma03" defer></script>
+<script src="/assets/site.js?v=mxhlg1ry" defer></script>
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
@@ -31,7 +31,7 @@
     <div class="header-actions">
       <button class="search-trigger" type="button" data-search-open aria-label="Search the docs"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><span>Search docs</span><kbd>⌘K</kbd></button>
       <button class="icon-btn theme-toggle" type="button" aria-label="Toggle dark mode"><span class="when-dark"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg></span><span class="when-light"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z"/></svg></span></button>
-      <a class="icon-btn gh-btn" href="https://github.com/edvin/orca" target="_blank" rel="noopener" aria-label="Orca on GitHub"><svg viewBox="0 0 24 24" aria-hidden="true" class="fill"><path d="M12 .5a11.5 11.5 0 0 0-3.64 22.41c.58.1.79-.25.79-.56v-2c-3.2.7-3.88-1.37-3.88-1.37-.53-1.33-1.28-1.69-1.28-1.69-1.05-.71.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.77 2.7 1.26 3.36.96.1-.75.4-1.26.73-1.55-2.55-.29-5.24-1.28-5.24-5.69 0-1.26.45-2.29 1.19-3.1-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.17 1.18a11 11 0 0 1 5.77 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.59.23 2.76.11 3.05.74.81 1.19 1.84 1.19 3.1 0 4.42-2.7 5.39-5.26 5.68.41.36.78 1.06.78 2.14v3.17c0 .31.21.67.8.56A11.5 11.5 0 0 0 12 .5z"/></svg><span class="gh-stars">34</span></a>
+      <a class="icon-btn gh-btn" href="https://github.com/edvin/orca" target="_blank" rel="noopener" aria-label="Orca on GitHub"><svg viewBox="0 0 24 24" aria-hidden="true" class="fill"><path d="M12 .5a11.5 11.5 0 0 0-3.64 22.41c.58.1.79-.25.79-.56v-2c-3.2.7-3.88-1.37-3.88-1.37-.53-1.33-1.28-1.69-1.28-1.69-1.05-.71.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.77 2.7 1.26 3.36.96.1-.75.4-1.26.73-1.55-2.55-.29-5.24-1.28-5.24-5.69 0-1.26.45-2.29 1.19-3.1-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.17 1.18a11 11 0 0 1 5.77 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.59.23 2.76.11 3.05.74.81 1.19 1.84 1.19 3.1 0 4.42-2.7 5.39-5.26 5.68.41.36.78 1.06.78 2.14v3.17c0 .31.21.67.8.56A11.5 11.5 0 0 0 12 .5z"/></svg><span class="gh-stars">37</span></a>
       <a class="btn btn-primary btn-sm header-cta" href="/download/">Download</a>
       <button class="icon-btn menu-btn" type="button" aria-label="Open menu" aria-expanded="false" data-menu-open><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
     </div>
@@ -76,7 +76,8 @@
 <li><code>--bind &lt;ADDR&gt;</code> listens on another address: an IPv4 or IPv6 address, or <code>localhost</code>. Any address that isn&#39;t a loopback address (<code>127.0.0.1</code>, <code>localhost</code>, <code>::1</code>) makes the daemon log <code>WARNING: Daemon binding to &lt;ADDR&gt; — the API will be network-accessible!</code>.</li>
 <li><code>--socket &lt;PATH&gt;</code> listens on a Unix socket instead of TCP, created with mode <code>660</code>, so access follows file permissions. <code>--socket auto</code> uses <code>$XDG_RUNTIME_DIR/orca-daemon.sock</code>. The token is still required.</li>
 </ul>
-<p>The server package for <a href="/docs/remote-hosts/">remote hosts</a> binds to <code>0.0.0.0</code> so the desktop app can connect.</p>
+<p>The server package for <a href="/docs/remote-hosts/">remote hosts</a> listens on <code>127.0.0.1</code> too, and runs the daemon as an unprivileged <code>orca</code> user in the <code>docker</code> group. You reach it over an SSH tunnel or through a reverse proxy with TLS. Servers upgraded from version 0.74.6 or earlier keep listening on <code>0.0.0.0</code> as root until you <a href="/docs/remote-hosts/#upgrade-from-an-earlier-version">opt in</a>. The app warns about any remote host whose URL is <code>http://</code> to another machine.</p>
+<p>The <a href="/docs/gateway/">gateway</a> publishes only ports 80 and 443. Caddy&#39;s admin API listens inside the gateway container only, so neither your network nor the containers on the gateway&#39;s networks can change its configuration or read its certificates.</p>
 <div class="callout callout-warning"><div class="callout-head"><svg viewBox="0 0 24 24"><path d="M12 4 2.5 20h19z"/><path d="M12 10v4M12 17h.01"/></svg><span>Warning</span></div><p>Anyone who has the token controls Docker on that machine, which is equivalent to root. Don&#39;t expose port 9477 to the internet without TLS. Put a reverse proxy in front of it, as described in <a href="/docs/remote-hosts/#add-tls-with-a-reverse-proxy">Remote hosts</a>, or reach it over an SSH tunnel.</p>
 </div><h3 id="remote-host-connections"><a class="anchor" href="#remote-host-connections" aria-hidden="true" tabindex="-1">#</a>Remote host connections</h3>
 <p>Each remote host has its own token, saved in plain text in the desktop app&#39;s <code>config.json</code> and sent only to that host. <strong>Verify TLS certificate</strong> is on by default for <code>https://</code> hosts. Turn it off only for a self-signed certificate you trust.</p>
