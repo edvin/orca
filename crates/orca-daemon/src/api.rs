@@ -171,12 +171,7 @@ pub async fn auth_middleware(
     // its exact path here AND have the handler validate the `token`
     // query parameter before upgrading. Otherwise the new endpoint ships
     // unauthenticated.
-    let is_ws_exempt = path == "/api/v1/tunnel"
-        || path == "/api/v1/k8s/enable-stream"
-        || path.starts_with("/api/v1/k8s/port-forward/")
-        || (path.starts_with("/api/v1/containers/") && path.ends_with("/terminal"))
-        || (path.starts_with("/api/v1/k8s/pods/") && path.ends_with("/terminal"));
-    if is_ws_exempt {
+    if is_ws_exempt(path) {
         return Ok(next.run(req).await);
     }
 
@@ -216,6 +211,32 @@ pub fn app(state: Arc<AppState>) -> Router {
         .layer(tower_http::trace::TraceLayer::new_for_http())
         .with_state(state.clone())
         .layer(axum::middleware::from_fn_with_state(state, auth_middleware))
+}
+
+/// Whether `path` is one of the WebSocket routes that skip the bearer
+/// check because their handler validates a `token` query parameter.
+///
+/// Matched segment by segment with exact counts: a prefix/suffix test such
+/// as `starts_with("/api/v1/containers/") && ends_with("/terminal")` also
+/// matched `/api/v1/containers/terminal`, which routes to
+/// `/containers/{id}` (id "terminal") and so ran unauthenticated. Empty,
+/// `.` and `..` segments never match.
+fn is_ws_exempt(path: &str) -> bool {
+    let Some(rest) = path.strip_prefix("/api/v1/") else {
+        return false;
+    };
+    let segs: Vec<&str> = rest.split('/').collect();
+    if segs.iter().any(|s| s.is_empty() || *s == "." || *s == "..") {
+        return false;
+    }
+    matches!(
+        segs.as_slice(),
+        ["tunnel"]
+            | ["k8s", "enable-stream"]
+            | ["k8s", "port-forward", _, _, _]
+            | ["containers", _, "terminal"]
+            | ["k8s", "pods", _, _, "terminal"]
+    )
 }
 
 /// The engine and Docker Desktop routes.
@@ -9076,6 +9097,44 @@ fn uuid_v4() -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn ws_exemption_matches_only_the_websocket_routes() {
+        for ok in [
+            "/api/v1/tunnel",
+            "/api/v1/k8s/enable-stream",
+            "/api/v1/k8s/port-forward/default/web/80",
+            "/api/v1/containers/abc123/terminal",
+            "/api/v1/k8s/pods/default/web-0/terminal",
+        ] {
+            assert!(is_ws_exempt(ok), "{ok} should be exempt");
+        }
+        for bad in [
+            // Routes to /containers/{id} with id "terminal".
+            "/api/v1/containers/terminal",
+            "/api/v1/containers//terminal",
+            "/api/v1/containers/abc/extra/terminal",
+            "/api/v1/containers/abc/terminal/",
+            "/api/v1/containers/../terminal",
+            "/api/v1/containers/./terminal",
+            "/api/v1/k8s/pods/terminal",
+            "/api/v1/k8s/pods/default/terminal",
+            "/api/v1/k8s/pods/default/web/extra/terminal",
+            "/api/v1/k8s/pods/../web/terminal",
+            "/api/v1/k8s/pods/default/../terminal",
+            "/api/v1/k8s/pods//web/terminal",
+            "/api/v1/k8s/port-forward/default/web",
+            "/api/v1/k8s/port-forward/default/web/80/x",
+            "/api/v1/k8s/port-forward/../web/80",
+            "/api/v1/tunnel/x",
+            "/api/v1/something/terminal",
+            "/api/v2/containers/abc/terminal",
+            "/containers/abc/terminal",
+            "",
+        ] {
+            assert!(!is_ws_exempt(bad), "{bad} should not be exempt");
+        }
+    }
 
     #[test]
     fn deploy_takes_a_project_folder_or_a_compose_file() {
