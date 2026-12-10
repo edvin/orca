@@ -3165,5 +3165,10 @@
   "Couldn't load the gateway settings": "Die Gateway-Einstellungen konnten nicht geladen werden",
   "Saving is off until they load, so the defaults can't replace your settings.": "Speichern ist deaktiviert, bis sie geladen sind, damit die Standardwerte deine Einstellungen nicht ersetzen.",
   "Running for {time}": "Läuft seit {time}",
-  "Couldn't load the workspace": "Der Workspace konnte nicht geladen werden"
+  "Couldn't load the workspace": "Der Workspace konnte nicht geladen werden",
+  "Save diagnostics…": "Diagnose speichern…",
+  "Save diagnostics": "Diagnose speichern",
+  "Diagnostics saved to {path}": "Diagnose gespeichert unter {path}",
+  "Couldn't save diagnostics: {error}": "Diagnose konnte nicht gespeichert werden: {error}",
+  "A zip with Orca's logs, the VM's state, versions and the engine, secrets redacted, to send to whoever helps you": "Ein Zip mit Orcas Logs, dem Zustand der VM, Versionen und der Engine, ohne Geheimnisse, für alle, die dir helfen"
 }

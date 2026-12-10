@@ -178,6 +178,20 @@ impl DaemonClient {
         json_or_error(resp).await.map(|_| ())
     }
 
+    /// The daemon's support bundle (a zip). Gathering can take a while
+    /// when the engine or the VM is slow to answer.
+    pub async fn diagnostics(&self, client: &str) -> anyhow::Result<Vec<u8>> {
+        let resp = self
+            .http
+            .get(self.url(&format!("/system/diagnostics?client={}", urlencoding::encode(client))))
+            .timeout(std::time::Duration::from_secs(180))
+            .send()
+            .await
+            .map_err(connect_err)?;
+        let resp = check_status(resp).await?;
+        Ok(resp.bytes().await?.to_vec())
+    }
+
     // --- Health ---
 
     pub async fn health(&self) -> anyhow::Result<HealthResponse> {

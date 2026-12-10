@@ -357,6 +357,21 @@ export default function EnvironmentPage() {
     }
   };
 
+  // The support bundle (logs, the VM, versions, the engine, secrets redacted), saved as a zip.
+  const [savingDiagnostics, setSavingDiagnostics] = createSignal(false);
+  const saveDiagnostics = async () => {
+    setSavingDiagnostics(true);
+    try {
+      const path = await invoke<string | null>("save_diagnostics", { title: t("Save diagnostics") });
+      if (path) showToast(t("Diagnostics saved to {path}", { path }), "success");
+    } catch (e) {
+      logError(`Saving diagnostics failed: ${e}`);
+      showToast(t("Couldn't save diagnostics: {error}", { error: String(e) }), "error");
+    } finally {
+      setSavingDiagnostics(false);
+    }
+  };
+
   const runDiagnose = async () => {
     setDiagnoseLog(`${t("Testing connection methods...")}\n\n`);
     setDiagnoseRunning(true);
@@ -420,6 +435,10 @@ export default function EnvironmentPage() {
           </button>
           <button class="btn" onClick={runDiagnose}>
             {t("Diagnose")}
+          </button>
+          <button class="btn" onClick={() => void saveDiagnostics()} disabled={savingDiagnostics()}
+            title={t("A zip with Orca's logs, the VM's state, versions and the engine, secrets redacted, to send to whoever helps you")}>
+            {savingDiagnostics() ? t("Gathering…") : t("Save diagnostics…")}
           </button>
           <button class="btn" onClick={() => void refresh()} disabled={loading()}>
             {loading() ? t("Checking...") : t("Re-check")}

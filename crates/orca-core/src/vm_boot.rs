@@ -243,103 +243,223 @@ pub struct Diagnosis {
     pub prompt: String,
 }
 
-/// Gather what's known about Orca's engine into a new folder under Orca's
-/// config dir: logs, the VM's config and console, what runs, free space.
-/// Only reads; for a person or an AI tool to start from. `problem` is what
-/// the user sees, in a sentence.
-pub fn write_diagnosis(problem: &str, orca_version: &str) -> std::io::Result<Diagnosis> {
-    let config_dir = crate::config::OrcaConfig::config_path()
+/// Orca's config folder, where the daemon's logs are too.
+pub fn config_dir() -> PathBuf {
+    crate::config::OrcaConfig::config_path()
         .parent()
         .map(Path::to_path_buf)
-        .unwrap_or_else(std::env::temp_dir);
-    let stamp = std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .map(|d| d.as_secs())
-        .unwrap_or_default();
-    let dir = config_dir.join("diagnosis").join(stamp.to_string());
-    std::fs::create_dir_all(&dir)?;
+        .unwrap_or_else(std::env::temp_dir)
+}
 
-    let mut files: Vec<(String, String)> = Vec::new();
-    let mut copy_tail = |from: &Path, to: &str, lines: usize, what: &str| {
+/// A log gathered for a diagnosis: its file name there, what it is, and
+/// its last lines.
+#[derive(Debug, Clone)]
+pub struct Gathered {
+    pub name: String,
+    pub what: String,
+    pub text: String,
+}
+
+/// The logs that say what Orca and its engine did: the daemon's (this run
+/// and the one before), and Lima's host agent, the VM's console and its
+/// config (macOS), or Docker's log in Orca's WSL distro (Windows, while the
+/// distro runs).
+pub fn gather_logs() -> Vec<Gathered> {
+    let config_dir = config_dir();
+    let mut out = Vec::new();
+    let mut tail = |from: &Path, name: &str, lines: usize, what: &str| {
         if let Ok(bytes) = std::fs::read(from) {
-            let _ = std::fs::write(dir.join(to), tail_text(&bytes, lines));
-            files.push((to.to_string(), what.to_string()));
+            out.push(Gathered {
+                name: name.to_string(),
+                what: what.to_string(),
+                text: tail_text(&bytes, lines),
+            });
         }
     };
-    copy_tail(
+    tail(
         &config_dir.join("daemon.log"),
         "daemon.log",
         2000,
         "Orca's daemon, this run",
     );
-    copy_tail(
+    tail(
         &config_dir.join("daemon.prev.log"),
         "daemon.prev.log",
         2000,
         "Orca's daemon, the run before",
     );
-    let vm = lima_vm();
-    if let Some(vm) = &vm {
-        let d = vm_dir(vm);
-        copy_tail(
+    if let Some(vm) = lima_vm() {
+        let d = vm_dir(&vm);
+        tail(
             &d.join("ha.stderr.log"),
             "lima-hostagent.log",
             400,
             "Lima's host agent for the VM",
         );
-        copy_tail(
-            &d.join("serialv.log"),
-            "vm-console.log",
-            400,
-            "The VM's console (empty: it printed nothing)",
-        );
-        copy_tail(&d.join("lima.yaml"), "lima.yaml", 1000, "The VM's Lima config");
+        if let Some(console) = ["serialv.log", "serial.log", "serial0.log"]
+            .iter()
+            .map(|f| d.join(f))
+            .find(|p| p.is_file())
+        {
+            tail(
+                &console,
+                "vm-console.log",
+                400,
+                "The VM's console (empty: it printed nothing)",
+            );
+        }
+        tail(&d.join("lima.yaml"), "lima.yaml", 1000, "The VM's Lima config");
     }
+    if cfg!(windows) && wsl_running() {
+        out.push(Gathered {
+            name: "wsl-dockerd.log".into(),
+            what: "Docker's log in Orca's WSL distro (journalctl -u docker)".into(),
+            text: run(
+                "wsl.exe",
+                &[
+                    "-d",
+                    "orca",
+                    "-u",
+                    "root",
+                    "--exec",
+                    "journalctl",
+                    "-u",
+                    "docker",
+                    "--no-pager",
+                    "-n",
+                    "1000",
+                ],
+            ),
+        });
+    }
+    out
+}
 
-    let run = |program: &str, args: &[&str]| -> String {
-        let path = format!(
+/// Windows: whether Orca's WSL distro runs (asking it for its log would
+/// start it otherwise).
+fn wsl_running() -> bool {
+    run("wsl.exe", &["--list", "--running", "--quiet"])
+        .lines()
+        .any(|l| l.trim().eq_ignore_ascii_case("orca"))
+}
+
+/// A command's output and errors, or why it couldn't run. Stopped after 20
+/// seconds: a hung `limactl` or `wsl.exe` mustn't hang the diagnosis.
+pub fn run(program: &str, args: &[&str]) -> String {
+    use std::io::Read;
+    use std::process::{Command, Stdio};
+    use std::time::{Duration, Instant};
+    let limit = Duration::from_secs(20);
+    let mut cmd = Command::new(program);
+    #[cfg(unix)]
+    cmd.env(
+        "PATH",
+        format!(
             "/opt/homebrew/bin:/usr/local/bin:/usr/sbin:/usr/bin:/bin:/sbin:{}",
             std::env::var("PATH").unwrap_or_default()
-        );
-        match std::process::Command::new(program)
-            .env("PATH", path)
-            .args(args)
-            .output()
-        {
-            Ok(o) => format!(
-                "{}{}",
-                String::from_utf8_lossy(&o.stdout),
-                String::from_utf8_lossy(&o.stderr)
-            ),
-            Err(e) => format!("(couldn't run {program}: {e})"),
+        ),
+    );
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        cmd.creation_flags(0x08000000).env("WSL_UTF8", "1");
+    }
+    let mut child = match cmd
+        .args(args)
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+    {
+        Ok(c) => c,
+        Err(e) => return format!("(couldn't run {program}: {e})"),
+    };
+    // wsl.exe ends at once on a null stdin: give it one that closes.
+    drop(child.stdin.take());
+    fn read_all(r: Option<impl Read + Send + 'static>) -> std::thread::JoinHandle<Vec<u8>> {
+        std::thread::spawn(move || {
+            let mut b = Vec::new();
+            if let Some(mut r) = r {
+                let _ = r.read_to_end(&mut b);
+            }
+            b
+        })
+    }
+    let out = read_all(child.stdout.take());
+    let err = read_all(child.stderr.take());
+    let deadline = Instant::now() + limit;
+    let timed_out = loop {
+        match child.try_wait() {
+            Ok(Some(_)) => break false,
+            Ok(None) if Instant::now() < deadline => std::thread::sleep(Duration::from_millis(50)),
+            _ => {
+                let _ = child.kill();
+                let _ = child.wait();
+                break true;
+            }
         }
     };
-    let mut facts = String::new();
-    let mut section = |title: &str, body: String| {
-        facts.push_str(&format!("### {title}\n\n```text\n{}\n```\n\n", body.trim_end()));
-    };
+    let text =
+        |h: std::thread::JoinHandle<Vec<u8>>| String::from_utf8_lossy(&h.join().unwrap_or_default()).replace('\0', "");
+    let mut s = format!("{}{}", text(out), text(err));
+    if timed_out {
+        s.push_str(&format!("\n({program} didn't finish in {}s)", limit.as_secs()));
+    }
+    s
+}
+
+/// What Orca can find out about this machine and its engine without its
+/// daemon, as titled sections: the OS, free space, the VM (Lima or WSL),
+/// the processes, whether the daemon answers, Docker through the VM's
+/// socket and the VM's disk.
+pub fn gather_facts(orca_version: &str) -> Vec<(String, String)> {
+    let mut facts = Vec::new();
+    let mut section = |title: &str, body: String| facts.push((title.to_string(), body.trim_end().to_string()));
     section("Orca", format!("Orca Desktop {orca_version}"));
-    #[cfg(target_os = "macos")]
-    section("macOS", run("sw_vers", &[]));
-    section("Free space", run("df", &["-h", "/", "/System/Volumes/Data"]));
-    section("Lima VMs", run("limactl", &["list"]));
-    section(
-        "Orca, Lima and VM processes (CPU time: a VM stuck at boot uses almost none)",
-        run("ps", &["-axo", "pid,ppid,lstart,pcpu,time,command"])
-            .lines()
-            .filter(|l| {
-                l.contains("PID")
-                    || ["orca-daemon", "limactl", "Virtualization.VirtualMachine"]
-                        .iter()
-                        .any(|k| l.contains(k))
-            })
-            .collect::<Vec<_>>()
-            .join("\n"),
-    );
-    section(
-        "Daemon health (port 9477)",
-        run("curl", &["-s", "-m", "3", "http://127.0.0.1:9477/api/v1/health"]),
-    );
+    section("Operating system", os_version());
+    if cfg!(windows) {
+        section(
+            "Free space",
+            run(
+                "powershell.exe",
+                &[
+                    "-NoProfile",
+                    "-Command",
+                    "Get-PSDrive -PSProvider FileSystem | Format-Table -AutoSize",
+                ],
+            ),
+        );
+        section("WSL distros (wsl -l -v)", run("wsl.exe", &["--list", "--verbose"]));
+        section("WSL version", run("wsl.exe", &["--version"]));
+    } else if cfg!(target_os = "macos") {
+        section("Free space", run("df", &["-h", "/", "/System/Volumes/Data"]));
+    } else {
+        let home = dirs::home_dir().unwrap_or_default();
+        section("Free space", run("df", &["-h", "/", &home.display().to_string()]));
+    }
+    let vm = lima_vm();
+    if cfg!(target_os = "macos") || vm.is_some() {
+        section("Lima VMs", run("limactl", &["list"]));
+    }
+    if cfg!(unix) {
+        section(
+            "Orca, Lima and VM processes (CPU time: a VM stuck at boot uses almost none)",
+            run("ps", &["-axo", "pid,ppid,lstart,pcpu,time,command"])
+                .lines()
+                .filter(|l| {
+                    l.contains("PID")
+                        || ["orca-daemon", "limactl", "Virtualization.VirtualMachine"]
+                            .iter()
+                            .any(|k| l.contains(k))
+                })
+                .collect::<Vec<_>>()
+                .join("\n"),
+        );
+        section(
+            "Daemon health (port 9477)",
+            run("curl", &["-s", "-m", "3", "http://127.0.0.1:9477/api/v1/health"]),
+        );
+    }
     if let Some(vm) = &vm {
         let socket = vm_dir(vm).join("sock/docker.sock");
         section(
@@ -376,6 +496,51 @@ pub fn write_diagnosis(problem: &str, orca_version: &str) -> std::io::Result<Dia
             section(&format!("The VM's disk, {}", disk.display()), layout);
         }
     }
+    facts
+}
+
+/// The OS and its version, in a line or a few.
+pub fn os_version() -> String {
+    let s = if cfg!(target_os = "macos") {
+        run("sw_vers", &[])
+    } else if cfg!(windows) {
+        run("cmd.exe", &["/C", "ver"])
+    } else {
+        let release = std::fs::read_to_string("/etc/os-release")
+            .ok()
+            .and_then(|s| {
+                s.lines()
+                    .find_map(|l| l.strip_prefix("PRETTY_NAME=").map(|v| v.trim_matches('"').to_string()))
+            })
+            .unwrap_or_else(|| "Linux".into());
+        format!("{release}\n{}", run("uname", &["-srm"]))
+    };
+    s.trim().to_string()
+}
+
+/// Gather what's known about Orca's engine into a new folder under Orca's
+/// config dir: logs, the VM's config and console, what runs, free space.
+/// Only reads; for a person or an AI tool to start from. `problem` is what
+/// the user sees, in a sentence.
+pub fn write_diagnosis(problem: &str, orca_version: &str) -> std::io::Result<Diagnosis> {
+    let stamp = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_secs())
+        .unwrap_or_default();
+    let dir = config_dir().join("diagnosis").join(stamp.to_string());
+    std::fs::create_dir_all(&dir)?;
+
+    let mut files: Vec<(String, String)> = Vec::new();
+    for log in gather_logs() {
+        if std::fs::write(dir.join(&log.name), &log.text).is_ok() {
+            files.push((log.name, log.what));
+        }
+    }
+    let facts: String = gather_facts(orca_version)
+        .into_iter()
+        .map(|(title, body)| format!("### {title}\n\n```text\n{body}\n```\n\n"))
+        .collect();
+    let vm = lima_vm();
 
     let vm_name = vm.clone().unwrap_or_else(|| "orca".into());
     let readme = format!(

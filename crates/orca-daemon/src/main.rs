@@ -15,6 +15,7 @@ mod cron_expr;
 mod databases;
 mod desktop;
 mod dev;
+mod diagnostics;
 mod docs;
 mod engine;
 #[cfg(any(windows, test))]

@@ -105,6 +105,16 @@ enum Commands {
     /// Print CLI and daemon version
     Version,
 
+    /// Save a support bundle: a zip with Orca's logs, the VM's state and logs,
+    /// versions, free space, the engine, the containers and the workspace,
+    /// secrets redacted. README.txt in it lists what's inside.
+    Diagnose {
+        /// Where to save it (a file, or a folder). Default:
+        /// orca-diagnose-<date>.zip in the current folder.
+        #[arg(long, short)]
+        out: Option<std::path::PathBuf>,
+    },
+
     /// Orca's MCP server for AI tools (Claude Code, Claude Desktop, Cursor, VS Code, Codex).
     /// Without a subcommand it serves MCP over stdio, which is what the AI tool runs.
     Mcp {
@@ -539,6 +549,7 @@ async fn main() -> anyhow::Result<()> {
         } => dev::run(&client, profiles, serve, down, no_up, cmd).await?,
         Commands::Projects { action } => dev::projects(&client, action).await?,
         Commands::Version => cmd_version(&client).await?,
+        Commands::Diagnose { out } => cmd_diagnose(&client, out).await?,
         Commands::Mcp { .. } => unreachable!("handled before the client is built"),
         Commands::Workspace { action } => match action {
             WorkspaceAction::Join { repo, folder } => workspace::join(&client, repo, folder).await?,
@@ -615,6 +626,36 @@ async fn cmd_version(client: &client::DaemonClient) -> anyhow::Result<()> {
         Ok(health) => println!("daemon: {}", health.version),
         Err(_) => println!("daemon: not running"),
     }
+    Ok(())
+}
+
+// --- Diagnose ---
+
+/// Save the daemon's support bundle; without a daemon, one made from what
+/// can be read here.
+async fn cmd_diagnose(client: &client::DaemonClient, out: Option<std::path::PathBuf>) -> anyhow::Result<()> {
+    let name = orca_core::diagnostics::file_name();
+    let out = match out {
+        Some(p) if p.is_dir() => p.join(name),
+        Some(p) => p,
+        None => std::path::PathBuf::from(name),
+    };
+    let who = format!("orca CLI {}", env!("CARGO_PKG_VERSION"));
+    eprintln!("Gathering diagnostics…");
+    let zip = match client.diagnostics(&who).await {
+        Ok(zip) => zip,
+        Err(e) => {
+            let reason = e.to_string();
+            eprintln!("Orca's daemon didn't answer ({reason}): bundling what can be read on this machine.");
+            tokio::task::spawn_blocking(move || orca_core::diagnostics::local_zip(&who, &reason)).await?
+        }
+    };
+    std::fs::write(&out, &zip).map_err(|e| anyhow::anyhow!("couldn't write {}: {e}", out.display()))?;
+    println!(
+        "Saved {} ({} KB). README.txt in it lists what's inside and what was redacted.",
+        out.display(),
+        zip.len().div_ceil(1024)
+    );
     Ok(())
 }
 

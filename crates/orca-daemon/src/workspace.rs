@@ -1394,7 +1394,7 @@ fn secrets_of(file: &WorkspaceFile, key: &str, project_dir: &Path) -> Vec<crate:
 }
 
 /// GET /workspace: the workspace and every project's state.
-async fn status(State(state): State<Arc<AppState>>) -> Result<impl IntoResponse, ApiError> {
+pub(crate) async fn status(State(state): State<Arc<AppState>>) -> Result<impl IntoResponse, ApiError> {
     let several = adopt_moved_checkouts(&state).await;
     let Some(ws) = state.config.lock().await.workspace.clone() else {
         return Ok(Json(serde_json::json!({ "joined": false })));

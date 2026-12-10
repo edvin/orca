@@ -95,6 +95,7 @@ Paths are relative to `/api/v1`. `{id}` accepts a container or image ID or name.
 | GET | `/health` | Status and daemon version. No token needed. |
 | GET | `/events` | Server-Sent Events stream. |
 | GET | `/system/health` | Engine connection, disk, memory, CPU and warnings. `?refresh=1` recomputes disk usage. |
+| GET | `/system/diagnostics` | The support bundle, a zip (`application/zip`) with logs, the VM's state, versions, the engine, containers and the workspace, secrets redacted. `?client=` names who asked, for its README. See [Send diagnostics](/docs/troubleshooting/#send-diagnostics). |
 | POST | `/system/shutdown` | Stop the daemon gracefully: it stops taking connections, gives requests underway 3 seconds to finish, saves its config and exits. SIGTERM and Ctrl-C do the same. |
 | GET | `/system/host-uid` | Host UID:GID, for running containers as the host user. |
 | GET | `/machines` | List machines. |

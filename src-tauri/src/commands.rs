@@ -3483,6 +3483,51 @@ pub async fn vm_diagnosis(problem: String) -> Result<orca_core::vm_boot::Diagnos
         .map_err(|e| format!("Couldn't write the diagnosis: {e}"))
 }
 
+/// System Health's "Save diagnostics…": the daemon's support bundle (a
+/// zip), saved where the user picks. Without a daemon, the bundle of what
+/// can be read here. The path, or `None` when cancelled.
+#[tauri::command]
+pub async fn save_diagnostics(app: tauri::AppHandle, title: Option<String>) -> Result<Option<String>, String> {
+    use tauri_plugin_dialog::DialogExt;
+    let name = orca_core::diagnostics::file_name();
+    let picked = tokio::task::spawn_blocking(move || {
+        let mut d = app.dialog().file().set_file_name(&name).add_filter("Zip", &["zip"]);
+        if let Some(t) = title {
+            d = d.set_title(t);
+        }
+        d.blocking_save_file()
+    })
+    .await
+    .map_err(|e| e.to_string())?;
+    let Some(path) = picked.and_then(|p| p.into_path().ok()) else {
+        return Ok(None);
+    };
+    let who = format!("Orca Desktop {}", env!("CARGO_PKG_VERSION"));
+    let from_daemon = async {
+        let resp = authed_client_with_timeout(180)
+            .get(format!("{}/system/diagnostics", daemon_url()))
+            .query(&[("client", who.as_str())])
+            .send()
+            .await
+            .map_err(|e| format!("Daemon connection failed: {e}"))?;
+        if !resp.status().is_success() {
+            return Err(daemon_error(resp).await);
+        }
+        resp.bytes().await.map(|b| b.to_vec()).map_err(|e| e.to_string())
+    };
+    let zip = match from_daemon.await {
+        Ok(zip) => zip,
+        Err(reason) => {
+            tracing::warn!("Diagnostics from the daemon failed ({reason}); bundling what's here");
+            tokio::task::spawn_blocking(move || orca_core::diagnostics::local_zip(&who, &reason))
+                .await
+                .map_err(|e| e.to_string())?
+        }
+    };
+    std::fs::write(&path, zip).map_err(|e| format!("Couldn't write {}: {e}", path.display()))?;
+    Ok(Some(path.to_string_lossy().to_string()))
+}
+
 /// Open a terminal running Claude Code or Codex in a diagnosis folder,
 /// with the folder's prompt. macOS only for now (Terminal.app opens a
 /// `.command` file in the user's login shell, so their PATH applies).

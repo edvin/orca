@@ -2808,5 +2808,10 @@
   "Couldn't load the gateway settings": "ゲートウェイの設定を読み込めませんでした",
   "Saving is off until they load, so the defaults can't replace your settings.": "読み込まれるまで保存は無効です。既定値で設定が上書きされるのを防ぐためです。",
   "Running for {time}": "経過時間 {time}",
-  "Couldn't load the workspace": "ワークスペースを読み込めませんでした"
+  "Couldn't load the workspace": "ワークスペースを読み込めませんでした",
+  "Save diagnostics…": "診断情報を保存…",
+  "Save diagnostics": "診断情報を保存",
+  "Diagnostics saved to {path}": "診断情報を {path} に保存しました",
+  "Couldn't save diagnostics: {error}": "診断情報を保存できませんでした: {error}",
+  "A zip with Orca's logs, the VM's state, versions and the engine, secrets redacted, to send to whoever helps you": "Orca のログ、VM の状態、バージョン、エンジンの情報をまとめた zip（秘密情報は除去済み）。サポートしてくれる人に送れます"
 }

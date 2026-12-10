@@ -224,6 +224,7 @@ pub fn run() {
             commands::daemon_version_mismatch,
             commands::vm_console,
             commands::vm_diagnosis,
+            commands::save_diagnostics,
             commands::ask_ai_about_engine,
             commands::stop_daemon,
             commands::get_daemon_info,

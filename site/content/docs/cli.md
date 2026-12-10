@@ -59,6 +59,15 @@ ORCA_DAEMON_URL=http://build-box:9477 ORCA_TOKEN=... orca containers list
 | `--all` | List every instance of the project. |
 | `--json` | Machine-readable output, for the instance only. |
 
+## Diagnostics
+
+| Command | What it does |
+|---------|--------------|
+| `orca diagnose` | Saves a support bundle, `orca-diagnose-<date>.zip`, in the current folder: logs, the VM's state and logs, versions, free space, the engine, the containers and the workspace, secrets redacted. |
+| `orca diagnose --out <path>` | Saves it as that file, or in that folder. |
+
+It's the same zip as **Save diagnostics…** on System Health; [Troubleshooting](/docs/troubleshooting/#send-diagnostics) lists what's in it and what's redacted. When the daemon doesn't answer, the CLI bundles what it can read on its own (logs, the redacted config, the VM's logs, versions, free space) and says so.
+
 ## Worktree instances
 
 These commands work out the project and instance from the current folder, so you run them inside a git worktree of a registered project. Each worktree gets its own running copy of the app, while databases and other shared services run once.

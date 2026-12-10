@@ -21,6 +21,7 @@ The buttons at the top:
 | **Rebuild engine** | Windows only. Deletes Orca's `orca` WSL distro and makes it again from Ubuntu's newest WSL image. Containers, images and volumes in it are lost. |
 | **Restart Docker & Orca** | Restarts Docker, then restarts the Orca daemon so it reconnects. On macOS it stops and starts the Lima VM; on Windows it starts Orca's WSL distro and Docker in it; on Linux it starts the Docker service with `systemctl`. |
 | **Diagnose** | Tries every way Orca knows to reach Docker and shows the log in **Connection diagnostics**. If it finds a working connection, Orca switches to it without a restart. |
+| **Save diagnostics…** | Saves a support bundle, a zip with Orca's logs, the VM's state and versions, secrets redacted. See [Send diagnostics](#send-diagnostics). |
 | **Re-check** | Runs the checks again. |
 
 
@@ -173,12 +174,45 @@ journalctl -u orca-daemon -f
 
 Errors from actions in the app also appear on the **Activity** page.
 
+## Send diagnostics
+
+When you ask for help, one file says most of what's needed. On **System Health**, click **Save diagnostics…** and pick where to save it, or run:
+
+```bash
+orca diagnose                     # orca-diagnose-<date>.zip in the current folder
+orca diagnose --out ~/Desktop/    # or a folder or file of your choice
+```
+
+The zip holds:
+
+| File | What it is |
+|---|---|
+| `README.txt` | What's in the zip and what was redacted. |
+| `versions.txt` | The app or CLI, the daemon, the engine and the OS versions. |
+| `config.json` | Orca's settings, secrets redacted. |
+| `daemon.log`, `daemon.prev.log` | The daemon's log, this run and the one before. |
+| `lima-hostagent.log`, `vm-console.log`, `lima.yaml` | macOS: Lima's log for the VM, the VM's console and its config. |
+| `wsl-dockerd.log` | Windows: Docker's log in Orca's `orca` WSL distro, while it runs. |
+| `system.txt` | The OS, free space, `limactl list` or `wsl -l -v`, Orca's processes and the VM's disk. |
+| `docker-info.json`, `engine-version.json` | The engine, as `docker info` and `docker version` show it. |
+| `containers.json` | Every container: name, image, state, ports and why it stopped. |
+| `system-health.json` | What **System Health** shows. |
+| `workspace.json` | The workspace and its projects' state, without icons and logos. |
+
+What's redacted:
+
+- In the JSON files: the value of every field whose name contains `token`, `password`, `secret` or `credential` (the API token, registry passwords, remote hosts' tokens, webhook secrets, database passwords), at any depth; API keys and private keys under fields named `*key*`, such as the gateway's certificate key; and any private key wherever it is.
+- Containers' environment variables, commands and labels, apart from compose's.
+- Any of those values that appears in a log is replaced there too, and so is the `user:password` part of any URL.
+
+If the daemon doesn't answer, the zip has what can be read without it (logs, the redacted config, the VM's logs, versions and free space) and `README.txt` says so. Logs and lists still name your projects, folders and containers, so look the zip over before you post it publicly.
+
 ## Report a bug
 
 Open an issue at [github.com/edvin/orca/issues](https://github.com/edvin/orca/issues). Include:
 
 - Your platform and Orca version (shown at the right of the status bar, or run `orca version`, which prints both the CLI and daemon versions).
 - What you did, what you expected, and what happened.
-- The relevant part of `daemon.log` or `daemon.prev.log`, and the output of **Diagnose** if the problem is connecting to Docker.
+- The zip from **Save diagnostics…** or `orca diagnose` (see [Send diagnostics](#send-diagnostics)), or the relevant part of `daemon.log` or `daemon.prev.log`, and the output of **Diagnose** if the problem is connecting to Docker.
 
 The log can contain container names and paths, so look it over before posting. Report security problems privately through [GitHub Security Advisories](https://github.com/edvin/orca/security/advisories/new) instead.

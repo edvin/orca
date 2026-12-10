@@ -2808,5 +2808,10 @@
   "Couldn't load the gateway settings": "게이트웨이 설정을 불러올 수 없습니다",
   "Saving is off until they load, so the defaults can't replace your settings.": "기본값이 설정을 덮어쓰지 않도록, 불러올 때까지 저장이 꺼져 있습니다.",
   "Running for {time}": "{time} 동안 실행 중",
-  "Couldn't load the workspace": "워크스페이스를 불러올 수 없습니다"
+  "Couldn't load the workspace": "워크스페이스를 불러올 수 없습니다",
+  "Save diagnostics…": "진단 정보 저장…",
+  "Save diagnostics": "진단 정보 저장",
+  "Diagnostics saved to {path}": "진단 정보를 {path}에 저장했습니다",
+  "Couldn't save diagnostics: {error}": "진단 정보를 저장하지 못했습니다: {error}",
+  "A zip with Orca's logs, the VM's state, versions and the engine, secrets redacted, to send to whoever helps you": "Orca 로그, VM 상태, 버전, 엔진 정보를 담은 zip(비밀 정보 제거됨). 도와주는 사람에게 보내세요"
 }
