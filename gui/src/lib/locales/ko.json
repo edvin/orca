@@ -2805,5 +2805,6 @@
   "Stop the stack's containers. They're kept, and Start runs them again.": "스택의 컨테이너를 중지합니다. 컨테이너는 유지되며 시작하면 다시 실행됩니다.",
   "Couldn't load the gateway settings": "게이트웨이 설정을 불러올 수 없습니다",
   "Saving is off until they load, so the defaults can't replace your settings.": "기본값이 설정을 덮어쓰지 않도록, 불러올 때까지 저장이 꺼져 있습니다.",
-  "Running for {time}": "{time} 동안 실행 중"
+  "Running for {time}": "{time} 동안 실행 중",
+  "Couldn't load the workspace": "워크스페이스를 불러올 수 없습니다"
 }

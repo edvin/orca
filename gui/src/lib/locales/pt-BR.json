@@ -3165,5 +3165,6 @@
   "Stop the stack's containers. They're kept, and Start runs them again.": "Parar os contêineres da stack. Eles são mantidos, e Iniciar os executa de novo.",
   "Couldn't load the gateway settings": "Não foi possível carregar as configurações do gateway",
   "Saving is off until they load, so the defaults can't replace your settings.": "Salvar fica desativado até que carreguem, para que os valores padrão não substituam suas configurações.",
-  "Running for {time}": "Em execução há {time}"
+  "Running for {time}": "Em execução há {time}",
+  "Couldn't load the workspace": "Não foi possível carregar o workspace"
 }

@@ -2807,5 +2807,6 @@
   "Stop the stack's containers. They're kept, and Start runs them again.": "停止堆栈的容器。容器会保留，启动会再次运行它们。",
   "Couldn't load the gateway settings": "无法加载网关设置",
   "Saving is off until they load, so the defaults can't replace your settings.": "在加载完成之前无法保存，以免默认值覆盖你的设置。",
-  "Running for {time}": "已运行 {time}"
+  "Running for {time}": "已运行 {time}",
+  "Couldn't load the workspace": "无法加载工作区"
 }

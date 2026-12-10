@@ -36,7 +36,14 @@ const dockerLogin = (host: string) => `docker login ${host}`;
 const openUrl = (url: string) => shellOpen(url).catch(() => window.open(url, "_blank", "noopener,noreferrer"));
 
 export default function WorkspacePage(props: { onNavigate?: (target: string) => void }) {
-  const [ws, { refetch, mutate }] = createResource(() => workspaceApi.status().catch(() => ({ joined: false }) as WorkspaceStatus));
+  // A failed status call isn't "not joined": it keeps the last answer, or
+  // shows the error with Retry, never the Join form.
+  const [wsError, setWsError] = createSignal<string | null>(null);
+  let lastWs: WorkspaceStatus | undefined;
+  const [ws, { refetch, mutate }] = createResource(() => workspaceApi.status().then(
+    (s) => { setWsError(null); return (lastWs = s); },
+    (e) => { setWsError(String(e)); return lastWs; },
+  ));
   // The job running per project ("" for the workspace itself).
   const [jobs, setJobs] = createSignal<Record<string, DevJob>>({});
   const [secretsFor, setSecretsFor] = createSignal<WorkspaceProject | null>(null);
@@ -186,7 +193,7 @@ export default function WorkspacePage(props: { onNavigate?: (target: string) => 
     });
     if (!ok) return;
     await workspaceApi.leave().catch((e) => showToast(String(e), "error"));
-    mutate({ joined: false });
+    mutate((lastWs = { joined: false }));
   };
 
   return (
@@ -228,7 +235,17 @@ export default function WorkspacePage(props: { onNavigate?: (target: string) => 
         />
       </Show>
 
-      <Show when={ws()} fallback={<div class="ws-muted">{t("Loading…")}</div>}>
+      <Show when={ws()} fallback={
+        <Show when={wsError()} fallback={<div class="ws-muted">{t("Loading…")}</div>}>
+          {(err) => (
+            <div class="ws-alert bad" role="alert">
+              <b>{t("Couldn't load the workspace")}</b>
+              <span class="selectable">{err()}</span>
+              <span><button class="btn btn-sm" onClick={() => void refetch()}>{t("Retry")}</button></span>
+            </div>
+          )}
+        </Show>
+      }>
         {(w) => (
           <Show when={w().joined} fallback={<JoinPanel onJoined={() => void refetch()} />}>
             <Show when={!w().error} fallback={

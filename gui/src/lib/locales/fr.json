@@ -3165,5 +3165,6 @@
   "Stop the stack's containers. They're kept, and Start runs them again.": "Arrêter les conteneurs de la stack. Ils sont conservés, et Démarrer les relance.",
   "Couldn't load the gateway settings": "Impossible de charger les réglages de la passerelle",
   "Saving is off until they load, so the defaults can't replace your settings.": "L'enregistrement est désactivé jusqu'à leur chargement, pour que les valeurs par défaut ne remplacent pas vos réglages.",
-  "Running for {time}": "En cours depuis {time}"
+  "Running for {time}": "En cours depuis {time}",
+  "Couldn't load the workspace": "Impossible de charger l'espace de travail"
 }

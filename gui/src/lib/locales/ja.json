@@ -2805,5 +2805,6 @@
   "Stop the stack's containers. They're kept, and Start runs them again.": "スタックのコンテナを停止します。コンテナは残り、起動すると再び実行されます。",
   "Couldn't load the gateway settings": "ゲートウェイの設定を読み込めませんでした",
   "Saving is off until they load, so the defaults can't replace your settings.": "読み込まれるまで保存は無効です。既定値で設定が上書きされるのを防ぐためです。",
-  "Running for {time}": "経過時間 {time}"
+  "Running for {time}": "経過時間 {time}",
+  "Couldn't load the workspace": "ワークスペースを読み込めませんでした"
 }
