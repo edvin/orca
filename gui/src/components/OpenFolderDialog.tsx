@@ -12,6 +12,7 @@ import { closeFolderDialog, openFolderTarget } from "../lib/openFolder";
 import { devApi } from "../lib/dev";
 import T from "./T";
 import { t } from "../lib/i18n";
+import Modal from "./Modal";
 
 interface FolderInfo {
   path: string;
@@ -113,130 +114,124 @@ export default function OpenFolderDialog(props: { onNavigate: (target: string) =
   };
 
   return (
-    <div class="modal-overlay" onMouseDown={(e) => { if (e.target === e.currentTarget) close(); }}>
-      <div class="modal-dialog open-folder">
-        <div class="modal-header">
-          <h2 class="modal-title">{t("Open a project folder")}</h2>
-          <button class="modal-close" onClick={close}>×</button>
-        </div>
-        <div class="modal-body">
-          <Show when={info()} fallback={
-            <div class="open-folder-pick">
-              <p>
-                <T
-                  text="Pick a folder with a compose file ({compose} or {dockerCompose}). Orca shows what's in it and starts it as a stack."
-                  compose={<span class="mono">compose.yaml</span>}
-                  dockerCompose={<span class="mono">docker-compose.yml</span>}
-                />
-              </p>
-              <Show when={!remote()}>
-                <button class="btn btn-primary btn-lg" onClick={() => void choose()} disabled={info.loading}>
-                  {info.loading ? t("Looking…") : t("Choose a folder…")}
-                </button>
-                <div class="open-folder-or">{t("or paste a path, or drop a folder onto Orca's window")}</div>
-              </Show>
-              <Show when={remote()}>
-                <div class="open-folder-or">{t("You're managing a remote host: give the folder's path on that machine.")}</div>
-              </Show>
-              <form class="assistant-row" onSubmit={(e) => { e.preventDefault(); if (typed().trim()) open(typed().trim()); }}>
-                <input class="form-input mono" placeholder="/path/to/project" value={typed()} onInput={(e) => setTyped(e.currentTarget.value)} />
-                <button class="btn" type="submit" disabled={!typed().trim() || info.loading}>{t("Open")}</button>
-              </form>
-            </div>
-          }>
-            {(f) => (
-              <div class="open-folder-info">
-                <div class="open-folder-head">
-                  <div>
-                    <div class="open-folder-name">{f().name}</div>
-                    <div class="mono open-folder-path">{f().display_path ?? f().path}</div>
-                  </div>
-                  <button class="btn btn-sm" onClick={() => { setError(""); setPath(""); setTyped(""); }} disabled={busy()}>{t("Another folder")}</button>
-                </div>
-
-                <Show when={f().stack}>
-                  {(stack) => (
-                    <div class="open-folder-note ok">
-                      <T text="This folder already runs in Orca as {stack}." stack={<b>{stack()}</b>} />
-                      <button class="btn btn-sm" onClick={() => { closeFolderDialog(); props.onNavigate(`stack:${stack()}`); }}>{t("Show it")}</button>
-                    </div>
-                  )}
-                </Show>
-
-                <Show when={f().compose_files.length > 0} fallback={
-                  <div class="open-folder-create">
-                    <div class="open-folder-note">
-                      <T text="There's no compose file here yet. Orca creates {file} with this, and starts it:" file={<span class="mono">compose.yaml</span>} />
-                    </div>
-                    <textarea class="form-textarea mono" rows={8} spellcheck={false} value={starter()} onInput={(e) => setStarter(e.currentTarget.value)} />
-                  </div>
-                }>
-                  <div class="open-folder-facts">
-                    <div><span>{t("Compose")}</span><b class="mono">{f().compose_files.join(", ")}</b></div>
-                    <Show when={f().services.length > 0}>
-                      <div><span>{t("Services")}</span><div class="open-folder-chips"><For each={f().services}>{(s) => <span class="chip">{s}</span>}</For></div></div>
-                    </Show>
-                    <Show when={f().profiles.length > 0}>
-                      <div><span>{t("Profiles")}</span><div class="open-folder-chips"><For each={f().profiles}>{(p) => <span class="chip muted">{p}</span>}</For><em>{t("pick which run on the stack's page")}</em></div></div>
-                    </Show>
-                    <div><span>orca.yaml</span>{f().orca_yaml ? <b>{t("Found: its routes and setup commands apply")}</b> : <em>{t("None. Add routes later from the stack's orca.yaml tab")}</em>}</div>
-                  </div>
-                </Show>
-
-                <Show when={missing().length > 0}>
-                  <div class="open-folder-vars">
-                    <div class="open-folder-note">
-                      <span><T text="The compose file needs these variables. Orca saves them in the folder's {file}, which Docker Compose reads." file={<span class="mono">.env</span>} /></span>
-                    </div>
-                    <For each={missing()}>
-                      {(v) => (
-                        <label class="open-folder-var">
-                          <span class="mono">{v.name}</span>
-                          <input
-                            class="form-input mono"
-                            value={values()[v.name] ?? ""}
-                            onInput={(e) => setValues({ ...values(), [v.name]: e.currentTarget.value })}
-                            disabled={busy()}
-                          />
-                          <Show when={v.hint}><em>{v.hint}</em></Show>
-                        </label>
-                      )}
-                    </For>
-                  </div>
-                </Show>
-
-                <Show when={f().git}>
-                  <label class="open-folder-check">
-                    <input type="checkbox" checked={addProject()} onChange={(e) => setAddProject(e.currentTarget.checked)} />
-                    <span><T text="Also add it to {worktrees}, so each git worktree of it can run side by side" worktrees={<b>{t("Worktrees")}</b>} /></span>
-                  </label>
-                </Show>
-
-                <Show when={f().conflict && !f().stack}>
-                  <div class="open-folder-error">
-                    {t("Another folder, {folder}, already runs as the stack “{name}”. Starting this one would replace it. Stop that stack first, or rename this folder.", { folder: f().conflict ?? "", name: f().name })}
-                  </div>
-                </Show>
-                <Show when={f().error}>
-                  <div class="open-folder-error">{f().error}</div>
-                </Show>
-                <FolderActions path={f().path} />
-              </div>
-            )}
-          </Show>
-          <Show when={error()}>
-            <div class="open-folder-error">{error()}</div>
-          </Show>
-        </div>
-        <Show when={info()}>
-          <div class="modal-footer">
-            <button class="btn" onClick={close} disabled={busy()}>{t("Cancel")}</button>
-            <button class="btn btn-primary" disabled={busy() || !!info()?.error || !allFilled() || (!!info()?.conflict && !info()?.stack)} onClick={() => void start()}>
-              {busy() ? <><Spinner size={12} /> {t("Starting…")}</> : info()?.stack ? t("Start again") : info()?.compose_files.length ? t("Start") : t("Create and start")}
-            </button>
+    <Modal class="open-folder" busy={busy()} onClose={closeFolderDialog} title={t("Open a project folder")} raw>
+      <div class="modal-body">
+        <Show when={info()} fallback={
+          <div class="open-folder-pick">
+            <p>
+              <T
+                text="Pick a folder with a compose file ({compose} or {dockerCompose}). Orca shows what's in it and starts it as a stack."
+                compose={<span class="mono">compose.yaml</span>}
+                dockerCompose={<span class="mono">docker-compose.yml</span>}
+              />
+            </p>
+            <Show when={!remote()}>
+              <button class="btn btn-primary btn-lg" onClick={() => void choose()} disabled={info.loading}>
+                {info.loading ? t("Looking…") : t("Choose a folder…")}
+              </button>
+              <div class="open-folder-or">{t("or paste a path, or drop a folder onto Orca's window")}</div>
+            </Show>
+            <Show when={remote()}>
+              <div class="open-folder-or">{t("You're managing a remote host: give the folder's path on that machine.")}</div>
+            </Show>
+            <form class="assistant-row" onSubmit={(e) => { e.preventDefault(); if (typed().trim()) open(typed().trim()); }}>
+              <input class="form-input mono" placeholder="/path/to/project" value={typed()} onInput={(e) => setTyped(e.currentTarget.value)} />
+              <button class="btn" type="submit" disabled={!typed().trim() || info.loading}>{t("Open")}</button>
+            </form>
           </div>
+        }>
+          {(f) => (
+            <div class="open-folder-info">
+              <div class="open-folder-head">
+                <div>
+                  <div class="open-folder-name">{f().name}</div>
+                  <div class="mono open-folder-path">{f().display_path ?? f().path}</div>
+                </div>
+                <button class="btn btn-sm" onClick={() => { setError(""); setPath(""); setTyped(""); }} disabled={busy()}>{t("Another folder")}</button>
+              </div>
+
+              <Show when={f().stack}>
+                {(stack) => (
+                  <div class="open-folder-note ok">
+                    <T text="This folder already runs in Orca as {stack}." stack={<b>{stack()}</b>} />
+                    <button class="btn btn-sm" onClick={() => { closeFolderDialog(); props.onNavigate(`stack:${stack()}`); }}>{t("Show it")}</button>
+                  </div>
+                )}
+              </Show>
+
+              <Show when={f().compose_files.length > 0} fallback={
+                <div class="open-folder-create">
+                  <div class="open-folder-note">
+                    <T text="There's no compose file here yet. Orca creates {file} with this, and starts it:" file={<span class="mono">compose.yaml</span>} />
+                  </div>
+                  <textarea class="form-textarea mono" rows={8} spellcheck={false} value={starter()} onInput={(e) => setStarter(e.currentTarget.value)} />
+                </div>
+              }>
+                <div class="open-folder-facts">
+                  <div><span>{t("Compose")}</span><b class="mono">{f().compose_files.join(", ")}</b></div>
+                  <Show when={f().services.length > 0}>
+                    <div><span>{t("Services")}</span><div class="open-folder-chips"><For each={f().services}>{(s) => <span class="chip">{s}</span>}</For></div></div>
+                  </Show>
+                  <Show when={f().profiles.length > 0}>
+                    <div><span>{t("Profiles")}</span><div class="open-folder-chips"><For each={f().profiles}>{(p) => <span class="chip muted">{p}</span>}</For><em>{t("pick which run on the stack's page")}</em></div></div>
+                  </Show>
+                  <div><span>orca.yaml</span>{f().orca_yaml ? <b>{t("Found: its routes and setup commands apply")}</b> : <em>{t("None. Add routes later from the stack's orca.yaml tab")}</em>}</div>
+                </div>
+              </Show>
+
+              <Show when={missing().length > 0}>
+                <div class="open-folder-vars">
+                  <div class="open-folder-note">
+                    <span><T text="The compose file needs these variables. Orca saves them in the folder's {file}, which Docker Compose reads." file={<span class="mono">.env</span>} /></span>
+                  </div>
+                  <For each={missing()}>
+                    {(v) => (
+                      <label class="open-folder-var">
+                        <span class="mono">{v.name}</span>
+                        <input
+                          class="form-input mono"
+                          value={values()[v.name] ?? ""}
+                          onInput={(e) => setValues({ ...values(), [v.name]: e.currentTarget.value })}
+                          disabled={busy()}
+                        />
+                        <Show when={v.hint}><em>{v.hint}</em></Show>
+                      </label>
+                    )}
+                  </For>
+                </div>
+              </Show>
+
+              <Show when={f().git}>
+                <label class="open-folder-check">
+                  <input type="checkbox" checked={addProject()} onChange={(e) => setAddProject(e.currentTarget.checked)} />
+                  <span><T text="Also add it to {worktrees}, so each git worktree of it can run side by side" worktrees={<b>{t("Worktrees")}</b>} /></span>
+                </label>
+              </Show>
+
+              <Show when={f().conflict && !f().stack}>
+                <div class="open-folder-error">
+                  {t("Another folder, {folder}, already runs as the stack “{name}”. Starting this one would replace it. Stop that stack first, or rename this folder.", { folder: f().conflict ?? "", name: f().name })}
+                </div>
+              </Show>
+              <Show when={f().error}>
+                <div class="open-folder-error">{f().error}</div>
+              </Show>
+              <FolderActions path={f().path} />
+            </div>
+          )}
+        </Show>
+        <Show when={error()}>
+          <div class="open-folder-error">{error()}</div>
         </Show>
       </div>
-    </div>
+      <Show when={info()}>
+        <div class="modal-footer">
+          <button class="btn" onClick={close} disabled={busy()}>{t("Cancel")}</button>
+          <button class="btn btn-primary" disabled={busy() || !!info()?.error || !allFilled() || (!!info()?.conflict && !info()?.stack)} onClick={() => void start()}>
+            {busy() ? <><Spinner size={12} /> {t("Starting…")}</> : info()?.stack ? t("Start again") : info()?.compose_files.length ? t("Start") : t("Create and start")}
+          </button>
+        </div>
+      </Show>
+    </Modal>
   );
 }

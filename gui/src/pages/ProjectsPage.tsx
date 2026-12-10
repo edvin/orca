@@ -19,6 +19,7 @@ import { StatusDot } from "../components/dev/DevBits";
 import Topology from "../components/dev/Topology";
 import T from "../components/T";
 import { t, tn } from "../lib/i18n";
+import Modal from "../components/Modal";
 
 // Commands and names shown as written, not translated.
 const ORCA_UP = "orca up";
@@ -355,25 +356,19 @@ export default function ProjectsPage(props: Props) {
       </Show>
 
       <Show when={addOpen()}>
-        <div class="modal-overlay" onClick={() => setAddOpen(false)}>
-          <div class="modal-dialog" style={{ width: "640px" }} onClick={(e) => e.stopPropagation()}>
-            <div class="modal-header">
-              <div class="modal-title">{t("Add a project")}</div>
-              <button class="modal-close" onClick={() => setAddOpen(false)}>×</button>
-            </div>
-            <div class="modal-body">
-              <EmptyState
-                compact
-                candidates={candidates()}
-                adding={adding()}
-                pathInput={pathInput()}
-                setPathInput={setPathInput}
-                onPick={pickAndAdd}
-                onAdd={addProject}
-              />
-            </div>
+        <Modal onClose={() => setAddOpen(false)} style={{ width: "640px" }} title={t("Add a project")} raw>
+          <div class="modal-body">
+            <EmptyState
+              compact
+              candidates={candidates()}
+              adding={adding()}
+              pathInput={pathInput()}
+              setPathInput={setPathInput}
+              onPick={pickAndAdd}
+              onAdd={addProject}
+            />
           </div>
-        </div>
+        </Modal>
       </Show>
 
       <Show when={(projects()?.length ?? 0) > 1}>

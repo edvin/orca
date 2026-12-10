@@ -11,6 +11,7 @@ import HelpLink from "./HelpLink";
 import T from "./T";
 import { t } from "../lib/i18n";
 import { workspaceApi, type WorkspaceProject, type WorkspaceSecret } from "../lib/workspace";
+import Modal from "./Modal";
 
 const PROVIDER: Record<string, string> = { passbolt: "Passbolt", "1password": "1Password" };
 
@@ -61,65 +62,59 @@ export default function SecretsDialog(props: {
   };
 
   return (
-    <div class="modal-overlay" onMouseDown={(e) => { if (e.target === e.currentTarget && !busy()) props.onClose(); }}>
-      <div class="modal-dialog secrets-dialog">
-        <div class="modal-header">
-          <h2 class="modal-title">{t("Secrets for {project}", { project: props.project.key })}</h2>
-          <button class="modal-close" onClick={props.onClose}>×</button>
-        </div>
-        <div class="modal-body">
-          <p class="secrets-intro">
-            <T
-              text="These go into {file} on this computer and nowhere else. Open each one in your secret manager, copy the value and paste it here."
-              file={<span class="mono">{props.project.dir.split(/[\\/]/).pop()}/{envFile()}</span>}
-            />{" "}
-            <HelpLink path="/docs/workspaces-secrets/#fill-in-secrets-by-hand" />
-          </p>
-          <Show when={canFetch()}>
-            <div class="secrets-fetch">
-              <span>{t("Your secret manager's command-line tool is set up on this computer.")}</span>
-              <button class="btn btn-sm btn-primary" disabled={fetching()} onClick={() => void fetchAll()}>
-                {fetching() ? <><Spinner size={12} /> {t("Fetching…")}</> : t("Fill in automatically")}
-              </button>
-            </div>
-          </Show>
-          <div class="secrets-list">
-            <For each={secrets()}>
-              {(s) => (
-                <div class="secret-row" classList={{ filled: s.filled }}>
-                  <div class="secret-head">
-                    <b class="mono">{s.name}</b>
-                    <span class="secret-provider">{PROVIDER[s.provider] ?? s.provider}</span>
-                    <Show when={s.filled}><span class="secret-ok">{t("✓ in {file}", { file: envFile() })}</span></Show>
-                    <span class="secret-spacer" />
-                    <Show when={s.link} fallback={
-                      <button class="btn btn-sm" title={t("Copy the reference")} onClick={() => navigator.clipboard.writeText(s.reference).then(() => showToast(t("Reference copied"), "success"), () => {})}>
-                        <span class="mono">{s.reference}</span>
-                      </button>
-                    }>
-                      {(link) => <button class="btn btn-sm" onClick={() => void open(link())}>{t("Open in {app} ↗", { app: PROVIDER[s.provider] })}</button>}
-                    </Show>
-                  </div>
-                  <input
-                    class="form-input mono"
-                    type="password"
-                    autocomplete="off"
-                    placeholder={s.filled ? t("Paste a new value to replace it") : t("Paste the value")}
-                    value={values()[s.name] ?? ""}
-                    onInput={(e) => setValues({ ...values(), [s.name]: e.currentTarget.value })}
-                  />
-                </div>
-              )}
-            </For>
+    <Modal class="secrets-dialog" busy={busy()} onClose={() => props.onClose()} title={t("Secrets for {project}", { project: props.project.key })} raw>
+      <div class="modal-body">
+        <p class="secrets-intro">
+          <T
+            text="These go into {file} on this computer and nowhere else. Open each one in your secret manager, copy the value and paste it here."
+            file={<span class="mono">{props.project.dir.split(/[\\/]/).pop()}/{envFile()}</span>}
+          />{" "}
+          <HelpLink path="/docs/workspaces-secrets/#fill-in-secrets-by-hand" />
+        </p>
+        <Show when={canFetch()}>
+          <div class="secrets-fetch">
+            <span>{t("Your secret manager's command-line tool is set up on this computer.")}</span>
+            <button class="btn btn-sm btn-primary" disabled={fetching()} onClick={() => void fetchAll()}>
+              {fetching() ? <><Spinner size={12} /> {t("Fetching…")}</> : t("Fill in automatically")}
+            </button>
           </div>
-        </div>
-        <div class="modal-footer">
-          <button class="btn" onClick={props.onClose} disabled={busy()}>{t("Later")}</button>
-          <button class="btn btn-primary" disabled={busy() || typed().length === 0} onClick={() => void save()}>
-            {busy() ? t("Saving…") : missing().every((m) => values()[m.name]?.trim()) ? t("Save and start") : t("Save")}
-          </button>
+        </Show>
+        <div class="secrets-list">
+          <For each={secrets()}>
+            {(s) => (
+              <div class="secret-row" classList={{ filled: s.filled }}>
+                <div class="secret-head">
+                  <b class="mono">{s.name}</b>
+                  <span class="secret-provider">{PROVIDER[s.provider] ?? s.provider}</span>
+                  <Show when={s.filled}><span class="secret-ok">{t("✓ in {file}", { file: envFile() })}</span></Show>
+                  <span class="secret-spacer" />
+                  <Show when={s.link} fallback={
+                    <button class="btn btn-sm" title={t("Copy the reference")} onClick={() => navigator.clipboard.writeText(s.reference).then(() => showToast(t("Reference copied"), "success"), () => {})}>
+                      <span class="mono">{s.reference}</span>
+                    </button>
+                  }>
+                    {(link) => <button class="btn btn-sm" onClick={() => void open(link())}>{t("Open in {app} ↗", { app: PROVIDER[s.provider] })}</button>}
+                  </Show>
+                </div>
+                <input
+                  class="form-input mono"
+                  type="password"
+                  autocomplete="off"
+                  placeholder={s.filled ? t("Paste a new value to replace it") : t("Paste the value")}
+                  value={values()[s.name] ?? ""}
+                  onInput={(e) => setValues({ ...values(), [s.name]: e.currentTarget.value })}
+                />
+              </div>
+            )}
+          </For>
         </div>
       </div>
-    </div>
+      <div class="modal-footer">
+        <button class="btn" onClick={props.onClose} disabled={busy()}>{t("Later")}</button>
+        <button class="btn btn-primary" disabled={busy() || typed().length === 0} onClick={() => void save()}>
+          {busy() ? t("Saving…") : missing().every((m) => values()[m.name]?.trim()) ? t("Save and start") : t("Save")}
+        </button>
+      </div>
+    </Modal>
   );
 }

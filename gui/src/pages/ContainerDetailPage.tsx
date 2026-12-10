@@ -23,6 +23,7 @@ import { portGroups } from "../lib/ports";
 import { logError } from "../lib/activityStore";
 import { t } from "../lib/i18n";
 import T from "../components/T";
+import Modal from "../components/Modal";
 
 interface ContainerDetailPageProps {
   containerId: string;
@@ -1233,140 +1234,124 @@ export default function ContainerDetailPage(props: ContainerDetailPageProps) {
 
       {/* Commit Container Dialog */}
       <Show when={showCommitDialog()}>
-        <div class="modal-overlay"
-          onMouseDown={(e) => { (e.currentTarget as any).__mdOverlay = (e.target as HTMLElement).classList.contains("modal-overlay"); }}
-          onClick={(e) => { if ((e.currentTarget as any).__mdOverlay && (e.target as HTMLElement).classList.contains("modal-overlay")) setShowCommitDialog(false); (e.currentTarget as any).__mdOverlay = false; }}
+        <Modal
+          onClose={() => setShowCommitDialog(false)}
+          style={{ width: "560px", "max-width": "92vw" }}
+          icon={<svg viewBox="0 0 24 24"><path d="M12 3v12M7 10l5 5 5-5M4 21h16" /></svg>}
+          title={t("Save as image")}
+          subtitle={t("A new image with this container's files as they are now.")}
+          raw
         >
-          <div class="modal-dialog" style={{ width: "560px", "max-width": "92vw" }}>
-            <div class="modal-header">
-              <div class="modal-head-main">
-                <span class="modal-icon"><svg viewBox="0 0 24 24"><path d="M12 3v12M7 10l5 5 5-5M4 21h16" /></svg></span>
-                <div>
-                  <h2 class="modal-title">{t("Save as image")}</h2>
-                  <div class="modal-subtitle">{t("A new image with this container's files as they are now.")}</div>
+          <form onSubmit={(e) => { e.preventDefault(); if (commitRepo().trim() && !committing()) void doCommit(); }}>
+            <div class="modal-body">
+              <div class="form-row">
+                <div class="form-group" style={{ flex: 2 }}>
+                  <label class="form-label">{t("Repository")}</label>
+                  <input
+                    class="form-input mono"
+                    type="text"
+                    placeholder={EXAMPLE_NAME}
+                    value={commitRepo()}
+                    onInput={(e) => setCommitRepo(e.currentTarget.value)}
+                    autofocus
+                  />
+                </div>
+                <div class="form-group" style={{ flex: 1 }}>
+                  <label class="form-label">{t("Tag")}</label>
+                  <input
+                    class="form-input mono"
+                    type="text"
+                    placeholder={DEFAULT_TAG}
+                    value={commitTag()}
+                    onInput={(e) => setCommitTag(e.currentTarget.value)}
+                  />
                 </div>
               </div>
-              <button class="modal-close" onClick={() => setShowCommitDialog(false)}>{"\u00d7"}</button>
+              <span class="form-hint">
+                <T text="It appears on the Images page as {image}." image={<span class="mono">{commitRepo().trim() || "myapp"}:{commitTag().trim() || "latest"}</span>} />
+              </span>
             </div>
-            <form onSubmit={(e) => { e.preventDefault(); if (commitRepo().trim() && !committing()) void doCommit(); }}>
-              <div class="modal-body">
-                <div class="form-row">
-                  <div class="form-group" style={{ flex: 2 }}>
-                    <label class="form-label">{t("Repository")}</label>
-                    <input
-                      class="form-input mono"
-                      type="text"
-                      placeholder={EXAMPLE_NAME}
-                      value={commitRepo()}
-                      onInput={(e) => setCommitRepo(e.currentTarget.value)}
-                      autofocus
-                    />
-                  </div>
-                  <div class="form-group" style={{ flex: 1 }}>
-                    <label class="form-label">{t("Tag")}</label>
-                    <input
-                      class="form-input mono"
-                      type="text"
-                      placeholder={DEFAULT_TAG}
-                      value={commitTag()}
-                      onInput={(e) => setCommitTag(e.currentTarget.value)}
-                    />
-                  </div>
-                </div>
-                <span class="form-hint">
-                  <T text="It appears on the Images page as {image}." image={<span class="mono">{commitRepo().trim() || "myapp"}:{commitTag().trim() || "latest"}</span>} />
-                </span>
-              </div>
-              <div class="modal-footer">
-                <button type="button" class="btn" onClick={() => setShowCommitDialog(false)} disabled={committing()}>{t("Cancel")}</button>
-                <button type="submit" class="btn btn-primary" disabled={committing() || !commitRepo().trim()}>
-                  {committing() ? t("Saving...") : t("Save as image")}
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
+            <div class="modal-footer">
+              <button type="button" class="btn" onClick={() => setShowCommitDialog(false)} disabled={committing()}>{t("Cancel")}</button>
+              <button type="submit" class="btn btn-primary" disabled={committing() || !commitRepo().trim()}>
+                {committing() ? t("Saving...") : t("Save as image")}
+              </button>
+            </div>
+          </form>
+        </Modal>
       </Show>
 
       {/* Expose via gateway Dialog */}
       <Show when={showExposeDialog()}>
-        <div class="modal-overlay"
-          onMouseDown={(e) => { (e.currentTarget as any).__mdTarget = e.target; }}
-          onClick={(e) => { if ((e.currentTarget as any).__mdTarget === e.target && (e.target as HTMLElement).classList.contains("modal-overlay")) setShowExposeDialog(false); }}>
-          <div class="modal-dialog">
-            <div class="modal-header">
-              <h2 class="modal-title">{existingRoute() ? t("Gateway route") : t("Expose via gateway")}</h2>
-              <button class="modal-close" onClick={() => setShowExposeDialog(false)}>{"\u00d7"}</button>
-            </div>
-            <Show when={existingRoute()} fallback={
-              <form onSubmit={handleExpose}>
-                <div class="modal-body">
-                  <div class="form-group">
-                    <label class="form-label">{t("Hostname")} <span style={{ color: "#f85149" }}>*</span></label>
-                    <div style={{ display: "flex", "align-items": "center", gap: "4px" }}>
-                      <input
-                        class="form-input"
-                        type="text"
-                        placeholder={EXAMPLE_NAME}
-                        value={exposeHostname()}
-                        onInput={(e) => setExposeHostname(e.currentTarget.value)}
-                        autofocus
-                        style={{ flex: "1" }}
-                      />
-                      <span style={{ color: "#8b949e", "font-size": "13px" }}>.{exposeDomain()}</span>
-                    </div>
-                  </div>
-                  <div class="form-group">
-                    <label class="form-label">{t("Port")} <span style={{ color: "#f85149" }}>*</span></label>
+        <Modal onClose={() => setShowExposeDialog(false)} title={existingRoute() ? t("Gateway route") : t("Expose via gateway")} raw>
+          <Show when={existingRoute()} fallback={
+            <form onSubmit={handleExpose}>
+              <div class="modal-body">
+                <div class="form-group">
+                  <label class="form-label">{t("Hostname")} <span style={{ color: "#f85149" }}>*</span></label>
+                  <div style={{ display: "flex", "align-items": "center", gap: "4px" }}>
                     <input
                       class="form-input"
-                      type="number"
-                      value={exposePort()}
-                      onInput={(e) => setExposePort(e.currentTarget.value)}
-                      min="1"
-                      max="65535"
+                      type="text"
+                      placeholder={EXAMPLE_NAME}
+                      value={exposeHostname()}
+                      onInput={(e) => setExposeHostname(e.currentTarget.value)}
+                      autofocus
+                      style={{ flex: "1" }}
                     />
+                    <span style={{ color: "#8b949e", "font-size": "13px" }}>.{exposeDomain()}</span>
                   </div>
-                  <Show when={exposeHostname().trim()}>
-                    <div style={{ "font-size": "12px", color: "#8b949e", "margin-top": "8px" }}>
-                      <T text="URL: {url}" url={<span class="mono" style={{ color: "#58a6ff" }}>https://{exposeHostname().includes(".") ? exposeHostname() : `${exposeHostname()}.${exposeDomain()}`}</span>} />
-                    </div>
-                  </Show>
                 </div>
-                <div class="modal-footer">
-                  <button type="button" class="btn" onClick={() => setShowExposeDialog(false)} disabled={exposing()}>{t("Cancel")}</button>
-                  <button type="submit" class="btn btn-primary" disabled={exposing() || !exposeHostname().trim()}>
-                    {exposing() ? t("Exposing...") : t("Expose")}
+                <div class="form-group">
+                  <label class="form-label">{t("Port")} <span style={{ color: "#f85149" }}>*</span></label>
+                  <input
+                    class="form-input"
+                    type="number"
+                    value={exposePort()}
+                    onInput={(e) => setExposePort(e.currentTarget.value)}
+                    min="1"
+                    max="65535"
+                  />
+                </div>
+                <Show when={exposeHostname().trim()}>
+                  <div style={{ "font-size": "12px", color: "#8b949e", "margin-top": "8px" }}>
+                    <T text="URL: {url}" url={<span class="mono" style={{ color: "#58a6ff" }}>https://{exposeHostname().includes(".") ? exposeHostname() : `${exposeHostname()}.${exposeDomain()}`}</span>} />
+                  </div>
+                </Show>
+              </div>
+              <div class="modal-footer">
+                <button type="button" class="btn" onClick={() => setShowExposeDialog(false)} disabled={exposing()}>{t("Cancel")}</button>
+                <button type="submit" class="btn btn-primary" disabled={exposing() || !exposeHostname().trim()}>
+                  {exposing() ? t("Exposing...") : t("Expose")}
+                </button>
+              </div>
+            </form>
+          }>
+            {(route) => (
+              <div class="modal-body">
+                <p style={{ color: "#c9d1d9", "font-size": "13px", "margin-bottom": "12px" }}>
+                  {t("This container is exposed via the gateway.")}
+                </p>
+                <div class="card" style={{ "margin-bottom": "16px" }}>
+                  <div class="card-grid">
+                    <span class="card-label">{t("Hostname")}</span>
+                    <span class="card-value mono">{route().hostname}</span>
+                    <span class="card-label">{t("URL")}</span>
+                    <a href={route().url} class="card-value mono" style={{ color: "#58a6ff", "text-decoration": "none" }} title={t("Open {url}", { url: route().url })}
+                      onClick={(e) => { e.preventDefault(); void shellOpen(route().url); }}>{route().url}</a>
+                  </div>
+                </div>
+                <div style={{ display: "flex", gap: "8px", "justify-content": "flex-end" }}>
+                  <button class="btn" onClick={() => setShowExposeDialog(false)}>{t("Close")}</button>
+                  <button class="btn" style={{ color: "#f85149", "border-color": "#f85149" }} onClick={handleUnexpose}>
+                    {t("Remove route")}
                   </button>
+                  <button class="btn btn-primary" onClick={() => void shellOpen(route().url)}>{t("Open")}</button>
                 </div>
-              </form>
-            }>
-              {(route) => (
-                <div class="modal-body">
-                  <p style={{ color: "#c9d1d9", "font-size": "13px", "margin-bottom": "12px" }}>
-                    {t("This container is exposed via the gateway.")}
-                  </p>
-                  <div class="card" style={{ "margin-bottom": "16px" }}>
-                    <div class="card-grid">
-                      <span class="card-label">{t("Hostname")}</span>
-                      <span class="card-value mono">{route().hostname}</span>
-                      <span class="card-label">{t("URL")}</span>
-                      <a href={route().url} class="card-value mono" style={{ color: "#58a6ff", "text-decoration": "none" }} title={t("Open {url}", { url: route().url })}
-                        onClick={(e) => { e.preventDefault(); void shellOpen(route().url); }}>{route().url}</a>
-                    </div>
-                  </div>
-                  <div style={{ display: "flex", gap: "8px", "justify-content": "flex-end" }}>
-                    <button class="btn" onClick={() => setShowExposeDialog(false)}>{t("Close")}</button>
-                    <button class="btn" style={{ color: "#f85149", "border-color": "#f85149" }} onClick={handleUnexpose}>
-                      {t("Remove route")}
-                    </button>
-                    <button class="btn btn-primary" onClick={() => void shellOpen(route().url)}>{t("Open")}</button>
-                  </div>
-                </div>
-              )}
-            </Show>
-          </div>
-        </div>
+              </div>
+            )}
+          </Show>
+        </Modal>
       </Show>
     </div>
   );
