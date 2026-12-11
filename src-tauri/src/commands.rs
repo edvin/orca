@@ -4882,7 +4882,10 @@ pub async fn gateway_add_route(
             "container_name": container_name,
             "port": port,
             "path": path,
-            "presentation": presentation.unwrap_or_default(),
+            // `Value::default()` is `Null`, and the daemon takes a struct here, so
+            // a caller that sends no presentation (Expose does not) has to become
+            // an empty object rather than null.
+            "presentation": presentation.unwrap_or_else(|| serde_json::json!({})),
         }))
         .send()
         .await

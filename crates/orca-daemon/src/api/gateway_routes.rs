@@ -165,9 +165,11 @@ struct AddRouteRequest {
     port: u16,
     #[serde(default)]
     path: Option<String>,
-    /// How the route appears on the landing page.
+    /// How the route appears on the landing page. `null` is treated like an
+    /// absent field: a client with nothing to say may send either, and rejecting
+    /// one of them turned "Expose" into a deserialization error.
     #[serde(default)]
-    presentation: orca_core::config::RoutePresentation,
+    presentation: Option<orca_core::config::RoutePresentation>,
 }
 
 /// Landing-page text set by hand: trimmed, length-capped, empty means unset.
@@ -239,7 +241,7 @@ async fn gateway_add_route(
         owner: None,
         sleeping: false,
         websocket: false,
-        presentation: clean_presentation(req.presentation.clone()),
+        presentation: clean_presentation(req.presentation.unwrap_or_default()),
     };
     config.gateway.routes.push(route);
     config
@@ -931,6 +933,32 @@ async fn gateway_get_dismissed(State(state): State<Arc<AppState>>) -> Result<imp
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// "Expose" failed with `presentation: invalid type: null, expected struct
+    /// RoutePresentation`: the Tauri command turned an absent presentation into
+    /// `Value::Null`, and a struct field with `#[serde(default)]` accepts a
+    /// missing key but not an explicit null.
+    #[test]
+    fn add_route_takes_presentation_as_null_absent_or_an_object() {
+        let body = |extra: &str| format!(r#"{{"hostname":"a.localhost","container_name":"web","port":8080{extra}}}"#);
+
+        let req: AddRouteRequest = serde_json::from_str(&body(r#","presentation":null"#)).expect("null presentation");
+        assert!(req.presentation.is_none());
+
+        let req: AddRouteRequest = serde_json::from_str(&body("")).expect("absent presentation");
+        assert!(req.presentation.is_none());
+
+        let req: AddRouteRequest =
+            serde_json::from_str(&body(r#","presentation":{"title":"T"}"#)).expect("object presentation");
+        assert_eq!(req.presentation.unwrap().title.as_deref(), Some("T"));
+
+        // Why the field cannot stay `RoutePresentation`: that type rejects null
+        // outright, and `#[serde(default)]` only covers a key that is missing.
+        assert!(
+            serde_json::from_str::<orca_core::config::RoutePresentation>("null").is_err(),
+            "if this ever succeeds, the Option wrapper is no longer needed"
+        );
+    }
 
     #[test]
     fn gateway_config_never_shows_the_private_key() {
