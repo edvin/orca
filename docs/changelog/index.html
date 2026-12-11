@@ -18,9 +18,9 @@
 <link rel="icon" href="/assets/img/favicon.png" type="image/png">
 <link rel="apple-touch-icon" href="/assets/img/logo-tile.png">
 <link rel="preload" href="/assets/fonts/inter-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="/assets/site.css?v=mxhlg1ry">
+<link rel="stylesheet" href="/assets/site.css?v=mxjf11hl">
 <script>(function(){try{var t=localStorage.getItem("theme");if(!t)t=matchMedia("(prefers-color-scheme: light)").matches?"light":"dark";document.documentElement.dataset.theme=t}catch(e){document.documentElement.dataset.theme="dark"}})()</script>
-<script src="/assets/site.js?v=mxhlg1ry" defer></script>
+<script src="/assets/site.js?v=mxjf11hl" defer></script>
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
@@ -53,7 +53,20 @@
     <p>Every Orca release, newest first. Orca updates itself, so you get these as they ship.</p>
   </div>
 </section>
-<section class="container releases"><article class="release" id="v0.75.0">
+<section class="container releases"><article class="release" id="v0.75.1">
+  <div class="release-meta"><a class="release-tag" href="#v0.75.1">v0.75.1</a><time datetime="2026-12-11T20:03:47Z">December 11, 2026</time></div>
+  <div class="release-body prose">
+    
+    <h2 id="whats-changed"><a class="anchor" href="#whats-changed" aria-hidden="true" tabindex="-1">#</a>What&#39;s Changed</h2>
+<ul>
+<li>fix(gateway): Expose failed with <code>presentation: null</code> by @F2xuan in <a href="https://github.com/edvin/orca/pull/23" target="_blank" rel="noopener">https://github.com/edvin/orca/pull/23</a></li>
+</ul>
+<p><strong>Full Changelog</strong>: <a href="https://github.com/edvin/orca/compare/v0.75.0...v0.75.1" target="_blank" rel="noopener">https://github.com/edvin/orca/compare/v0.75.0...v0.75.1</a></p>
+
+    <p class="release-link"><a href="https://github.com/edvin/orca/releases/tag/v0.75.1" target="_blank" rel="noopener">Downloads and full changelog on GitHub</a></p>
+  </div>
+</article>
+<article class="release" id="v0.75.0">
   <div class="release-meta"><a class="release-tag" href="#v0.75.0">v0.75.0</a><time datetime="2026-12-10T13:28:39Z">December 10, 2026</time></div>
   <div class="release-body prose">
     
@@ -260,22 +273,6 @@
 </ul>
 
     <p class="release-link"><a href="https://github.com/edvin/orca/releases/tag/v0.68.0" target="_blank" rel="noopener">Downloads and full changelog on GitHub</a></p>
-  </div>
-</article>
-<article class="release" id="v0.67.0">
-  <div class="release-meta"><a class="release-tag" href="#v0.67.0">v0.67.0</a><time datetime="2026-10-26T13:10:49Z">October 26, 2026</time></div>
-  <div class="release-body prose">
-    
-    <h2 id="join-a-workspace-with-the-address-from-your-browser"><a class="anchor" href="#join-a-workspace-with-the-address-from-your-browser" aria-hidden="true" tabindex="-1">#</a>Join a workspace with the address from your browser</h2>
-<p>The repository&#39;s web address now works for joining a workspace, as well as its git URL. Paste <code>https://git.acme.dev/devops/dev-workspace</code> straight from the browser (even a branch or file page in it), or just <code>git.acme.dev/devops/dev-workspace</code>. Orca tries the repository&#39;s SSH address first, then HTTPS, and clones the one you have access to. This works on the <strong>Workspace</strong> page, with <code>orca workspace join</code> and in <code>orca://</code> links.</p>
-<h2 id="also"><a class="anchor" href="#also" aria-hidden="true" tabindex="-1">#</a>Also</h2>
-<ul>
-<li><strong>Ports, tidied:</strong> a run of consecutive ports, such as a TURN server&#39;s 41 relay ports, shows as one range, like <code>49160–49200</code>. The <strong>Containers</strong> list shows at most four ports per container, with the rest behind <strong>+N more</strong>. On a container&#39;s page, port mappings fill the width in a grid instead of one long column.</li>
-<li><strong>The update dialog:</strong> wider, with the release notes formatted instead of shown as raw text.</li>
-<li><strong>A broken workspace file:</strong> <strong>Update</strong> now picks up a fix right away and shows its progress, instead of seeming to do nothing.</li>
-</ul>
-
-    <p class="release-link"><a href="https://github.com/edvin/orca/releases/tag/v0.67.0" target="_blank" rel="noopener">Downloads and full changelog on GitHub</a></p>
   </div>
 </article></section>
 
