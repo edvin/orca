@@ -180,15 +180,11 @@ export default function ContainerDetailPage(props: ContainerDetailPageProps) {
   const initResourceFields = () => {
     const data = inspectData();
     if (!data) return;
-    // Memory: show in MB if set, empty if unlimited
+    // Memory: show in MB if set, empty if unlimited. Always MB: the field is
+    // labelled MB and saveResources sends a bare number as `<n>m`.
     const memBytes = data.memory_limit;
     if (memBytes && memBytes > 0) {
-      const mb = memBytes / (1024 * 1024);
-      if (mb >= 1024 && mb % 1024 === 0) {
-        setEditMemory(`${mb / 1024}`);
-      } else {
-        setEditMemory(`${Math.round(mb)}`);
-      }
+      setEditMemory(`${Math.round(memBytes / (1024 * 1024))}`);
     } else {
       setEditMemory("");
     }
