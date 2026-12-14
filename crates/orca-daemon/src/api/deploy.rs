@@ -56,7 +56,7 @@ async fn webhook_github(
         orca_core::webhook::require_valid_signature(&[secret], &body, sig_header).is_ok()
     }) else {
         tracing::warn!("GitHub webhook rejected: no configured secret signed it");
-        return Err(anyhow::anyhow!("webhook rejected: invalid or missing signature").into());
+        return Err(ApiError::unauthorized("webhook rejected: invalid or missing signature"));
     };
 
     let event_type = headers
@@ -127,7 +127,7 @@ async fn webhook_dockerhub(
         orca_core::webhook::validate_dockerhub_token(secret, provided)
     }) else {
         tracing::warn!("Docker Hub webhook rejected: missing or invalid token");
-        return Err(anyhow::anyhow!("unauthorized webhook").into());
+        return Err(ApiError::unauthorized("unauthorized webhook"));
     };
 
     let payload = orca_core::webhook::parse_dockerhub_event(&body)
