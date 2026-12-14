@@ -17,12 +17,19 @@ struct DangerousNoopCertVerifier {
     supported: rustls::crypto::WebPkiSupportedAlgorithms,
 }
 
+/// The ring crypto provider. rustls 0.23.42+ deprecates it because it lacks
+/// post-quantum key exchange; moving to aws-lc-rs is its own change.
+#[allow(deprecated)]
+fn ring_provider() -> rustls::crypto::CryptoProvider {
+    rustls::crypto::ring::default_provider()
+}
+
 impl DangerousNoopCertVerifier {
     fn new() -> Self {
         // Use the ring provider's algorithm list; installing a process-wide
         // CryptoProvider is not required as long as we build a ClientConfig
         // that carries its own provider via `builder_with_provider`.
-        let provider = rustls::crypto::ring::default_provider();
+        let provider = ring_provider();
         Self {
             supported: provider.signature_verification_algorithms,
         }
@@ -2666,7 +2673,7 @@ async fn proxy_tcp_to_ws(tcp_stream: tokio::net::TcpStream, ws_url: &str, tls_ve
     } else {
         use tokio_tungstenite::Connector;
         let config = std::sync::Arc::new(
-            rustls::ClientConfig::builder_with_provider(std::sync::Arc::new(rustls::crypto::ring::default_provider()))
+            rustls::ClientConfig::builder_with_provider(std::sync::Arc::new(ring_provider()))
                 .with_safe_default_protocol_versions()
                 .map_err(|e| format!("rustls builder failed: {e}"))?
                 .dangerous()
