@@ -782,10 +782,26 @@ async fn update_stack_env(
     }
 
     let content = lines.join("\n") + "\n";
-    std::fs::write(&env_path, &content).map_err(|e| anyhow::anyhow!("Failed to write .env: {e}"))?;
+    // A new .env is readable by its owner only; one that exists keeps its
+    // mode, since a container may read a mounted .env as another user.
+    write_env_file(&env_path, &content).map_err(|e| anyhow::anyhow!("Failed to write .env: {e}"))?;
 
     tracing::info!("Updated {key} in {}", env_path.display());
     Ok(Json(serde_json::json!({ "ok": true, "key": key })))
+}
+
+/// Write `.env` content, creating the file with mode 600. `mode` only
+/// applies on creation, so an existing file keeps its permissions.
+fn write_env_file(path: &std::path::Path, content: &str) -> std::io::Result<()> {
+    use std::io::Write;
+    let mut opts = std::fs::OpenOptions::new();
+    opts.write(true).create(true).truncate(true);
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::OpenOptionsExt;
+        opts.mode(0o600);
+    }
+    opts.open(path)?.write_all(content.as_bytes())
 }
 
 /// The project name `docker compose` gives a folder's stack (its compose

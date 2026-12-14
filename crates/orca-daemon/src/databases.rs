@@ -1432,7 +1432,8 @@ pub async fn snapshot(state: &AppState, server: &str, database: &str, label: Opt
                 .unwrap_or("no output")
         );
     }
-    std::fs::write(&path, &out.stdout)?;
+    // A dump holds the whole database: readable by its owner only.
+    crate::workspace::write_private(&path, &out.stdout)?;
     Ok(Snapshot {
         name,
         bytes: out.stdout.len() as u64,
