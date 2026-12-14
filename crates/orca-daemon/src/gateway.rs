@@ -622,6 +622,25 @@ fn cert_file_stem(name: &str) -> String {
     name.replace('*', "_wildcard")
 }
 
+/// Leaf certificates are issued again this long before they expire.
+const CERT_RENEW_DAYS: i64 = 30;
+
+/// Whether the certificate at `path` expires within `CERT_RENEW_DAYS`, or
+/// can't be read: either way a new one is issued.
+fn needs_renewal(path: &std::path::Path) -> bool {
+    let Some(expires) = std::fs::read_to_string(path).ok().as_deref().and_then(cert_expiry) else {
+        return true;
+    };
+    let renew = expires - chrono::Duration::days(CERT_RENEW_DAYS) <= chrono::Utc::now();
+    if renew {
+        tracing::info!(
+            "Gateway certificate {} expires {expires}, issuing a new one",
+            path.display()
+        );
+    }
+    renew
+}
+
 fn generate_cert_for_hostname(hostname: &str) -> Result<()> {
     // Defense in depth: the API layer validates gateway hostnames before
     // they reach this function, but we re-check here so an internal caller
@@ -652,8 +671,9 @@ fn generate_cert_for_hostname(hostname: &str) -> Result<()> {
     let cert_path = certs.join(format!("{stem}.pem"));
     let key_path = certs.join(format!("{stem}-key.pem"));
 
-    // Skip if already exists
-    if cert_path.exists() && key_path.exists() {
+    // Keep a certificate that is there and still good for a while; issue
+    // a new one before it expires (leaf certificates last a year).
+    if cert_path.exists() && key_path.exists() && !needs_renewal(&cert_path) {
         return Ok(());
     }
 
@@ -1701,4 +1721,37 @@ pub(crate) async fn pull_if_needed(state: &AppState, image: &str) -> Result<()> 
     }
     tracing::info!("Image {image} pulled successfully");
     Ok(())
+}
+
+#[cfg(test)]
+mod renewal_tests {
+    use super::needs_renewal;
+
+    fn cert_file(dir: &std::path::Path, days: i64) -> std::path::PathBuf {
+        let mut params = rcgen::CertificateParams::new(vec!["app.localhost".to_string()]).unwrap();
+        let now = time::OffsetDateTime::now_utc();
+        params.not_before = now - time::Duration::days(400);
+        params.not_after = now + time::Duration::days(days);
+        let key = rcgen::KeyPair::generate().unwrap();
+        let path = dir.join(format!("{days}.pem"));
+        std::fs::write(&path, params.self_signed(&key).unwrap().pem()).unwrap();
+        path
+    }
+
+    #[test]
+    fn renews_expired_and_expiring_certificates() {
+        let dir = tempfile::tempdir().unwrap();
+        assert!(needs_renewal(&cert_file(dir.path(), -1)));
+        assert!(needs_renewal(&cert_file(dir.path(), 10)));
+        assert!(!needs_renewal(&cert_file(dir.path(), 200)));
+    }
+
+    #[test]
+    fn renews_unreadable_certificates() {
+        let dir = tempfile::tempdir().unwrap();
+        let junk = dir.path().join("junk.pem");
+        std::fs::write(&junk, "not a certificate").unwrap();
+        assert!(needs_renewal(&junk));
+        assert!(needs_renewal(&dir.path().join("missing.pem")));
+    }
 }
