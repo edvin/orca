@@ -234,6 +234,40 @@ fn env_line(key: &str, value: &str) -> anyhow::Result<String> {
     Ok(format!("{key}={value}"))
 }
 
+/// Mode of a generated secret file, which a template mounts into a container.
+/// On Linux 640: an image that runs as some UID with GID 0 (Bitnami,
+/// Keycloak, Grafana, anything built for OpenShift) reads it through the
+/// group, which is the user's private group on the host (rootless Docker maps
+/// container GID 0 to it). On macOS new files get the group `staff`, which
+/// holds every user, and containers read mounted files whatever the mode, so
+/// 600 there.
+#[cfg(target_os = "linux")]
+const SECRET_FILE_MODE: u32 = 0o640;
+#[cfg(not(target_os = "linux"))]
+#[allow(dead_code)] // only Unix applies it
+const SECRET_FILE_MODE: u32 = 0o600;
+
+/// Write a generated key or password with `SECRET_FILE_MODE`, narrowing a
+/// file that was already there.
+fn write_secret_file(path: &std::path::Path, content: &str) -> anyhow::Result<()> {
+    use std::io::Write;
+    let mut opts = std::fs::OpenOptions::new();
+    opts.write(true).create(true).truncate(true);
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::OpenOptionsExt;
+        opts.mode(SECRET_FILE_MODE);
+    }
+    let mut file = opts.open(path)?;
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        file.set_permissions(std::fs::Permissions::from_mode(SECRET_FILE_MODE))?;
+    }
+    file.write_all(content.as_bytes())?;
+    Ok(())
+}
+
 /// Whether a generated value is a secret: a key, a random value or an
 /// input marked secret. Certificates and addresses are not.
 fn is_secret_value(value: &orca_core::templates::GeneratedValue) -> bool {
@@ -366,11 +400,11 @@ async fn deploy_template(
                         std::fs::create_dir_all(parent)
                             .map_err(|e| anyhow::anyhow!("Failed to create directory for '{}': {e}", rel_path))?;
                     }
-                    // Keys and passwords are readable by the owner only. A
+                    // Keys and passwords: see `write_secret_file`. A
                     // certificate stays readable: a container may read the
                     // mounted file as another user.
                     if is_secret_value(gen_value) {
-                        crate::workspace::write_private(&file_path, &resolved)
+                        write_secret_file(&file_path, &resolved)
                     } else {
                         std::fs::write(&file_path, &resolved).map_err(Into::into)
                     }
@@ -545,6 +579,20 @@ mod env_tests {
         for bad in ["", "1ABC", "A-B", "A B", "A=B", "A\nB"] {
             assert!(env_line(bad, "v").is_err(), "{bad:?}");
         }
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn secret_files_get_the_platform_mode() {
+        use std::os::unix::fs::PermissionsExt;
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("key.pem");
+        std::fs::write(&path, "old").unwrap();
+        std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o644)).unwrap();
+        write_secret_file(&path, "new").unwrap();
+        let mode = std::fs::metadata(&path).unwrap().permissions().mode() & 0o777;
+        assert_eq!(mode, if cfg!(target_os = "linux") { 0o640 } else { 0o600 });
+        assert_eq!(std::fs::read_to_string(&path).unwrap(), "new");
     }
 
     #[test]
