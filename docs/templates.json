@@ -813,7 +813,7 @@
   {
     "id": "remote-chrome",
     "name": "Remote Chrome",
-    "description": "Four real, visible Chromium browsers for AI agents. Watch them live in a web page and take over mouse and keyboard at any time.",
+    "description": "Visible Chromium browsers for AI agents. Unlike headless Chrome or Playwright, you watch them live and can take over mouse and keyboard at any time.",
     "icon": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><rect x=\"2\" y=\"3\" width=\"20\" height=\"18\" rx=\"2\"/><line x1=\"2\" y1=\"8\" x2=\"22\" y2=\"8\"/><line x1=\"12\" y1=\"8\" x2=\"12\" y2=\"21\"/><line x1=\"2\" y1=\"14.5\" x2=\"22\" y2=\"14.5\"/></svg>",
     "category": "AI",
     "image": "ghcr.io/diem2001/remote-chrome:latest",
@@ -821,7 +821,7 @@
     "default_env": [],
     "default_volumes": [],
     "restart_policy": "unless-stopped",
-    "notes": "Unlike a headless browser, you can see what the agents do: http://localhost:6080 streams all four browsers live, and you can click and type in any of them, for example to log in or solve a captcha. Agents reserve a browser with http://localhost:9230/claim and drive it over DevTools (CDP) on ports 9222 to 9225, for example with chrome-devtools-mcp. The ports have no password, so keep them on 127.0.0.1. Setup for Claude Code: https://github.com/diem2001/remote-chrome/blob/main/SETUP.md",
+    "notes": "Unlike a headless browser, you can see what the agents do: http://localhost:6080 streams all four browsers live, and you can click and type in any of them, for example to log in or solve a captcha. Agents reserve a browser with http://localhost:9230/claim and drive it over DevTools (CDP) on ports 9222 to 9225, with chrome-devtools-mcp or Playwright's connectOverCDP. The ports have no password, so keep them on 127.0.0.1. Setup for Claude Code: https://github.com/diem2001/remote-chrome/blob/main/SETUP.md",
     "is_builtin": true,
     "compose_yaml": "services:\n  chromium:\n    image: ghcr.io/diem2001/remote-chrome:latest\n    shm_size: 2gb\n    mem_limit: 6g\n    security_opt:\n      - seccomp:unconfined\n    environment:\n      PUID: '1000'\n      PGID: '1000'\n      TZ: Etc/UTC\n    ports:\n      - '127.0.0.1:6080:9230'\n      - '127.0.0.1:6081:3000'\n      - '127.0.0.1:9222:9251'\n      - '127.0.0.1:9223:9252'\n      - '127.0.0.1:9224:9253'\n      - '127.0.0.1:9225:9254'\n      - '127.0.0.1:9230:9230'\n    volumes:\n      - remote-chrome-config:/config\n    restart: unless-stopped\nvolumes:\n  remote-chrome-config:\n",
     "setup_guide": {
