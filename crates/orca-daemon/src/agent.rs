@@ -452,109 +452,19 @@ async fn run_tool(
 
         "deploy_template" => {
             let id = get_str(&arguments, "id")?;
+            // The same deploy as the catalog's: compose templates become a
+            // stack, others a container whose image is pulled first.
+            let mut overrides: crate::api::DeployTemplateOverrides =
+                serde_json::from_value(arguments.clone()).map_err(|e| format!("Invalid arguments: {e}"))?;
+            // Agents have always named single containers `orca-<id>`.
             let templates = orca_backend_common::templates::all_templates().await;
-            let template = templates
-                .iter()
-                .find(|t| t.id == id)
-                .ok_or_else(|| format!("Template '{}' not found", id))?;
-
-            let container_name = arguments
-                .get("name")
-                .and_then(|v| v.as_str())
-                .map(|s| s.to_string())
-                .unwrap_or_else(|| format!("orca-{}", template.id));
-
-            let ports_str: Vec<String> = arguments
-                .get("ports")
-                .and_then(|v| serde_json::from_value(v.clone()).ok())
-                .unwrap_or_else(|| template.default_ports.clone());
-            let ports: Vec<PortMapping> = ports_str
-                .iter()
-                .filter_map(|s| {
-                    let parts: Vec<&str> = s.split(':').collect();
-                    if parts.len() == 2 {
-                        Some(PortMapping {
-                            host_ip: None,
-                            host_port: parts[0].parse().ok()?,
-                            container_port: parts[1].parse().ok()?,
-                            protocol: "tcp".to_string(),
-                        })
-                    } else {
-                        None
-                    }
-                })
-                .collect();
-
-            let env_list: Vec<String> = arguments
-                .get("env")
-                .and_then(|v| serde_json::from_value(v.clone()).ok())
-                .unwrap_or_else(|| template.default_env.clone());
-            let env: HashMap<String, String> = env_list
-                .iter()
-                .filter_map(|s| {
-                    let mut parts = s.splitn(2, '=');
-                    let key = parts.next()?.to_string();
-                    let val = parts.next().unwrap_or("").to_string();
-                    Some((key, val))
-                })
-                .collect();
-
-            let vol_list = template.default_volumes.clone();
-            let volumes: Vec<VolumeMount> = vol_list
-                .iter()
-                .filter_map(|s| {
-                    let parts: Vec<&str> = s.splitn(2, ':').collect();
-                    if parts.len() == 2 {
-                        Some(VolumeMount {
-                            source: parts[0].to_string(),
-                            target: parts[1].to_string(),
-                            read_only: false,
-                        })
-                    } else {
-                        None
-                    }
-                })
-                .collect();
-
-            let opts = ContainerCreateOpts {
-                image: template.image.clone(),
-                name: Some(container_name.clone()),
-                command: vec![],
-                env,
-                ports,
-                volumes,
-                labels: HashMap::new(),
-                restart_policy: Some(template.restart_policy.clone()),
-                network: None,
-                detach: true,
-                entrypoint: None,
-                remove_on_exit: false,
-                cpu_limit: None,
-                memory_limit: None,
-                memory_swap: None,
-                gpu: false,
-                user: None,
-                extra_hosts: vec![],
-            };
-
-            let container_id = state
-                .rt()
+            let is_compose = templates.iter().any(|t| t.id == id && t.compose_yaml.is_some());
+            if overrides.name.is_none() && !is_compose {
+                overrides.name = Some(format!("orca-{id}"));
+            }
+            crate::api::deploy_template(state.clone(), id, overrides)
                 .await
-                .create_container(opts)
-                .await
-                .map_err(|e| e.to_string())?;
-            state
-                .rt()
-                .await
-                .start_container(&container_id)
-                .await
-                .map_err(|e| e.to_string())?;
-
-            Ok(json!({
-                "id": container_id,
-                "name": container_name,
-                "notes": template.notes,
-            }))
+                .map_err(|e| e.to_string())
         }
 
         // === Kubernetes ===
