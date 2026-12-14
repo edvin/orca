@@ -537,7 +537,7 @@ async fn call_openai_with_tools(
                 let result = match assistant_tool(state, fn_name, fn_args).await {
                     // Secrets in tool results stay on this machine.
                     Ok(v) => serde_json::to_string_pretty(&crate::agent::redact_secrets(&v)).unwrap_or_default(),
-                    Err(e) => format!("Error: {e}"),
+                    Err(e) => format!("Error: {}", crate::agent::redact_text(&e)),
                 };
 
                 messages.push(serde_json::json!({

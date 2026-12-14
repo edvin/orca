@@ -1258,11 +1258,14 @@ pub fn redact_secrets(v: &serde_json::Value) -> serde_json::Value {
     use serde_json::Value;
     match v {
         Value::Object(map) => {
-            let is_k8s_secret = map
-                .get("type")
-                .and_then(Value::as_str)
-                .is_some_and(|t| t == "Opaque" || t.starts_with("kubernetes.io/"))
-                && map.contains_key("data");
+            // A Secret of any type: `kind: Secret`, or the shape of one
+            // (a `type` string beside `data`/`stringData`) when the kind is
+            // left out, as in a list's items. Custom types such as
+            // `example.com/config` are Secrets too.
+            let has_data = map.contains_key("data") || map.contains_key("stringData");
+            let is_k8s_secret = has_data
+                && (map.get("kind").and_then(Value::as_str) == Some("Secret")
+                    || map.get("type").is_some_and(Value::is_string));
             Value::Object(
                 map.iter()
                     .map(|(k, val)| {
@@ -1303,6 +1306,7 @@ fn secretish(name: &str) -> bool {
         "session_key",
         "signing_key",
         "cookie",
+        "passphrase",
     ]
     .iter()
     .any(|w| n.contains(w))
@@ -1311,6 +1315,8 @@ fn secretish(name: &str) -> bool {
         || n.ends_with("-key")
         || n.ends_with(".key")
         || n.ends_with("_pat")
+        // MYSQL_PWD and the like, but not the shell's PWD (a directory).
+        || n.ends_with("_pwd")
 }
 
 /// Secrets in free text: logs, command output, a manifest, an .env file.
@@ -1460,6 +1466,25 @@ mod redact_tests {
         ] {
             assert!(r.contains(kept), "{kept} lost: {r}");
         }
+    }
+
+    #[test]
+    fn secrets_of_any_type_are_blanked() {
+        let v = json!({
+            "items": [
+                { "type": "example.com/config", "data": { "config.json": "eyJwYXNzIjoieCJ9" } },
+                { "kind": "Secret", "stringData": { "settings": "plain-value" } },
+            ],
+            "env": ["MYSQL_PWD=hunter2", "SSH_PASSPHRASE=s3cret"],
+            "configmap": { "kind": "ConfigMap", "data": { "mode": "debug" } },
+        });
+        let r = redact_secrets(&v).to_string();
+        for leaked in ["eyJwYXNzIjoieCJ9", "plain-value", "hunter2", "s3cret"] {
+            assert!(!r.contains(leaked), "{leaked} leaked: {r}");
+        }
+        assert!(r.contains("debug"), "ConfigMap data lost: {r}");
+        let shell = redact_secrets(&json!({ "env": ["PWD=/srv/app"] })).to_string();
+        assert!(shell.contains("/srv/app"), "PWD lost: {shell}");
     }
 
     #[test]
