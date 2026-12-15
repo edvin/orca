@@ -73,6 +73,15 @@ impl ApiError {
             err: anyhow::anyhow!(msg.into()),
         }
     }
+
+    /// 401: a sender that couldn't prove it may call this. Unlike a 500, a
+    /// webhook sender treats it as final instead of retrying for days.
+    pub(crate) fn unauthorized(msg: impl Into<String>) -> Self {
+        Self {
+            status: StatusCode::UNAUTHORIZED,
+            err: anyhow::anyhow!(msg.into()),
+        }
+    }
 }
 
 impl IntoResponse for ApiError {
