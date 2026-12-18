@@ -134,6 +134,9 @@ async fn run() -> anyhow::Result<()> {
     // connects to the K8s API server). `install_default` is idempotent
     // when called from one place at startup, and returns Err if something
     // else already installed a provider — which we tolerate.
+    // rustls 0.23.42+ deprecates the ring provider because it lacks
+    // post-quantum key exchange; moving to aws-lc-rs is its own change.
+    #[allow(deprecated)]
     let _ = rustls::crypto::ring::default_provider().install_default();
 
     let args = Args::parse();
