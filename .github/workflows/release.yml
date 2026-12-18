@@ -98,7 +98,7 @@ jobs:
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update
-          sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf libssl-dev
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf libssl-dev zsync
 
       - name: Install frontend dependencies
         working-directory: gui
@@ -166,12 +166,36 @@ jobs:
           APPLE_PASSWORD: ${{ secrets.APPLE_PASSWORD }}
         run: cargo tauri build --target ${{ matrix.platform.target }}
 
+      # AppImage managers (AppManager, Gear Lever, AppImageUpdate) read the
+      # X-AppImage-* keys in the desktop file and the update information
+      # embedded in the AppImage (issue #24).
+      - name: Put the version in the Linux desktop file
+        if: runner.os == 'Linux'
+        run: sed -i "s/ORCA_VERSION/${GITHUB_REF_NAME#v}/" src-tauri/linux/orca.desktop
+
       - name: Build Tauri app (Linux/Windows)
         if: runner.os != 'macOS'
         env:
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ""
+          # linuxdeploy's AppImage plugin embeds this; AppImageUpdate then
+          # finds the newest release's .zsync on GitHub.
+          LDAI_UPDATE_INFORMATION: ${{ runner.os == 'Linux' && 'gh-releases-zsync|edvin|orca|latest|Orca.Desktop_*_amd64.AppImage.zsync' || '' }}
         run: cargo tauri build --target ${{ matrix.platform.target }}
+
+      # The .zsync for delta updates. Made here rather than by appimagetool,
+      # so its URL is the asset's name on GitHub, which has a dot where the
+      # file name has a space.
+      - name: Make the AppImage's .zsync
+        if: runner.os == 'Linux'
+        run: |
+          VERSION="${GITHUB_REF_NAME#v}"
+          DIR="target/${{ matrix.platform.target }}/release/bundle/appimage"
+          ASSET="Orca.Desktop_${VERSION}_amd64.AppImage"
+          rm -f "$DIR"/*.zsync
+          zsyncmake -u "https://github.com/${{ github.repository }}/releases/download/${GITHUB_REF_NAME}/${ASSET}" \
+            -o "$DIR/${ASSET}.zsync" "$DIR/Orca Desktop_${VERSION}_amd64.AppImage"
+          head -n 12 "$DIR/${ASSET}.zsync"
 
       - name: Cleanup keychain
         if: always() && runner.os == 'macOS'
@@ -264,7 +288,7 @@ jobs:
           if [ -d "$TARGET/bundle" ]; then
             while IFS= read -r f; do
               UPLOAD_FILES="$UPLOAD_FILES \"$f\""
-            done < <(find "$TARGET/bundle" -type f -not -path "*/bundle/deb/*/*" -not -name "linuxdeploy*" \( -name "*.AppImage" -o -name "*.deb" -o -name "*.dmg" -o -name "*.msi" -o -name "*.sig" -o -name "*latest.json" -o -name "*-setup.exe" -o -name "*.tar.gz" \) 2>/dev/null)
+            done < <(find "$TARGET/bundle" -type f -not -path "*/bundle/deb/*/*" -not -name "linuxdeploy*" \( -name "*.AppImage" -o -name "*.deb" -o -name "*.dmg" -o -name "*.msi" -o -name "*.sig" -o -name "*latest.json" -o -name "*-setup.exe" -o -name "*.tar.gz" -o -name "*.zsync" \) 2>/dev/null)
           fi
 
           # Standalone daemon binaries are uploaded by the daemon-package workflow

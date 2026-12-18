@@ -96,6 +96,8 @@ If you [installed with apt](#install-with-apt), new versions come with your syst
 sudo apt update && sudo apt upgrade
 ```
 
+The AppImage carries update information too, so AppImage managers such as AppManager, Gear Lever and AppImageUpdate recognise Orca and can update it from the GitHub releases, downloading only the parts that changed.
+
 **Settings** > **Privacy & security** > **Network connections** lists the update check along with every other connection Orca makes.
 
 ## Uninstall

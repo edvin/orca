@@ -1,0 +1,19 @@
+[Desktop Entry]
+Categories={{categories}}
+{{#if comment}}
+Comment={{comment}}
+{{/if}}
+Exec={{exec}}{{exec_arg}}
+StartupWMClass={{exec}}
+Icon={{icon}}
+Name={{name}}
+Terminal=false
+Type=Application
+{{#if mime_type}}
+MimeType={{mime_type}}
+{{/if}}
+X-AppImage-Name=Orca Desktop
+X-AppImage-Version=ORCA_VERSION
+X-AppImage-Arch=x86_64
+X-AppImage-Homepage=https://orca-desktop.com
+X-AppImage-UpdateURL=https://github.com/edvin/orca
