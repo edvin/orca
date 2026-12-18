@@ -44,6 +44,7 @@ pub(crate) use stacks::{
     resolve_stack_dir, run_stack_hooks, run_stack_hooks_from,
 };
 pub(crate) use system::{SHUTDOWN, other_engine, system_health_report};
+pub(crate) use templates::{DeployTemplateOverrides, deploy as deploy_template};
 
 /// Simple API error that maps anyhow errors to JSON 500 responses by
 /// default, or to an explicit status code when constructed via a helper
@@ -81,6 +82,12 @@ impl ApiError {
             status: StatusCode::UNAUTHORIZED,
             err: anyhow::anyhow!(msg.into()),
         }
+    }
+}
+
+impl std::fmt::Display for ApiError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "{:#}", self.err)
     }
 }
 

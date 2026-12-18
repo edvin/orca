@@ -80,10 +80,10 @@ async fn delete_user_template(Query(params): Query<DeleteTemplateParams>) -> Res
     Ok(Json(serde_json::json!({ "ok": true })))
 }
 
-#[derive(Deserialize)]
-struct DeployTemplateOverrides {
+#[derive(Deserialize, Default)]
+pub(crate) struct DeployTemplateOverrides {
     #[serde(default)]
-    name: Option<String>,
+    pub(crate) name: Option<String>,
     #[serde(default)]
     ports: Option<Vec<String>>,
     #[serde(default)]
@@ -324,6 +324,17 @@ async fn deploy_template(
     Path(id): Path<String>,
     Json(overrides): Json<DeployTemplateOverrides>,
 ) -> Result<impl IntoResponse, ApiError> {
+    Ok((StatusCode::CREATED, Json(deploy(state, &id, overrides).await?)))
+}
+
+/// Deploy a template: a compose stack when it has `compose_yaml`, else a
+/// single container (pulling its image first). Shared by the HTTP route the
+/// catalog uses and the agent's `deploy_template` tool.
+pub(crate) async fn deploy(
+    state: Arc<AppState>,
+    id: &str,
+    overrides: DeployTemplateOverrides,
+) -> Result<serde_json::Value, ApiError> {
     let templates = orca_backend_common::templates::all_templates().await;
     let template = templates
         .iter()
@@ -453,9 +464,7 @@ async fn deploy_template(
             auto_register_stack_links(&state, &stack_dir, &groups).await;
         }
 
-        return Ok((
-            StatusCode::CREATED,
-            Json(serde_json::json!({
+        return Ok(serde_json::json!({
                 "stack": stack_name,
                 "compose": true,
                 "working_dir": dir_str,
@@ -467,8 +476,7 @@ async fn deploy_template(
                     "stderr": output.stderr,
                     "exit_code": output.exit_code,
                 },
-            })),
-        ));
+        }));
     }
 
     // --- Single container deploy path ---
@@ -551,14 +559,33 @@ async fn deploy_template(
     // Start the container
     state.rt().await.start_container(&container_id).await?;
 
-    Ok((
-        StatusCode::CREATED,
-        Json(serde_json::json!({
-            "id": container_id,
-            "name": container_name,
-            "notes": template.notes,
-        })),
-    ))
+    Ok(serde_json::json!({
+        "id": container_id,
+        "name": container_name,
+        "notes": template.notes,
+    }))
+}
+
+#[cfg(test)]
+mod overrides_tests {
+    use super::DeployTemplateOverrides;
+
+    #[test]
+    fn agent_arguments_parse_as_overrides() {
+        // The agent tool passes its arguments as they come, `id` included.
+        let o: DeployTemplateOverrides = serde_json::from_value(serde_json::json!({
+            "id": "wordpress-mysql",
+            "name": "blog",
+            "ports": ["8081:80"],
+            "env": ["A=b"],
+        }))
+        .unwrap();
+        assert_eq!(o.name.as_deref(), Some("blog"));
+        assert_eq!(o.ports, Some(vec!["8081:80".to_string()]));
+        assert!(o.compose_yaml.is_none());
+        let empty: DeployTemplateOverrides = serde_json::from_value(serde_json::json!({ "id": "redis" })).unwrap();
+        assert!(empty.name.is_none());
+    }
 }
 
 #[cfg(test)]
