@@ -219,6 +219,66 @@ async fn get_or_generate_cert_key_pair<'a>(
     Ok(cache.as_ref().expect("cache just populated"))
 }
 
+/// One `KEY=value` line of a generated `.env`. A newline in the value
+/// would add lines of its own (`"abc\nADMIN_PASSWORD=x"` sets a second
+/// variable), so it's refused, like the other `.env` writers do.
+fn env_line(key: &str, value: &str) -> anyhow::Result<String> {
+    let valid_key = key.chars().next().is_some_and(|c| c.is_ascii_alphabetic() || c == '_')
+        && key.chars().all(|c| c.is_ascii_alphanumeric() || c == '_');
+    if !valid_key {
+        anyhow::bail!("generated_env key '{key}' is not a valid variable name");
+    }
+    if value.contains('\n') || value.contains('\r') {
+        anyhow::bail!("value for '{key}' must not contain line breaks");
+    }
+    Ok(format!("{key}={value}"))
+}
+
+/// Mode of a generated secret file, which a template mounts into a container.
+/// On Linux 640: an image that runs as some UID with GID 0 (Bitnami,
+/// Keycloak, Grafana, anything built for OpenShift) reads it through the
+/// group, which is the user's private group on the host (rootless Docker maps
+/// container GID 0 to it). On macOS new files get the group `staff`, which
+/// holds every user, and containers read mounted files whatever the mode, so
+/// 600 there.
+#[cfg(target_os = "linux")]
+const SECRET_FILE_MODE: u32 = 0o640;
+#[cfg(not(target_os = "linux"))]
+#[allow(dead_code)] // only Unix applies it
+const SECRET_FILE_MODE: u32 = 0o600;
+
+/// Write a generated key or password with `SECRET_FILE_MODE`, narrowing a
+/// file that was already there.
+fn write_secret_file(path: &std::path::Path, content: &str) -> anyhow::Result<()> {
+    use std::io::Write;
+    let mut opts = std::fs::OpenOptions::new();
+    opts.write(true).create(true).truncate(true);
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::OpenOptionsExt;
+        opts.mode(SECRET_FILE_MODE);
+    }
+    let mut file = opts.open(path)?;
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        file.set_permissions(std::fs::Permissions::from_mode(SECRET_FILE_MODE))?;
+    }
+    file.write_all(content.as_bytes())?;
+    Ok(())
+}
+
+/// Whether a generated value is a secret: a key, a random value or an
+/// input marked secret. Certificates and addresses are not.
+fn is_secret_value(value: &orca_core::templates::GeneratedValue) -> bool {
+    use orca_core::templates::GeneratedValue;
+    match value {
+        GeneratedValue::RandomHex { .. } | GeneratedValue::RandomBase64 { .. } | GeneratedValue::SelfSignedKey => true,
+        GeneratedValue::UserInput { secret, .. } => *secret,
+        GeneratedValue::LanIp | GeneratedValue::SelfSignedCert { .. } => false,
+    }
+}
+
 /// Resolve a GeneratedValue to a string, using user_inputs for UserInput variants.
 /// `cert_cache` is used to ensure SelfSignedCert and SelfSignedKey produce a matching pair.
 async fn resolve_generated_value(
@@ -315,14 +375,15 @@ async fn deploy_template(
             let mut env_lines = Vec::new();
             for (key, gen_value) in gen_env {
                 if let Some(resolved) = resolve_generated_value(key, gen_value, &user_inputs, &mut cert_cache).await {
-                    env_lines.push(format!("{key}={resolved}"));
+                    env_lines.push(env_line(key, &resolved)?);
                 }
             }
             if !env_lines.is_empty() {
                 env_lines.sort(); // deterministic ordering
                 let env_content = env_lines.join("\n") + "\n";
                 let env_path = stack_dir.join(".env");
-                std::fs::write(&env_path, &env_content)
+                // Generated passwords: readable by the owner only.
+                crate::workspace::write_private(&env_path, &env_content)
                     .map_err(|e| anyhow::anyhow!("Failed to write .env file: {e}"))?;
                 tracing::info!("Wrote {} env vars to {}", env_lines.len(), env_path.display());
             }
@@ -339,8 +400,15 @@ async fn deploy_template(
                         std::fs::create_dir_all(parent)
                             .map_err(|e| anyhow::anyhow!("Failed to create directory for '{}': {e}", rel_path))?;
                     }
-                    std::fs::write(&file_path, &resolved)
-                        .map_err(|e| anyhow::anyhow!("Failed to write generated file '{}': {e}", rel_path))?;
+                    // Keys and passwords: see `write_secret_file`. A
+                    // certificate stays readable: a container may read the
+                    // mounted file as another user.
+                    if is_secret_value(gen_value) {
+                        write_secret_file(&file_path, &resolved)
+                    } else {
+                        std::fs::write(&file_path, &resolved).map_err(Into::into)
+                    }
+                    .map_err(|e| anyhow::anyhow!("Failed to write generated file '{}': {e}", rel_path))?;
                     tracing::info!("Wrote generated file: {}", file_path.display());
                 }
             }
@@ -491,4 +559,47 @@ async fn deploy_template(
             "notes": template.notes,
         })),
     ))
+}
+
+#[cfg(test)]
+mod env_tests {
+    use super::*;
+    use orca_core::templates::GeneratedValue;
+
+    #[test]
+    fn env_line_refuses_line_breaks() {
+        assert_eq!(env_line("API_KEY", "abc").unwrap(), "API_KEY=abc");
+        assert!(env_line("API_KEY", "abc\nADMIN_PASSWORD=x").is_err());
+        assert!(env_line("API_KEY", "abc\rX=y").is_err());
+    }
+
+    #[test]
+    fn env_line_refuses_bad_keys() {
+        assert!(env_line("_OK_1", "v").is_ok());
+        for bad in ["", "1ABC", "A-B", "A B", "A=B", "A\nB"] {
+            assert!(env_line(bad, "v").is_err(), "{bad:?}");
+        }
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn secret_files_get_the_platform_mode() {
+        use std::os::unix::fs::PermissionsExt;
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("key.pem");
+        std::fs::write(&path, "old").unwrap();
+        std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o644)).unwrap();
+        write_secret_file(&path, "new").unwrap();
+        let mode = std::fs::metadata(&path).unwrap().permissions().mode() & 0o777;
+        assert_eq!(mode, if cfg!(target_os = "linux") { 0o640 } else { 0o600 });
+        assert_eq!(std::fs::read_to_string(&path).unwrap(), "new");
+    }
+
+    #[test]
+    fn secret_values() {
+        assert!(is_secret_value(&GeneratedValue::SelfSignedKey));
+        assert!(is_secret_value(&GeneratedValue::RandomHex { length: None }));
+        assert!(!is_secret_value(&GeneratedValue::SelfSignedCert { subject: None }));
+        assert!(!is_secret_value(&GeneratedValue::LanIp));
+    }
 }

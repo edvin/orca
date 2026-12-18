@@ -604,12 +604,7 @@ fn write_custom_cert_files(config: &GatewayConfig) -> Result<()> {
         }
         rcgen::KeyPair::from_pem(key_pem).map_err(|e| anyhow::anyhow!("custom key is not a valid PEM: {e}"))?;
         let key_path = dir.join("key.pem");
-        std::fs::write(&key_path, key_pem)?;
-        #[cfg(unix)]
-        {
-            use std::os::unix::fs::PermissionsExt;
-            let _ = std::fs::set_permissions(&key_path, std::fs::Permissions::from_mode(0o600));
-        }
+        crate::workspace::write_private(&key_path, key_pem)?;
         tracing::info!("Wrote custom private key to {}", key_path.display());
     }
     Ok(())
@@ -718,13 +713,7 @@ fn generate_cert_for_hostname(hostname: &str) -> Result<()> {
         let key_pem = key_pair.serialize_pem();
 
         std::fs::write(&ca_cert_path, &cert_pem)?;
-        std::fs::write(&ca_key_path, &key_pem)?;
-
-        #[cfg(unix)]
-        {
-            use std::os::unix::fs::PermissionsExt;
-            let _ = std::fs::set_permissions(&ca_key_path, std::fs::Permissions::from_mode(0o600));
-        }
+        crate::workspace::write_private(&ca_key_path, &key_pem)?;
 
         (cert_pem, key_pem)
     };
@@ -762,13 +751,7 @@ fn generate_cert_for_hostname(hostname: &str) -> Result<()> {
         .context("Failed to sign leaf certificate")?;
 
     std::fs::write(&cert_path, leaf_cert.pem())?;
-    std::fs::write(&key_path, leaf_key.serialize_pem())?;
-
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs::PermissionsExt;
-        let _ = std::fs::set_permissions(&key_path, std::fs::Permissions::from_mode(0o600));
-    }
+    crate::workspace::write_private(&key_path, leaf_key.serialize_pem())?;
 
     tracing::info!("Generated TLS certificate for {hostname}");
     Ok(())

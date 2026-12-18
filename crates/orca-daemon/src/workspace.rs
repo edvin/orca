@@ -1978,7 +1978,7 @@ fn write_env(path: &Path, values: &BTreeMap<String, String>) -> Result<()> {
 
 /// Write a file only its owner can read (mode 600): it holds, or will
 /// hold, secrets. A file that was already there is narrowed to 600 too.
-pub(crate) fn write_private(path: &Path, text: &str) -> Result<()> {
+pub(crate) fn write_private(path: &Path, text: impl AsRef<[u8]>) -> Result<()> {
     use std::io::Write;
     let mut opts = std::fs::OpenOptions::new();
     opts.write(true).create(true).truncate(true);
@@ -1995,7 +1995,7 @@ pub(crate) fn write_private(path: &Path, text: &str) -> Result<()> {
         use std::os::unix::fs::PermissionsExt;
         file.set_permissions(std::fs::Permissions::from_mode(0o600))?;
     }
-    file.write_all(text.as_bytes())?;
+    file.write_all(text.as_ref())?;
     Ok(())
 }
 
